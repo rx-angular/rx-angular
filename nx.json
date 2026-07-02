@@ -108,7 +108,8 @@
       "isr",
       "state",
       "eslint-plugin",
-      "rebundle"
+      "rebundle",
+      "speculative-link"
     ],
     "projectsRelationship": "independent",
     "conventionalCommits": {
