@@ -19,4 +19,8 @@ export const MENU_ITEMS = [
     label: 'Route change',
     link: 'route-change',
   },
+  {
+    label: 'Benchmark',
+    link: 'benchmark',
+  },
 ];
