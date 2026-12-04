@@ -34,7 +34,7 @@ describe('rebundle stats', () => {
       },
     };
     const afterOutputs: Metafile['outputs'] = {
-      'dist/main.js': {
+      'dist/main-rebundled.js': {
         entryPoint: 'src/main.ts',
         imports: [],
         exports: [],
@@ -50,15 +50,23 @@ describe('rebundle stats', () => {
     };
 
     const stats = createRebundleStats(
-      'dist/main.js',
-      beforeOutputs,
-      [
-        outputFile('dist/main.js', 2048),
-        outputFile('dist/chunk-a.js', 1024),
-        outputFile('dist/lazy.js', 512),
-      ],
-      afterOutputs,
-      [outputFile('dist/main.js', 4096), outputFile('dist/lazy.js', 512)],
+      {
+        entryChunk: 'dist/main.js',
+        metafileOutputs: beforeOutputs,
+        outputFiles: [
+          outputFile('dist/main.js', 2048),
+          outputFile('dist/chunk-a.js', 1024),
+          outputFile('dist/lazy.js', 512),
+        ],
+      },
+      {
+        entryChunk: 'dist/main-rebundled.js',
+        metafileOutputs: afterOutputs,
+        outputFiles: [
+          outputFile('dist/main-rebundled.js', 4096),
+          outputFile('dist/lazy.js', 512),
+        ],
+      },
       123.45,
     );
 
