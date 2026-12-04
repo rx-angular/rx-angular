@@ -28,8 +28,12 @@ import { RxHydrationWindow } from './hydration-window';
  * creates claim the server-rendered DOM, and the scheduler yields to the
  * browser in between, so a large page hydrates in tasks instead of one.
  *
- * It does nothing on the server, in an application that was not
- * server-rendered, and once the application was stable for the first time.
+ * On the server it keeps the application unstable the same way, so the page
+ * is serialized with every queued view in it. A zoneless application would
+ * send the page without them otherwise.
+ *
+ * It does nothing in an application that was not server-rendered, and once
+ * the application was stable for the first time.
  *
  * @example
  * ```ts
@@ -60,7 +64,7 @@ function chunkedHydration(): RxChunkedHydration {
   const hydrationWindow = inject(RxHydrationWindow);
 
   return (anchor) => {
-    if (!hydrationWindow.canClaim(anchor)) {
+    if (!hydrationWindow.rendersOnServer && !hydrationWindow.canClaim(anchor)) {
       return null;
     }
     return {

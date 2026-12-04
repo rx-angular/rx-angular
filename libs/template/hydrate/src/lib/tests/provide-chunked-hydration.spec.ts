@@ -110,12 +110,14 @@ class BranchHost {
 
 /**
  * `serverRendered` decides whether a directive finds server DOM to claim: it
- * is what a page that was rendered on the server looks like to it.
+ * is what a page that was rendered on the server looks like to it. `server`
+ * is the other side, the application while the server renders that page.
  */
 function setup(
   options: {
     provided?: boolean;
     serverRendered?: boolean;
+    server?: boolean;
     experimentalReconciler?: boolean;
   } = {},
 ) {
@@ -123,11 +125,13 @@ function setup(
     providers: [
       {
         provide: PLATFORM,
-        useValue: {
-          isServer: false,
-          isBrowser: true,
-          isServerRendered: options.serverRendered ?? true,
-        },
+        useValue: options.server
+          ? { isServer: true, isBrowser: false, isServerRendered: false }
+          : {
+              isServer: false,
+              isBrowser: true,
+              isServerRendered: options.serverRendered ?? true,
+            },
       },
       (options.provided ?? true) ? provideChunkedHydration() : [],
       // Named explicitly, as in the specs of rxFor: the default factory of the
@@ -148,6 +152,26 @@ const contents = (fixture: ComponentFixture<unknown>): string[] =>
 
 /** Long enough for everything the scheduler has queued to have run. */
 const flushed = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+/**
+ * Counts the pending tasks the directives hold at the moment. The test bed
+ * runs with zone.js, which keeps a fixture unstable while the scheduler has
+ * work queued, so the stability of a fixture alone does not show a hold.
+ */
+function trackHolds(): () => number {
+  const pendingTasks = TestBed.inject(PendingTasks);
+  const add = pendingTasks.add.bind(pendingTasks);
+  let held = 0;
+  vi.spyOn(pendingTasks, 'add').mockImplementation(() => {
+    const release = add();
+    held++;
+    return () => {
+      held--;
+      release();
+    };
+  });
+  return () => held;
+}
 
 /**
  * Whether the application gets stable. A pending task that is never released
@@ -220,6 +244,85 @@ describe('provideChunkedHydration', () => {
     });
   });
 
+  describe('on the server', () => {
+    it.each([
+      ['rxLet', LetHost, ['content']],
+      ['rxIf', IfHost, ['content']],
+      ['rxFor', ForHost, ['a', 'b', 'c']],
+    ] as const)(
+      'keeps the application unstable until %s has rendered',
+      async (_, host, expected) => {
+        setup({ server: true });
+        const held = trackHolds();
+        const fixture = TestBed.createComponent<{
+          rendered$: Subject<unknown>;
+        }>(host);
+        fixture.detectChanges();
+        expect(contents(fixture)).toEqual([]);
+        expect(held()).toBe(1);
+
+        // The page is serialized when the application is stable.
+        await fixture.whenStable();
+
+        expect(contents(fixture)).toEqual(expected);
+        expect(held()).toBe(0);
+      },
+    );
+
+    it('keeps it unstable for rxFor with the experimental reconciler', async () => {
+      setup({ server: true, experimentalReconciler: true });
+      const held = trackHolds();
+      const fixture = TestBed.createComponent(ForHost);
+      fixture.detectChanges();
+      expect(held()).toBe(1);
+
+      await fixture.whenStable();
+
+      expect(contents(fixture)).toEqual(['a', 'b', 'c']);
+      expect(held()).toBe(0);
+    });
+
+    it('waits for the directives inside of a view too', async () => {
+      setup({ server: true });
+      const held = trackHolds();
+      const fixture = TestBed.createComponent(NestedHost);
+      const { outer$ } = fixture.componentInstance;
+      let heldWhenOuterRendered: number | undefined;
+      outer$.subscribe(() => (heldWhenOuterRendered = held()));
+      fixture.detectChanges();
+
+      await fixture.whenStable();
+
+      // The outer task is given back by then. The list inside holds its own.
+      expect(heldWhenOuterRendered).toBe(1);
+      expect(contents(fixture)).toEqual(['a', 'b', 'c']);
+      expect(held()).toBe(0);
+    });
+
+    it('waits for a view that is built detached', async () => {
+      setup({ server: true });
+      const held = trackHolds();
+      const fixture = TestBed.createComponent(BranchHost);
+      fixture.detectChanges();
+      expect(held()).toBe(1);
+
+      await fixture.whenStable();
+
+      expect(contents(fixture)).toEqual(['content']);
+      expect(held()).toBe(0);
+    });
+
+    it('does not wait without the provider', async () => {
+      setup({ server: true, provided: false });
+      const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
+      const fixture = TestBed.createComponent(ForHost);
+      fixture.detectChanges();
+      await firstValueFrom(fixture.componentInstance.rendered$);
+
+      expect(hold).not.toHaveBeenCalled();
+    });
+  });
+
   describe('with server DOM to claim', () => {
     it.each([
       ['rxLet', LetHost, ['content']],
@@ -230,24 +333,29 @@ describe('provideChunkedHydration', () => {
       'keeps the application unstable until %s has rendered',
       async (_, host, expected) => {
         setup();
+        const held = trackHolds();
         const fixture = TestBed.createComponent<{
           rendered$: Subject<unknown>;
         }>(host);
         fixture.detectChanges();
         expect(contents(fixture)).toEqual([]);
+        expect(held()).toBe(1);
         expect(fixture.isStable()).toBe(false);
 
         await firstValueFrom(fixture.componentInstance.rendered$);
 
         expect(contents(fixture)).toEqual(expected);
+        expect(held()).toBe(0);
         expect(await getsStable(fixture)).toBe(true);
       },
     );
 
     it('keeps it unstable for rxFor with the experimental reconciler', async () => {
       setup({ experimentalReconciler: true });
+      const held = trackHolds();
       const fixture = TestBed.createComponent(ForHost);
       fixture.detectChanges();
+      expect(held()).toBe(1);
       expect(fixture.isStable()).toBe(false);
 
       await firstValueFrom(fixture.componentInstance.rendered$);
