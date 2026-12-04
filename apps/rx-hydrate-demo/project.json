@@ -1,0 +1,88 @@
+{
+  "name": "rx-hydrate-demo",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "app",
+  "sourceRoot": "apps/rx-hydrate-demo/src",
+  "tags": ["type:app"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/rx-hydrate-demo",
+        "browser": "apps/rx-hydrate-demo/src/main.ts",
+        "polyfills": [],
+        "tsConfig": "apps/rx-hydrate-demo/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/rx-hydrate-demo/public"
+          }
+        ],
+        "styles": ["apps/rx-hydrate-demo/src/styles.scss"],
+        "server": "apps/rx-hydrate-demo/src/main.server.ts",
+        "ssr": {
+          "entry": "apps/rx-hydrate-demo/src/server.ts"
+        },
+        "outputMode": "server",
+        "define": {
+          "RX_HYDRATE_DEMO_ZONE": "false"
+        }
+      },
+      "configurations": {
+        "production": {
+          "outputHashing": "all"
+        },
+        "development": {
+          "outputPath": "dist/apps/rx-hydrate-demo-dev",
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        },
+        "zone": {
+          "outputPath": "dist/apps/rx-hydrate-demo-zone",
+          "outputHashing": "all",
+          "polyfills": ["zone.js"],
+          "define": {
+            "RX_HYDRATE_DEMO_ZONE": "true"
+          }
+        },
+        "zone-development": {
+          "outputPath": "dist/apps/rx-hydrate-demo-zone-dev",
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "polyfills": ["zone.js"],
+          "define": {
+            "RX_HYDRATE_DEMO_ZONE": "true"
+          }
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "rx-hydrate-demo:build:production"
+        },
+        "development": {
+          "buildTarget": "rx-hydrate-demo:build:development"
+        },
+        "zone": {
+          "buildTarget": "rx-hydrate-demo:build:zone-development"
+        }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "options": {
+        "port": 4204
+      }
+    }
+  }
+}
