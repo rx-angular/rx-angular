@@ -7,7 +7,7 @@ import {
 } from 'esbuild';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import rebundlePlugin, { type RebundlePluginOptions } from './index';
 
 type FixtureResult = BuildResult<{ write: false; metafile: true }>;
@@ -37,14 +37,7 @@ describe('rebundlePlugin', () => {
     );
   });
 
-  /**
-   * Runs a real esbuild build with the options the Angular application builder
-   * uses for the browser bundle and the rebundle plugin attached.
-   */
-  async function buildFixture(
-    files: Record<string, string>,
-    options: FixtureOptions = {},
-  ): Promise<FixtureResult> {
+  async function writeFixture(files: Record<string, string>): Promise<string> {
     const workspace = await mkdtemp(join(tmpdir(), 'rebundle-'));
     workspaces.push(workspace);
 
@@ -53,7 +46,15 @@ describe('rebundlePlugin', () => {
       await writeFile(join(workspace, file), content);
     }
 
-    return build({
+    return workspace;
+  }
+
+  /**
+   * The options the Angular application builder uses for the browser bundle,
+   * as far as they matter for the plugin.
+   */
+  function esbuildOptions(workspace: string) {
+    return {
       absWorkingDir: workspace,
       entryPoints: { main: 'src/main.ts' },
       outdir: workspace,
@@ -67,6 +68,16 @@ describe('rebundlePlugin', () => {
       chunkNames: '[name]-[hash]',
       define: { ngDevMode: 'false', ngServerMode: 'false' },
       logLevel: 'silent',
+    } satisfies BuildOptions;
+  }
+
+  /** Runs a real esbuild build with the rebundle plugin attached. */
+  async function buildFixture(
+    files: Record<string, string>,
+    options: FixtureOptions = {},
+  ): Promise<FixtureResult> {
+    return build({
+      ...esbuildOptions(await writeFixture(files)),
       ...options.esbuild,
       plugins: [
         ...(options.pluginsBeforeRebundle ?? []),
@@ -102,6 +113,24 @@ describe('rebundlePlugin', () => {
       import { shared } from './shared';
       export function run() { console.log('lazy', shared); }
     `,
+  };
+
+  // `feature-dep` is only used by the feature, so it is merged into the chunk
+  // of `feature.routes`, which `feature-child` then imports from.
+  const featureApp = {
+    'src/main.ts': `import('./feature.routes').then((m) => m.routes());`,
+    'src/feature.routes.ts': `
+      import { dep } from './feature-dep';
+      export function routes() {
+        console.log('routes', dep);
+        return import('./feature-child').then((m) => m.child());
+      }
+    `,
+    'src/feature-child.ts': `
+      import { dep } from './feature-dep';
+      export function child() { console.log('child', dep); }
+    `,
+    'src/feature-dep.ts': `export const dep = 'dep' + Math.random();`,
   };
 
   it('merges the static closure of the entry into the entry chunk', async () => {
@@ -269,23 +298,7 @@ describe('rebundlePlugin', () => {
   });
 
   it('keeps the name and entry point of a lazy chunk that others import from', async () => {
-    // `feature-dep` is only used by the feature, so it is merged into the
-    // chunk of `feature.routes`, which `feature-child` then imports from.
-    const result = await buildFixture({
-      'src/main.ts': `import('./feature.routes').then((m) => m.routes());`,
-      'src/feature.routes.ts': `
-        import { dep } from './feature-dep';
-        export function routes() {
-          console.log('routes', dep);
-          return import('./feature-child').then((m) => m.child());
-        }
-      `,
-      'src/feature-child.ts': `
-        import { dep } from './feature-dep';
-        export function child() { console.log('child', dep); }
-      `,
-      'src/feature-dep.ts': `export const dep = 'dep' + Math.random();`,
-    });
+    const result = await buildFixture(featureApp);
     const scripts = fileNames(result).filter((name) => name.endsWith('.js'));
     const routesFileName = scripts.find((name) =>
       name.startsWith('feature.routes-'),
@@ -299,6 +312,111 @@ describe('rebundlePlugin', () => {
     expect(result.metafile.outputs[routesFileName ?? '']).toEqual(
       expect.objectContaining({ entryPoint: 'src/feature.routes.ts' }),
     );
+  });
+
+  describe('output files', () => {
+    it('reports absolute paths like esbuild does', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { sourcemap: true },
+      });
+
+      expect(
+        result.outputFiles.filter((file) => !isAbsolute(file.path)),
+      ).toEqual([]);
+      expect(Object.keys(result.metafile.outputs).sort()).toEqual(
+        fileNames(result).sort(),
+      );
+    });
+
+    it('names a hashed entry after its rebundled content', async () => {
+      const withoutPlugin = await build(
+        esbuildOptions(await writeFixture(featureApp)),
+      );
+      const defaultResult = await buildFixture(featureApp);
+      // Without the reachability strategy `feature-dep` stays a chunk of its
+      // own. The sources are the same, but the entry references another file.
+      const customResult = await buildFixture(featureApp, {
+        pluginOptions: {
+          mergeStrategy: {
+            name: 'custom',
+            strategies: [
+              {
+                label: 'main',
+                type: 'static-closure',
+                entryPoint: 'src/main.ts',
+              },
+            ],
+          },
+        },
+      });
+      const esbuildName = fileNames(withoutPlugin).find((name) =>
+        name.startsWith('main-'),
+      );
+      const defaultMain = findFile(defaultResult, /^main-/);
+      const customMain = findFile(customResult, /^main-/);
+
+      // The Angular builder only recognizes this form as the `main` entry.
+      expect(basename(defaultMain.path)).toMatch(/^main-[0-9A-Z]{8}\.js$/);
+      expect(basename(defaultMain.path)).not.toBe(esbuildName);
+      expect(customMain.text).not.toBe(defaultMain.text);
+      expect(basename(customMain.path)).not.toBe(basename(defaultMain.path));
+    });
+
+    it('updates the references to a renamed entry', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { sourcemap: true },
+      });
+      const main = findFile(result, /^main-.*\.js$/);
+      const mainName = basename(main.path);
+      const lazy = findFile(result, /^lazy-.*\.js$/);
+
+      // The lazy chunk imports `shared`, which is part of the entry now.
+      expect(lazy.text).toContain(`"./${mainName}"`);
+      expect(result.metafile.outputs[basename(lazy.path)].imports).toEqual([
+        { path: mainName, kind: 'import-statement' },
+      ]);
+      expect(main.text).toContain(`//# sourceMappingURL=${mainName}.map`);
+      expect(JSON.parse(findFile(result, /^main-.*\.map$/).text).file).toBe(
+        mainName,
+      );
+      expect(result.metafile.outputs[mainName].entryPoint).toBe('src/main.ts');
+    });
+
+    it('keeps the name of an entry without a hash', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { entryNames: '[name]' },
+      });
+
+      expect(fileNames(result)).toContain('main.js');
+    });
+
+    it('hashes the contents of the files', async () => {
+      const first = await buildFixture(lazyRouteApp, {
+        esbuild: { entryNames: '[name]' },
+      });
+      const second = await buildFixture(
+        {
+          ...lazyRouteApp,
+          'src/shared.ts': `export const shared = 'changed' + Math.random();`,
+        },
+        { esbuild: { entryNames: '[name]' } },
+      );
+      const unchanged = await buildFixture(lazyRouteApp, {
+        esbuild: { entryNames: '[name]' },
+      });
+      const mainHash = (result: FixtureResult) =>
+        findFile(result, /^main\.js$/).hash;
+
+      expect(mainHash(second)).not.toBe(mainHash(first));
+      expect(mainHash(unchanged)).toBe(mainHash(first));
+    });
+
+    it('lists the chunks of the renamed entry in main-chunks.json', async () => {
+      const result = await buildFixture(lazyRouteApp);
+
+      expect(findFile(result, /^main-chunks\.json$/).text).toBe('[]');
+      expect(result.metafile.outputs['main-chunks.json']).toBeDefined();
+    });
   });
 
   it('does not add an error to a build that already failed', async () => {
