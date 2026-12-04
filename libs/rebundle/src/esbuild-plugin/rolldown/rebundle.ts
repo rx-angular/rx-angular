@@ -6,17 +6,31 @@ import {
   type RolldownOutput,
 } from 'rolldown';
 import type { MergeStrategy } from '../../core';
+import { fileNameToModuleId, moduleIdToFileName } from '../utils/esbuild';
 import { rolldownCodeSplitting } from './advanced-chunks';
 
-export async function rolldownRebundle(
-  entry: string,
-  sourcemap: OutputOptions['sourcemap'],
-  strategy: MergeStrategy,
-  loaderPlugin: Plugin,
-  outputOptions?: {
-    entryFileNames?: OutputOptions['entryFileNames'];
-  },
-): Promise<RolldownOutput['output']> {
+export interface RolldownRebundleOptions {
+  entry: string;
+  strategy: MergeStrategy;
+  loaderPlugin: Plugin;
+  sourcemap: OutputOptions['sourcemap'];
+  /** Whether license comments have to stay in the rebundled chunks. */
+  legalComments: boolean;
+  /**
+   * Directory the esbuild outputs are relative to. The source paths in the
+   * source maps are relative to it and stay that way.
+   */
+  outputDir: string | undefined;
+}
+
+export async function rolldownRebundle({
+  entry,
+  strategy,
+  loaderPlugin,
+  sourcemap,
+  legalComments,
+  outputDir,
+}: RolldownRebundleOptions): Promise<RolldownOutput['output']> {
   const bundle = await rolldown({
     input: [entry],
     plugins: [loaderPlugin],
@@ -31,15 +45,15 @@ export async function rolldownRebundle(
   });
 
   const bundleOutput = await bundle.generate({
+    dir: fileNameToModuleId(outputDir, ''),
     sourcemap,
     minify: true,
     comments: {
-      legal: false,
+      legal: legalComments,
     },
     hashCharacters: 'base36',
-    chunkFileNames: preserveFacade,
+    chunkFileNames: (chunk) => chunkFileName(chunk, strategy, outputDir),
     codeSplitting: rolldownCodeSplitting(strategy),
-    entryFileNames: outputOptions?.entryFileNames,
   });
 
   await bundle.close();
@@ -47,12 +61,29 @@ export async function rolldownRebundle(
   return bundleOutput.output;
 }
 
-function preserveFacade({ facadeModuleId }: PreRenderedChunk): string {
-  if (!facadeModuleId) {
+/**
+ * Chunks keep the name esbuild gave them, only the hash is replaced.
+ *
+ * A lazy chunk that other chunks were merged into is emitted as a merge group
+ * without a facade module. Its name is the esbuild file name of the group
+ * owner, which keeps the names of lazy routes (`namedChunks`).
+ */
+function chunkFileName(
+  { facadeModuleId, name }: PreRenderedChunk,
+  strategy: MergeStrategy,
+  outputDir: string | undefined,
+): string {
+  const fileName = facadeModuleId
+    ? moduleIdToFileName(outputDir, facadeModuleId)
+    : strategy.has(name)
+      ? name
+      : undefined;
+
+  if (!fileName) {
     return 'chunk-[hash].js';
   }
 
-  return facadeModuleId.replace(getHashFromFileName(facadeModuleId), '[hash]');
+  return fileName.replace(getHashFromFileName(fileName), '[hash]');
 }
 
 function getHashFromFileName(name: string): string {
