@@ -14,6 +14,20 @@ const RAILS = 12;
 const PRODUCTS = 6;
 const query = `rails=${RAILS}&products=${PRODUCTS}`;
 
+// A catalog that takes the scheduler more than one task to render. A server
+// that does not wait for the queue sends a part of it.
+const LARGE_RAILS = 80;
+const largeQuery = `rails=${LARGE_RAILS}&products=30`;
+const SCHEDULED_PAGES = [
+  '/rx-for',
+  '/rx-for-experimental',
+  '/rx-let',
+  '/rx-if',
+  '/signals',
+  '/virtual-view',
+  '/unprovided',
+];
+
 // Runs before the page's own scripts: remembers which rails came from the
 // server, so a rail that was rendered again can be told from one that was kept.
 const TAG_SERVER_DOM = `
@@ -222,6 +236,12 @@ try {
   }
 
   failed += (await check(
+    'the server waits for every scheduled view',
+    serverWaitsForTheQueue,
+  ))
+    ? 0
+    : 1;
+  failed += (await check(
     'clicks made before hydration are replayed',
     eventReplay,
   ))
@@ -238,7 +258,7 @@ try {
   server.stop();
 }
 
-const total = cases.length + 2;
+const total = cases.length + 3;
 console.log(
   failed ? `\n${failed} of ${total} failed` : `\nAll ${total} passed`,
 );
@@ -256,6 +276,23 @@ async function check(name, run) {
   console.log(`${errors.length ? 'FAIL' : 'ok  '}  ${name}`);
   for (const error of errors) console.log(`      - ${error}`);
   return errors.length === 0;
+}
+
+/**
+ * Reads what the server sends for a large catalog, without a browser. The
+ * directives render on the scheduler on the server too, and the page is
+ * serialized when the application is stable.
+ */
+async function serverWaitsForTheQueue() {
+  const errors = [];
+  for (const path of SCHEDULED_PAGES) {
+    const response = await fetch(`${server.origin}${path}?${largeQuery}`);
+    const rails = (await response.text()).match(/<app-rail/g)?.length ?? 0;
+    if (rails !== LARGE_RAILS) {
+      errors.push(`${path}: server sent ${rails} of ${LARGE_RAILS} rails`);
+    }
+  }
+  return errors;
 }
 
 /**
