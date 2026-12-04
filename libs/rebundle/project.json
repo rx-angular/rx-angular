@@ -17,7 +17,12 @@
           "libs/rebundle/README.md",
           "libs/rebundle/generators.json",
           "libs/rebundle/executors.json",
-          "libs/rebundle/src/generators/**/*.json"
+          "libs/rebundle/src/generators/**/*.json",
+          {
+            "input": "libs/rebundle/src",
+            "glob": "index.{mjs,d.mts}",
+            "output": "src"
+          }
         ]
       }
     }
