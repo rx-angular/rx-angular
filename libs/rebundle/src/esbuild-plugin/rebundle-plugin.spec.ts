@@ -5,9 +5,11 @@ import {
   type BuildResult,
   type Plugin,
 } from 'esbuild';
+import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { promisify } from 'node:util';
 import rebundlePlugin, { type RebundlePluginOptions } from './index';
 
 type FixtureResult = BuildResult<{ write: false; metafile: true }>;
@@ -416,6 +418,136 @@ describe('rebundlePlugin', () => {
 
       expect(findFile(result, /^main-chunks\.json$/).text).toBe('[]');
       expect(result.metafile.outputs['main-chunks.json']).toBeDefined();
+    });
+  });
+
+  describe('top-level await', () => {
+    /** Writes the build to disk and runs its entry with Node.js. */
+    async function run(result: FixtureResult): Promise<string[]> {
+      const outDir = await mkdtemp(join(tmpdir(), 'rebundle-run-'));
+      workspaces.push(outDir);
+
+      await writeFile(join(outDir, 'package.json'), '{ "type": "module" }');
+
+      for (const file of result.outputFiles) {
+        await writeFile(join(outDir, basename(file.path)), file.contents);
+      }
+
+      // An unsettled top-level await ends the process with exit code 13.
+      const { stdout } = await promisify(execFile)(process.execPath, [
+        join(outDir, basename(findFile(result, /^main-.*\.js$/).path)),
+      ]);
+
+      return stdout.trim().split('\n');
+    }
+
+    it('does not block an entry that awaits a chunk sharing code with it', async () => {
+      const result = await buildFixture({
+        'src/main.ts': `
+          import { shared } from './shared';
+          console.log('main-start:' + shared.value);
+          const config = await import('./config');
+          console.log('main-done:' + config.value);
+        `,
+        'src/config.ts': `
+          import { shared } from './shared';
+          console.log('config');
+          export const value = 'C' + shared.value;
+        `,
+        'src/shared.ts': `
+          console.log('shared');
+          export const shared = { value: 'S' };
+        `,
+      });
+
+      expect(await run(result)).toEqual([
+        'shared',
+        'main-start:S',
+        'config',
+        'main-done:CS',
+      ]);
+    });
+
+    it('does not block an entry that awaits work of a shared chunk', async () => {
+      // The shape of `await bootstrapApplication(...)` with a lazy route that
+      // is loaded before the bootstrap completes.
+      const result = await buildFixture({
+        'src/main.ts': `
+          import { bootstrap } from './framework';
+          console.log('main-start');
+          console.log('main-done:' + (await bootstrap()));
+        `,
+        'src/framework.ts': `
+          export const framework = { name: 'F' };
+          export function bootstrap() {
+            return import('./route').then((m) => m.route);
+          }
+        `,
+        'src/route.ts': `
+          import { framework } from './framework';
+          console.log('route');
+          export const route = 'R' + framework.name;
+        `,
+      });
+
+      expect(await run(result)).toEqual([
+        'main-start',
+        'route',
+        'main-done:RF',
+      ]);
+    });
+
+    it('does not block a lazy chunk that awaits its own lazy chunk', async () => {
+      const result = await buildFixture({
+        'src/main.ts': `import('./feature').then((m) => console.log(m.feature));`,
+        'src/feature.ts': `
+          import { dep } from './feature-dep';
+          const child = await import('./feature-child');
+          export const feature = 'feature:' + dep.value + child.value;
+        `,
+        'src/feature-child.ts': `
+          import { dep } from './feature-dep';
+          export const value = 'child' + dep.value;
+        `,
+        'src/feature-dep.ts': `export const dep = { value: 'D' };`,
+      });
+
+      expect(await run(result)).toEqual(['feature:DchildD']);
+    });
+
+    it('still merges the chunks around the awaiting chunk', async () => {
+      const result = await buildFixture({
+        'src/main.ts': `
+          import { a } from './a';
+          import { b } from './b';
+          console.log(a, b, await import('./lazy'));
+        `,
+        'src/a.ts': `export const a = 'a' + Math.random();`,
+        'src/b.ts': `export const b = 'b' + Math.random();`,
+        'src/lazy.ts': `
+          import { a } from './a';
+          import { b } from './b';
+          export const lazy = a + b;
+          import('./lazy-2').then((m) => console.log(m.lazy2));
+        `,
+        'src/lazy-2.ts': `
+          import { a } from './a';
+          export const lazy2 = 'lazy2' + a;
+        `,
+      });
+
+      // esbuild emits `a` and `b` as two chunks. They are merged into one,
+      // which is not the chunk of the entry.
+      expect(
+        fileNames(result)
+          .filter((name) => name.endsWith('.js'))
+          .sort(),
+      ).toEqual([
+        expect.stringMatching(/^chunk-/),
+        expect.stringMatching(/^lazy-2-/),
+        expect.stringMatching(/^lazy-/),
+        expect.stringMatching(/^main-/),
+      ]);
     });
   });
 
