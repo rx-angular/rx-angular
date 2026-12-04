@@ -7,11 +7,17 @@ import {
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 
 /**
- * Tracks the time during which server-rendered DOM can still be claimed.
+ * Tracks the time during which the stability of the application decides what
+ * becomes of server-rendered DOM.
  *
- * Angular deletes every server view that was not claimed the first time the
- * application is stable. Until then a view created late still hydrates, so
- * holding a pending task is what keeps a template's DOM alive.
+ * On the server, Angular serializes the page the first time the application
+ * is stable. A view that is created later is not part of it.
+ *
+ * In the browser, Angular deletes every server view that was not claimed the
+ * first time the application is stable. Until then a view created late still
+ * hydrates.
+ *
+ * On both sides, holding a pending task is what keeps a template in the page.
  *
  * @internal
  */
@@ -20,8 +26,17 @@ export class RxHydrationWindow {
   readonly #appRef = inject(ApplicationRef);
   readonly #pendingTasks = inject(PendingTasks);
 
-  #open = inject(PLATFORM).isServerRendered;
+  readonly #platform = inject(PLATFORM);
+
+  #open = this.#platform.isServer || this.#platform.isServerRendered;
   #watching = false;
+
+  /**
+   * Whether the page is being rendered for a browser to hydrate. Every view
+   * that is created on the scheduler has to be awaited then: the page is
+   * serialized as soon as the application is stable.
+   */
+  readonly rendersOnServer = this.#platform.isServer;
 
   /**
    * Whether the view behind `anchor` has server DOM to claim. Has to be asked
@@ -34,7 +49,7 @@ export class RxHydrationWindow {
   canClaim(anchor: Node): boolean {
     // A view that is being hydrated sits in the document already. A view the
     // client creates is built detached and inserted afterwards.
-    return this.#open && anchor.isConnected;
+    return this.#platform.isBrowser && this.#open && anchor.isConnected;
   }
 
   /**
@@ -47,7 +62,8 @@ export class RxHydrationWindow {
       return null;
     }
     const release = this.#pendingTasks.add();
-    if (!this.#watching) {
+    // The server renders a page once. Only the browser has a time after.
+    if (this.#platform.isBrowser && !this.#watching) {
       this.#watching = true;
       // Subscribed after the task is taken, so stability cannot be reported
       // before the first template holds it.

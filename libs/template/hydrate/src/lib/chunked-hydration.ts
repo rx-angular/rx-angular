@@ -9,7 +9,8 @@ import { Observable } from 'rxjs';
 export type RxRender<T, R> = (values$: Observable<T>) => Observable<R>;
 
 /**
- * What a directive gets when its template has server-rendered DOM to claim.
+ * What a directive gets when its template is rendered on the server, or has
+ * server-rendered DOM to claim in the browser.
  *
  * @internal
  */
@@ -30,8 +31,8 @@ export interface RxHydrationBoundary {
 }
 
 /**
- * Has to be called while the directive is created. Returns `null` when the
- * view behind `anchor` has no server-rendered DOM to claim.
+ * Has to be called while the directive is created. Returns `null` in the
+ * browser when the view behind `anchor` has no server-rendered DOM to claim.
  *
  * @internal
  */

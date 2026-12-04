@@ -1,3 +1,4 @@
+import { PendingTasks } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import { provideChunkedHydration } from '@rx-angular/template/hydrate';
@@ -6,7 +7,11 @@ import {
   emitIntersection,
   installObserverMocks,
 } from './test-utils/observer-mocks';
-import { configureBrowser, HarnessOptions } from './test-utils/testbed';
+import {
+  configureBrowser,
+  configureServer,
+  HarnessOptions,
+} from './test-utils/testbed';
 
 /**
  * What a page that was rendered on the server looks like to the directive: the
@@ -107,6 +112,28 @@ describe('RxVirtualView with provideChunkedHydration', () => {
 
     expect(query(fixture, '.placeholder')).not.toBeNull();
     expect(query(fixture, '.template')).toBeNull();
+  });
+
+  it('keeps the server unstable until the content is rendered', async () => {
+    configureServer({
+      host: SimpleHost,
+      config: { contentStrategy: 'normal' },
+      extraProviders: [provideChunkedHydration()],
+    });
+    const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
+    const fixture = TestBed.createComponent(SimpleHost);
+    fixture.componentRef.setInput('startWithPlaceholderAsap', true);
+    fixture.detectChanges();
+    expect(query(fixture, '.template')).toBeNull();
+    // The test bed runs with zone.js, which waits for the scheduler by
+    // itself. A zoneless server has only this task to wait for.
+    expect(hold).toHaveBeenCalledTimes(1);
+
+    // The page is serialized when the application is stable.
+    await fixture.whenStable();
+
+    expect(query(fixture, '.template')).not.toBeNull();
+    expect(query(fixture, '.placeholder')).toBeNull();
   });
 
   it('keeps the content when enableAfterHydration is off', () => {
