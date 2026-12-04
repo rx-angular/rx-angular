@@ -1,0 +1,233 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#f6f7f9, #14161a);
+  --card: light-dark(#ffffff, #1e2127);
+  --edge: light-dark(#d9dde3, #2f343d);
+  --text: light-dark(#1b1f24, #e6e9ee);
+  --muted: light-dark(#5c6570, #9aa3ae);
+  --accent: light-dark(#2f6fed, #7aa5ff);
+  --live: light-dark(#1f9d55, #4cc38a);
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.shell {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--edge);
+}
+
+.shell__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  a.active {
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+
+.shell__counter,
+.card__like {
+  padding: 6px 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.page {
+  padding: 24px;
+}
+
+.home {
+  max-width: 640px;
+  line-height: 1.5;
+
+  dt {
+    margin-top: 16px;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 4px 0 0;
+    color: var(--muted);
+  }
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.group {
+  margin-bottom: 24px;
+  padding-left: 12px;
+  border-left: 2px dashed var(--edge);
+}
+
+app-rail {
+  display: block;
+  margin-bottom: 24px;
+  padding-left: 12px;
+  border-left: 4px solid var(--edge);
+}
+
+// Shows which rails Angular owns already. The probe switches it off for
+// measurements: repainting the marker between slices costs more than the
+// hydration it is there to show.
+.show-live app-rail[data-live] {
+  border-left-color: var(--live);
+}
+
+.virtual-rail {
+  display: block;
+}
+
+// As tall as a rail of one row, so swapping the two moves nothing.
+.virtual-rail__placeholder {
+  min-height: 240px;
+}
+
+.page-title {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.rail__title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.rail__products {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+
+.card--liked {
+  border-color: var(--accent);
+}
+
+.card__media {
+  position: relative;
+  height: 96px;
+  border-radius: 6px;
+}
+
+.card__badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: #1b1f24;
+  background: rgb(255 255 255 / 80%);
+  border-radius: 4px;
+}
+
+.card__title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.card__description {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card__tags {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--muted);
+
+  li {
+    padding: 1px 6px;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+  }
+}
+
+.card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.card__price {
+  font-weight: 600;
+}
+
+.card__rating {
+  color: var(--muted);
+}
+
+.probe {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+  min-width: 220px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 15%);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 2px 0;
+  }
+
+  span {
+    color: var(--muted);
+  }
+}

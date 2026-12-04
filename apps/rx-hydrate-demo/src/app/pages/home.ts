@@ -1,0 +1,84 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+@Component({
+  selector: 'app-home-page',
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="home">
+      <p>
+        Every page below renders the same catalog on the server. They differ in
+        how the browser hydrates it. Open one with a full page load and watch
+        the panel in the corner: a rail gets a green edge once Angular owns it.
+      </p>
+      <dl>
+        <dt><a routerLink="/baseline">Baseline</a></dt>
+        <dd>Plain Angular. The whole page hydrates in one task.</dd>
+
+        <dt><a routerLink="/sliced">Sliced</a></dt>
+        <dd>
+          Each rail is a <code>*rxHydrate</code> boundary. Add
+          <code>?strategy=low</code>, <code>idle</code>,
+          <code>userBlocking</code> or <code>immediate</code> to change how they
+          are queued.
+        </dd>
+
+        <dt><a routerLink="/nested">Nested</a></dt>
+        <dd>Groups of rails are boundaries, and so is each rail inside.</dd>
+
+        <dt><a routerLink="/defer">Defer</a></dt>
+        <dd>
+          Boundaries with a <code>&#64;defer (hydrate …)</code> block inside.
+          Both kinds of slicing on one page.
+        </dd>
+
+        <dt><a routerLink="/unheld">Unheld (control)</a></dt>
+        <dd>
+          Views created late without holding stability. Angular deletes the
+          server-rendered rails and they are rendered again.
+        </dd>
+
+        <dt><a routerLink="/rx-for">rxFor</a></dt>
+        <dd>
+          The rails are a <code>*rxFor</code> list. With
+          <code>provideChunkedHydration()</code> in the app config, every item
+          hydrates as a task. <code>?strategy=</code> works here as well.
+          <a routerLink="/rx-for-experimental">The same list</a> with the
+          experimental reconciler.
+        </dd>
+
+        <dt><a routerLink="/rx-let">rxLet</a></dt>
+        <dd>A <code>*rxFor</code> inside of a <code>*rxLet</code>.</dd>
+
+        <dt><a routerLink="/rx-if">rxIf</a></dt>
+        <dd>Every rail behind a <code>*rxIf</code> of its own.</dd>
+
+        <dt><a routerLink="/signals">Signals</a></dt>
+        <dd>
+          <code>*rxLet</code> and <code>*rxFor</code> with signals as their
+          source.
+        </dd>
+
+        <dt><a routerLink="/virtual-view">Virtual view</a></dt>
+        <dd>
+          Every rail is a <code>rxVirtualView</code>. Its content is claimed
+          first, and replaced by the placeholder once it is out of view.
+        </dd>
+
+        <dt><a routerLink="/unprovided">Unprovided (control)</a></dt>
+        <dd>
+          The <code>rxLet</code> page without
+          <code>provideChunkedHydration()</code>. Angular deletes the
+          server-rendered rails and they are rendered again.
+        </dd>
+      </dl>
+      <p>
+        <code>?rails=30&amp;products=20</code> sets the size of the catalog, and
+        <code>?marker=off</code> hides the green edge, which is what the
+        measurements run with.
+      </p>
+    </div>
+  `,
+})
+export class HomePageComponent {}

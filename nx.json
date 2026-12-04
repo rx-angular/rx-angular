@@ -231,6 +231,7 @@
       "include": [
         ".oxlintrc.json",
         "apps/rebundle-demo/**/*",
+        "apps/rx-hydrate-demo/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -252,6 +253,7 @@
       "include": [
         "eslint.config.mjs",
         "apps/rebundle-demo/**/*",
+        "apps/rx-hydrate-demo/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -275,6 +277,7 @@
       },
       "include": [
         "apps/rebundle-demo/**/*",
+        "apps/rx-hydrate-demo/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*"
