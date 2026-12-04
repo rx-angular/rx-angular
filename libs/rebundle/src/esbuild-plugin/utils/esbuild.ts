@@ -1,5 +1,4 @@
 import type { BuildOptions, Metafile, OutputFile } from 'esbuild';
-import { createHash } from 'node:crypto';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import type { OutputPath } from '../../core';
 
@@ -72,15 +71,31 @@ export function pathToFileName(
 }
 
 /**
- * rolldown gets the esbuild outputs as modules with an absolute id, as if they
+ * Absolute path of an output, as esbuild reports it in `OutputFile.path`.
+ *
+ * rolldown gets the esbuild outputs as modules with this path as id, as if they
  * were written to the output directory. Paths that are relative to a module,
  * like the sources of its source map, resolve correctly that way.
  */
-export function fileNameToModuleId(
+export function fileNameToPath(
   outputDir: BuildOptions['absWorkingDir'],
   fileName: string,
 ): string {
   return join(outputDir ?? process.cwd(), fileName);
+}
+
+/**
+ * esbuild hashes are 8 characters of `[0-9A-Z]`. The Angular builder relies on
+ * that form to find the name of an entry file (`main-7S5G3MDY.js` → `main`).
+ */
+const ESBUILD_HASH_SUFFIX = /-[0-9A-Z]{8}(?=\.js$)/;
+
+export function hasEsbuildHash(fileName: string): boolean {
+  return ESBUILD_HASH_SUFFIX.test(fileName);
+}
+
+export function replaceEsbuildHash(fileName: string, hash: string): string {
+  return fileName.replace(ESBUILD_HASH_SUFFIX, `-${hash}`);
 }
 
 export function moduleIdToFileName(
@@ -96,14 +111,6 @@ export function moduleIdToFileName(
     sep,
     posix.sep,
   );
-}
-
-export function hashFromOutputPaths(paths: OutputPath[]): string {
-  return createHash('sha256')
-    .update(paths.join(''))
-    .digest('hex')
-    .slice(0, 8)
-    .toUpperCase();
 }
 
 export function getEntryPointPath(

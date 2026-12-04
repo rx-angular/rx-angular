@@ -1,80 +1,129 @@
 import type { BuildOptions, Metafile, OutputFile } from 'esbuild';
 import { basename } from 'node:path';
 import type { OutputChunk, RolldownOutput } from 'rolldown';
-import { moduleIdToFileName } from '../utils/esbuild';
+import { fileNameToPath, moduleIdToFileName } from '../utils/esbuild';
 import { toEsbuildOutputFile } from '../utils/output-file';
+
+export interface EsbuildOutputs {
+  newMetafileOutputs: Metafile['outputs'];
+  newOutputFiles: OutputFile[];
+  /** File name of the rebundled entry chunk. */
+  entryFileName: string;
+}
 
 export function rolldownOutputsToEsbuildOutputs(
   rolldownOutput: RolldownOutput['output'],
   { outputs }: Metafile,
   outputDir: BuildOptions['absWorkingDir'],
-): {
-  newMetafileOutputs: Metafile['outputs'];
-  newOutputFiles: OutputFile[];
-} {
+): EsbuildOutputs {
   const newMetafileOutputs: Metafile['outputs'] = {};
   const newOutputFiles: OutputFile[] = [];
   const outputsByFilename = createOutputsByFilename(outputs);
+  const chunks = rolldownOutput.filter((output) => output.type === 'chunk');
+  const renameEntry = createEntryRename(chunks);
   const chunkFileNames = new Set(
-    rolldownOutput
-      .filter((output) => output.type === 'chunk')
-      .map((output) => output.fileName),
+    chunks.map((chunk) => renameEntry(chunk.fileName)),
   );
-
   const toFileName = (moduleId: string) =>
     moduleIdToFileName(outputDir, moduleId);
   const facadeFileNames = new Set(
-    rolldownOutput.flatMap((output) =>
-      output.type === 'chunk' && output.facadeModuleId
-        ? [toFileName(output.facadeModuleId)]
-        : [],
+    chunks.flatMap((chunk) =>
+      chunk.facadeModuleId ? [toFileName(chunk.facadeModuleId)] : [],
     ),
   );
+  let entryFileName: string | undefined;
 
-  for (const output of rolldownOutput) {
-    if (output.type !== 'chunk') {
-      continue;
-    }
-
-    const moduleFileNames = output.moduleIds.map(toFileName);
+  for (const chunk of chunks) {
+    const fileName = renameEntry(chunk.fileName);
+    const imports = chunk.imports.map(renameEntry);
+    const dynamicImports = chunk.dynamicImports.map(renameEntry);
+    // Only chunks that reference the entry contain its file name.
+    const referencesEntry =
+      fileName !== chunk.fileName ||
+      imports.some((path, index) => path !== chunk.imports[index]) ||
+      dynamicImports.some(
+        (path, index) => path !== chunk.dynamicImports[index],
+      );
+    const moduleFileNames = chunk.moduleIds.map(toFileName);
     const file = toEsbuildOutputFile(
-      output.fileName,
-      output.code,
-      getHashFromFileName(output.fileName),
+      fileNameToPath(outputDir, fileName),
+      referencesEntry ? renameEntry(chunk.code) : chunk.code,
     );
 
+    if (chunk.isEntry) {
+      entryFileName = fileName;
+    }
+
     newOutputFiles.push(file);
-    newMetafileOutputs[output.fileName] = {
+    newMetafileOutputs[fileName] = {
       bytes: file.contents.length,
-      imports: mergeImports(
-        output.imports,
-        output.dynamicImports,
-        chunkFileNames,
-      ),
+      imports: mergeImports(imports, dynamicImports, chunkFileNames),
       inputs: mergeInputs(
-        moduleFileNames.map((fileName) =>
-          getInputsForModule(fileName, outputs, outputsByFilename),
+        moduleFileNames.map((moduleFileName) =>
+          getInputsForModule(moduleFileName, outputs, outputsByFilename),
         ),
       ),
-      exports: output.exports,
+      exports: chunk.exports,
     };
 
-    const entryFileName = output.facadeModuleId
-      ? toFileName(output.facadeModuleId)
-      : getGroupOwner(output.name, moduleFileNames, facadeFileNames);
+    const entryModuleFileName = chunk.facadeModuleId
+      ? toFileName(chunk.facadeModuleId)
+      : getGroupOwner(chunk.name, moduleFileNames, facadeFileNames);
 
-    if (entryFileName) {
-      newMetafileOutputs[output.fileName].entryPoint = getOutputForModule(
-        entryFileName,
+    if (entryModuleFileName) {
+      newMetafileOutputs[fileName].entryPoint = getOutputForModule(
+        entryModuleFileName,
         outputs,
         outputsByFilename,
       )?.entryPoint;
     }
 
-    addSourceMapOutput(output, newMetafileOutputs, newOutputFiles);
+    if (chunk.map && chunk.sourcemapFileName) {
+      const mapFileName = renameEntry(chunk.sourcemapFileName);
+      const map = chunk.map.toString();
+      const mapFile = toEsbuildOutputFile(
+        fileNameToPath(outputDir, mapFileName),
+        fileName !== chunk.fileName ? renameEntry(map) : map,
+      );
+
+      newOutputFiles.push(mapFile);
+      newMetafileOutputs[mapFileName] = {
+        imports: [],
+        exports: [],
+        inputs: {},
+        bytes: mapFile.contents.length,
+      };
+    }
   }
 
-  return { newMetafileOutputs, newOutputFiles };
+  if (!entryFileName) {
+    throw new Error('Could not find the entry chunk in the rebundled output.');
+  }
+
+  return { newMetafileOutputs, newOutputFiles, entryFileName };
+}
+
+/**
+ * rolldown has no hash alphabet that matches the one of esbuild, which the
+ * Angular builder expects for entry files (see `hasEsbuildHash`). The hash of
+ * the entry chunk is therefore converted to upper case, in its file name and
+ * in every reference to it. The alphabet rolldown uses has no upper case
+ * characters, so this cannot turn two different hashes into the same one.
+ *
+ * Returns a function that applies the new name to a text.
+ */
+function createEntryRename(chunks: OutputChunk[]): (text: string) => string {
+  const entry = chunks.find((chunk) => chunk.isEntry);
+  const hash = entry?.fileName.match(/-([0-9a-z]{8})\.js$/)?.[1];
+
+  if (!entry || !hash || hash === hash.toUpperCase()) {
+    return (text) => text;
+  }
+
+  const from = entry.fileName;
+  const to = from.replace(`-${hash}.js`, `-${hash.toUpperCase()}.js`);
+
+  return (text) => text.replaceAll(from, to);
 }
 
 /**
@@ -164,32 +213,4 @@ function mergeInputs(
   }
 
   return inputs;
-}
-
-function addSourceMapOutput(
-  output: OutputChunk,
-  newMetafileOutputs: Metafile['outputs'],
-  newOutputFiles: OutputFile[],
-): void {
-  if (!output.map || !output.sourcemapFileName) {
-    return;
-  }
-
-  const mapFile = toEsbuildOutputFile(
-    output.sourcemapFileName,
-    output.map.toString(),
-    getHashFromFileName(output.sourcemapFileName),
-  );
-
-  newOutputFiles.push(mapFile);
-  newMetafileOutputs[output.sourcemapFileName] = {
-    imports: [],
-    exports: [],
-    inputs: {},
-    bytes: mapFile.contents.length,
-  };
-}
-
-function getHashFromFileName(name: string): string {
-  return name.replace(/(\.js(\.map)?)$/, '').slice(-8);
 }
