@@ -17,17 +17,19 @@ in how the browser hydrates them.
 | `/unheld`   | The control: views created late without holding stability. Angular deletes the server DOM.    |
 
 The app config has `provideChunkedHydration()`, which is what the next pages
-are about. Their rails are rendered by the template directives.
+are about. Their rails are rendered by the template directives. The provider
+works on both sides: the server waits for every rail the directives have
+queued before it sends the page, and the browser claims them.
 
-| Page                   | What it shows                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `/rx-for`              | A `*rxFor` list. Every rail hydrates as a task. `?strategy=` works here as well.    |
-| `/rx-for-experimental` | The same list with the experimental reconciler.                                     |
-| `/rx-let`              | A `*rxFor` inside of a `*rxLet`.                                                    |
-| `/rx-if`               | Every rail behind a `*rxIf` of its own.                                             |
-| `/signals`             | `*rxLet` and `*rxFor` with signals as their source.                                 |
-| `/virtual-view`        | Every rail is a `rxVirtualView`: claimed first, virtualized once it is out of view. |
-| `/unprovided`          | The control: the `/rx-let` page without the provider. The rails are rendered again. |
+| Page                   | What it shows                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `/rx-for`              | A `*rxFor` list. Every rail hydrates as a task. `?strategy=` works here as well.     |
+| `/rx-for-experimental` | The same list with the experimental reconciler.                                      |
+| `/rx-let`              | A `*rxFor` inside of a `*rxLet`.                                                     |
+| `/rx-if`               | Every rail behind a `*rxIf` of its own.                                              |
+| `/signals`             | `*rxLet` and `*rxFor` with signals as their source.                                  |
+| `/virtual-view`        | Every rail is a `rxVirtualView`: claimed first, virtualized once it is out of view.  |
+| `/unprovided`          | The control: the `/rx-let` page hydrated without the provider. It is rendered again. |
 
 `?rails=30&products=20` sets the size of the catalog on any page. A rail gets a
 green edge once Angular owns it, and the panel in the corner shows the long
@@ -58,7 +60,9 @@ counters. A boundary that failed to hydrate is silent otherwise: Angular deletes
 the server-rendered DOM and renders it again without an error. The script
 checks that every server-rendered rail is still the same element afterwards,
 that no server view was removed, that clicks made before hydration are
-replayed, and that the two control pages do lose their DOM.
+replayed, and that the two control pages do lose their DOM. It also checks that
+the server sends a catalog of 80 rails completely: a server that does not wait
+for the scheduler sends the first few.
 
 ## End-to-end tests
 

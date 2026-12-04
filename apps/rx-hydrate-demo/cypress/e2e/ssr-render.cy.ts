@@ -5,11 +5,19 @@
  * catalog, whatever it does with it in the browser: hydration has something to
  * claim only if the server rendered it.
  */
-import { CATALOG_PAGES, PRODUCTS, QUERY, RAILS } from '../support/demo';
+import {
+  CATALOG_PAGES,
+  LARGE_QUERY,
+  LARGE_RAILS,
+  PRODUCTS,
+  QUERY,
+  RAILS,
+  SCHEDULED_PAGES,
+} from '../support/demo';
 
-const serverDocument = (path: string) =>
+const serverDocument = (path: string, query = QUERY) =>
   cy
-    .request(`${path}?${QUERY}`)
+    .request(`${path}?${query}`)
     .its('body')
     .then((html: string) => new DOMParser().parseFromString(html, 'text/html'));
 
@@ -24,6 +32,18 @@ describe('rxHydrate demo - server-rendered output', () => {
           doc.querySelectorAll('app-product-card').length,
           'cards',
         ).to.equal(RAILS * PRODUCTS);
+      });
+    });
+  }
+
+  // The directives render on the scheduler, on the server as well. With
+  // `provideChunkedHydration()` the server waits until the queue is empty.
+  for (const path of SCHEDULED_PAGES) {
+    it(`waits for every scheduled view of ${path} on the server`, () => {
+      serverDocument(path, LARGE_QUERY).then((doc) => {
+        expect(doc.querySelectorAll('app-rail').length, 'rails').to.equal(
+          LARGE_RAILS,
+        );
       });
     });
   }

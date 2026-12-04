@@ -1,3 +1,5 @@
+import { isPlatformServer } from '@angular/common';
+import { inject, PLATFORM_ID } from '@angular/core';
 import { Routes } from '@angular/router';
 import { provideExperimentalRxForReconciliation } from '@rx-angular/template/for';
 import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
@@ -31,12 +33,19 @@ export const routes: Routes = [
   { path: 'signals', component: SignalsPageComponent },
   { path: 'virtual-view', component: VirtualViewPageComponent },
   {
-    // The control for the directives: the `rxLet` page as it behaves in an
-    // application without `provideChunkedHydration()`.
+    // The control for the directives: the `rxLet` page as a browser hydrates
+    // it in an application without `provideChunkedHydration()`. The server
+    // keeps the provider, so it sends the same page as for `/rx-let`.
     path: 'unprovided',
     component: RxLetPageComponent,
     providers: [
-      { provide: INTERNAL_RX_CHUNKED_HYDRATION_TOKEN, useValue: null },
+      {
+        provide: INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+        useFactory: () =>
+          isPlatformServer(inject(PLATFORM_ID))
+            ? inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN, { skipSelf: true })
+            : null,
+      },
     ],
   },
 ];

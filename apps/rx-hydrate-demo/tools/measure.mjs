@@ -82,9 +82,26 @@ async function load(variant) {
   return reading;
 }
 
+/**
+ * A variant measures hydration only if the server sent the whole catalog.
+ * Whatever is missing is rendered by the browser instead.
+ */
+async function assertServerRendered(variant) {
+  const response = await fetch(server.origin + variant.path);
+  const sent = (await response.text()).match(/<app-rail/g)?.length ?? 0;
+  if (sent !== rails) {
+    throw new Error(
+      `${variant.name}: the server sent ${sent} of ${rails} rails`,
+    );
+  }
+}
+
 try {
   // One load of each first, so the server has rendered every route once.
-  for (const variant of variants) await load(variant);
+  for (const variant of variants) {
+    await assertServerRendered(variant);
+    await load(variant);
+  }
   // The variants take turns, so drift over time hits all of them alike.
   for (let run = 0; run < runs; run++) {
     for (const variant of variants) {

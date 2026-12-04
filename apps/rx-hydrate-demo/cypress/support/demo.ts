@@ -3,6 +3,24 @@ export const RAILS = 8;
 export const PRODUCTS = 4;
 export const QUERY = `rails=${RAILS}&products=${PRODUCTS}`;
 
+/**
+ * A catalog that takes the scheduler more than one task to render. A server
+ * that does not wait for the queue sends a part of it.
+ */
+export const LARGE_RAILS = 80;
+export const LARGE_QUERY = `rails=${LARGE_RAILS}&products=30`;
+
+/** The pages whose rails are rendered on the scheduler. */
+export const SCHEDULED_PAGES = [
+  '/rx-for',
+  '/rx-for-experimental',
+  '/rx-let',
+  '/rx-if',
+  '/signals',
+  '/virtual-view',
+  '/unprovided',
+] as const;
+
 /** The size of the catalog a page has without a query. */
 export const DEFAULT_RAILS = 30;
 
