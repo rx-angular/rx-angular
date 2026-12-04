@@ -4,9 +4,15 @@ import { type MergeStrategyConfig, mergeStrategyFactory } from '../core';
 import { esbuildOutputLoaderPlugin } from './rolldown/esbuild-output-loader.plugin';
 import { rolldownRebundle } from './rolldown/rebundle';
 import { rolldownOutputsToEsbuildOutputs } from './rolldown/to-esbuild-outputs';
-import { getAppEntryPoint, pathToFileName } from './utils/esbuild';
+import {
+  fileNameToPath,
+  getAppEntryPoint,
+  pathToFileName,
+} from './utils/esbuild';
 import { initialChunks } from './utils/initial-chunks';
 import { createRebundleStats, formatRebundleStats } from './utils/stats';
+
+const INITIAL_CHUNKS_FILE = 'main-chunks.json';
 
 export interface RebundlePluginOptions {
   mergeStrategy?: MergeStrategyConfig;
@@ -65,7 +71,7 @@ export default function rebundlePlugin(
           legalComments: initialOptions.legalComments !== 'none',
           outputDir: initialOptions.absWorkingDir,
         });
-        const { newMetafileOutputs, newOutputFiles } =
+        const { newMetafileOutputs, newOutputFiles, entryFileName } =
           rolldownOutputsToEsbuildOutputs(
             rebundledOutput,
             result.metafile,
@@ -97,22 +103,27 @@ export default function rebundlePlugin(
         };
 
         const { initialChunksFile, initialChunksFileMeta } = initialChunks(
-          entryChunk,
+          entryFileName,
           newMetafileOutputs,
-          'main-chunks.json',
+          fileNameToPath(initialOptions.absWorkingDir, INITIAL_CHUNKS_FILE),
         );
 
         result.outputFiles.push(initialChunksFile);
-        result.metafile.outputs[initialChunksFile.path] = initialChunksFileMeta;
+        result.metafile.outputs[INITIAL_CHUNKS_FILE] = initialChunksFileMeta;
 
         console.info(
           formatRebundleStats(
             createRebundleStats(
-              entryChunk,
-              originalMetafileOutputs,
-              originalOutputFiles,
-              result.metafile.outputs,
-              result.outputFiles,
+              {
+                entryChunk,
+                metafileOutputs: originalMetafileOutputs,
+                outputFiles: originalOutputFiles,
+              },
+              {
+                entryChunk: entryFileName,
+                metafileOutputs: result.metafile.outputs,
+                outputFiles: result.outputFiles,
+              },
               performance.now() - startTime,
             ),
           ),

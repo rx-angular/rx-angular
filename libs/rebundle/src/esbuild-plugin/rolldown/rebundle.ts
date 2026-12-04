@@ -6,7 +6,12 @@ import {
   type RolldownOutput,
 } from 'rolldown';
 import type { MergeStrategy } from '../../core';
-import { fileNameToModuleId, moduleIdToFileName } from '../utils/esbuild';
+import {
+  fileNameToPath,
+  hasEsbuildHash,
+  moduleIdToFileName,
+  replaceEsbuildHash,
+} from '../utils/esbuild';
 import { rolldownCodeSplitting } from './advanced-chunks';
 
 export interface RolldownRebundleOptions {
@@ -45,13 +50,14 @@ export async function rolldownRebundle({
   });
 
   const bundleOutput = await bundle.generate({
-    dir: fileNameToModuleId(outputDir, ''),
+    dir: fileNameToPath(outputDir, ''),
     sourcemap,
     minify: true,
     comments: {
       legal: legalComments,
     },
     hashCharacters: 'base36',
+    entryFileNames: entryFileName(entry),
     chunkFileNames: (chunk) => chunkFileName(chunk, strategy, outputDir),
     codeSplitting: rolldownCodeSplitting(strategy),
   });
@@ -59,6 +65,17 @@ export async function rolldownRebundle({
   await bundle.close();
 
   return bundleOutput.output;
+}
+
+/**
+ * The content of the entry chunk is the result of the rebundle, so the hash
+ * esbuild gave it does not describe it anymore. A hashed entry gets a new hash
+ * from rolldown; an entry without a hash keeps its name.
+ */
+function entryFileName(entry: string): OutputOptions['entryFileNames'] {
+  return hasEsbuildHash(entry)
+    ? replaceEsbuildHash(entry, '[hash]')
+    : undefined;
 }
 
 /**

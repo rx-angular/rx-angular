@@ -19,28 +19,24 @@ export interface FileStats {
   transferBytes: number;
 }
 
+export interface BuildOutputs {
+  /** The entry chunk has a different file name before and after. */
+  entryChunk: OutputPath;
+  metafileOutputs: Metafile['outputs'];
+  outputFiles: OutputFile[];
+}
+
 export function createRebundleStats(
-  entryChunk: OutputPath,
-  beforeMetafileOutputs: Metafile['outputs'],
-  beforeOutputFiles: OutputFile[],
-  afterMetafileOutputs: Metafile['outputs'],
-  afterOutputFiles: OutputFile[],
+  before: BuildOutputs,
+  after: BuildOutputs,
   durationMs: number,
 ): RebundleStats {
   return {
     durationMs,
-    initialBefore: getInitialStats(
-      entryChunk,
-      beforeMetafileOutputs,
-      beforeOutputFiles,
-    ),
-    initialAfter: getInitialStats(
-      entryChunk,
-      afterMetafileOutputs,
-      afterOutputFiles,
-    ),
-    totalBefore: getOutputFileStats(beforeOutputFiles),
-    totalAfter: getOutputFileStats(afterOutputFiles),
+    initialBefore: getInitialStats(before),
+    initialAfter: getInitialStats(after),
+    totalBefore: getOutputFileStats(before.outputFiles),
+    totalAfter: getOutputFileStats(after.outputFiles),
   };
 }
 
@@ -59,11 +55,11 @@ export function formatRebundleStats(
   ].join('\n');
 }
 
-function getInitialStats(
-  entryChunk: OutputPath,
-  outputs: Metafile['outputs'],
-  outputFiles: OutputFile[],
-): FileStats {
+function getInitialStats({
+  entryChunk,
+  metafileOutputs: outputs,
+  outputFiles,
+}: BuildOutputs): FileStats {
   const initialFiles = importsInEntryPoint(entryChunk, outputs);
 
   return {
