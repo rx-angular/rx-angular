@@ -33,6 +33,7 @@ import {
   RxTemplateManager,
   RxViewContext,
 } from '@rx-angular/cdk/template';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
 import {
   defer,
   merge,
@@ -109,6 +110,11 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   private ngZone = inject(NgZone);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
+
+  /** @internal */
+  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
+    this.viewContainerRef.element.nativeElement,
+  );
   /** @internal */
   private errorHandler = inject(ErrorHandler);
 
@@ -544,13 +550,15 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
 
   /** @internal */
   ngOnInit() {
+    const render = (values$: Observable<RxNotification<U>>) =>
+      this.templateManager.render(values$);
     this.subscription.add(
-      this.templateManager
-        .render(merge(this.values$, this.templateNotification$))
-        .subscribe((n) => {
-          this.rendered$.next(n);
-          this._renderObserver?.next(n);
-        }),
+      (this.hydration?.holdWhileRendering(render) ?? render)(
+        merge(this.values$, this.templateNotification$),
+      ).subscribe((n) => {
+        this.rendered$.next(n);
+        this._renderObserver?.next(n);
+      }),
     );
     this.subscription.add(
       merge(
