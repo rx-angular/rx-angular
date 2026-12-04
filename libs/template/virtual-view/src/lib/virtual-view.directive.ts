@@ -21,6 +21,7 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
 import { finalize, NEVER, Observable, ReplaySubject } from 'rxjs';
 import { distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import {
@@ -84,6 +85,11 @@ export class RxVirtualView
   readonly #config = inject(VIRTUAL_VIEW_CONFIG_TOKEN);
   readonly #platform = inject(PLATFORM);
   readonly #injector = inject(INJECTOR);
+  // Set when the host was rendered on the server and its content can be
+  // claimed. `null` without `provideChunkedHydration()`.
+  readonly #hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
+    this.#elementRef.nativeElement,
+  );
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)
@@ -309,21 +315,24 @@ export class RxVirtualView
   }
 
   ngAfterContentInit() {
-    if (this.#enabled()) {
-      if (!this.#content()) {
-        throw new Error(
-          'RxVirtualView expects you to provide a RxVirtualViewContent',
-        );
-      }
+    if (this.#enabled() && !this.#content()) {
+      throw new Error(
+        'RxVirtualView expects you to provide a RxVirtualViewContent',
+      );
+    }
+    // The server rendered the content. While it can still be claimed, that
+    // comes first: a placeholder in its place would make Angular discard it.
+    const releaseHydration = this.#enabled() ? this.#hydration?.hold() : null;
+
+    if (releaseHydration) {
+      this.#hydrateContent(releaseHydration);
+    } else if (this.#enabled()) {
       if (this.startWithPlaceholderAsap()) {
         this.renderPlaceholder();
       }
-    }
-
-    // when enabled:
-    // - register visibility listener
-    // - hide things that are not visible anymore
-    if (this.#enabled()) {
+      // when enabled:
+      // - register visibility listener
+      // - hide things that are not visible anymore
       this.#registerRenderingBasedOnVisibility();
     } else if (this.#config.enableAfterHydration) {
       // Disabled now (server / pre-hydration). Once the view becomes enabled
@@ -384,6 +393,33 @@ export class RxVirtualView
     );
     view.detectChanges();
     this.visibilityChanged.emit({ content: true, placeholder: false });
+  }
+
+  /**
+   * Claims the server-rendered content as a task of its own, on the content
+   * strategy, and turns to visibility-based rendering afterwards.
+   *
+   * The application is kept unstable until then, which is what keeps Angular
+   * from discarding the server-rendered DOM in the meantime.
+   * @private
+   */
+  #hydrateContent(release: VoidFunction) {
+    this.#strategyProvider
+      .schedule(
+        () => {
+          const content = this.#content();
+          if (content && !this.#renderedContent) {
+            this.#renderContent(content);
+          }
+        },
+        { scope: this, strategy: this.contentStrategy() },
+      )
+      .pipe(finalize(release), takeUntilDestroyed(this.#destroyRef))
+      .subscribe(() => {
+        if (this.#config.enableAfterHydration) {
+          this.#registerRenderingBasedOnVisibility();
+        }
+      });
   }
 
   #registerRenderingBasedOnVisibility() {

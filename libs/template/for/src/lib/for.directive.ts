@@ -27,6 +27,7 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { RxListViewComputedContext } from '@rx-angular/cdk/template';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
 import {
   isObservable,
   Observable,
@@ -88,6 +89,11 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   private injector = inject(Injector);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
+
+  /** @internal */
+  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
+    this.viewContainerRef.element.nativeElement,
+  );
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
@@ -458,9 +464,9 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   ngOnInit() {
     this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
-    this._subscription.add(
+    const render = (values$: Observable<U>) =>
       this.reconciler({
-        values$: this.values$,
+        values$,
         strategy$: this.strategy$,
         viewContainerRef: this.viewContainerRef,
         template: this.template,
@@ -472,7 +478,11 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
         updateViewContext: this.updateViewContext.bind(this),
         parent: !!this.renderParent,
         patchZone: this.patchZone ? this.ngZone : undefined,
-      }).subscribe((values) => this._renderCallback?.next(values)),
+      });
+    this._subscription.add(
+      (this.hydration?.holdWhileRendering(render) ?? render)(
+        this.values$,
+      ).subscribe((values) => this._renderCallback?.next(values)),
     );
   }
 
