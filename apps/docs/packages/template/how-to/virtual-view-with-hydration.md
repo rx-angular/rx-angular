@@ -20,7 +20,7 @@ There are two ways to get there. Use one of them.
 ## With `provideChunkedHydration()`
 
 Add [`provideChunkedHydration`](../reference/provide-chunked-hydration.md) to
-the config the browser uses and leave `enabled` alone:
+the config the server and the browser share and leave `enabled` alone:
 
 ```typescript
 // app.config.ts

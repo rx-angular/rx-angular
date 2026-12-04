@@ -73,6 +73,18 @@ Nothing about the scheduling is new. The strategies decide the order, the frame
 budget decides where the scheduler yields, and a view is the unit of work, as
 with every other render. What is new is only that the application waits.
 
+### The server waits the same way
+
+The directives queue their views on the server as well, and Angular serializes
+the page the first time the application is stable. With zone.js the zone sees
+the scheduler's tasks and waits for them. A zoneless application has nothing
+that does: it is stable while views are still queued, and the page is sent
+with a part of a list.
+
+So the pending task does the same job on both sides. On the server it keeps
+the page from being serialized before the queue is empty. In the browser it
+keeps the server-rendered DOM from being deleted before the queue is empty.
+
 ### Nested templates
 
 A section can contain further sections. When the outer view is created, the
@@ -102,8 +114,9 @@ There are two tools, for two kinds of template.
 **`provideChunkedHydration()`** is for the templates that already render on the
 scheduler: `*rxLet`, `*rxIf`, `*rxFor` and `rxVirtualView`. They queue their
 views anyway. The provider adds the missing half, the pending task, so the
-views they create claim the server-rendered DOM. A `*rxFor` list hydrates one
-item per task without a change to the template.
+server sends every view and the views created in the browser claim the
+server-rendered DOM. A `*rxFor` list hydrates one item per task without a
+change to the template.
 
 **`*rxHydrate`** is for everything else. A component that Angular would hydrate
 in the first pass has to be taken out of that pass first. The directive turns
