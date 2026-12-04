@@ -105,3 +105,42 @@ The resulting build target should include the plugin in its `plugins` array:
 
 For advanced configuration, see
 [Configure merge strategies](./configure-merge-strategies.md).
+
+## Build output
+
+With the plugin registered, a production build prints a comparison of the
+JavaScript output before and after the rebundle:
+
+```text
+Rebundle completed in 863 ms
+
+Scope      | Metric        |    Before |     After |    Change | Reduction
+Initial JS | Files         |         3 |         1 |        -2 |     66.7%
+           | Raw size      | 231.84 kB | 227.38 kB |  -4.46 kB |      1.9%
+           | Transfer size |  71.82 kB |  67.95 kB |  -3.87 kB |      5.4%
+
+Total JS   | Files         |     1,748 |       877 |      -871 |     49.8%
+           | Raw size      |  17.87 MB |  17.81 MB | -65.62 kB |      0.4%
+           | Transfer size | 944.50 kB | 868.12 kB | -76.38 kB |      8.1%
+```
+
+"Initial JS" are the files the browser loads at startup, "Total JS" all
+JavaScript files of the build. Source maps and stylesheets are not counted.
+
+To get the transfer sizes every file is compressed, which takes a noticeable part
+of the time the plugin needs. Turn the table off for builds where nobody reads
+it, such as watch mode or CI:
+
+```ts title="esbuild.plugins.ts"
+import optimizeChunksPlugin from '@rx-angular/rebundle';
+
+export default optimizeChunksPlugin({ stats: false });
+```
+
+The plugin also writes a `main-chunks.json` file next to the JavaScript files. It
+lists the chunks the application entry imports statically after the rebundle,
+which is useful for preloading them. With the default strategy everything the
+entry needs is merged into it, so the list is usually empty.
+
+The plugin only runs for optimized browser builds. Development builds and the
+server bundle are left untouched.

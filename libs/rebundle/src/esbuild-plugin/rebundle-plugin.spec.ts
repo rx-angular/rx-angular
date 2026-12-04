@@ -551,6 +551,28 @@ describe('rebundlePlugin', () => {
     });
   });
 
+  describe('stats', () => {
+    it('prints a comparison of the output by default', async () => {
+      await buildFixture(lazyRouteApp);
+
+      expect(console.info).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('Rebundle completed in'),
+      );
+    });
+
+    it('prints nothing if the stats are turned off', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        pluginOptions: { stats: false },
+      });
+
+      expect(console.info).not.toHaveBeenCalled();
+      expect(fileNames(result).filter((name) => name.endsWith('.js'))).toEqual([
+        expect.stringMatching(/^main-/),
+        expect.stringMatching(/^lazy-/),
+      ]);
+    });
+  });
+
   it('does not add an error to a build that already failed', async () => {
     const failure = await buildFixture({
       'src/main.ts': `const = ;`,
