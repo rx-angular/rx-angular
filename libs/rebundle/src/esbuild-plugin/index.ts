@@ -11,6 +11,11 @@ import {
 } from './utils/esbuild';
 import { initialChunks } from './utils/initial-chunks';
 import { createRebundleStats, formatRebundleStats } from './utils/stats';
+import {
+  findTopLevelAwaitChunks,
+  includeStaticImporters,
+  isolateTopLevelAwaitChunks,
+} from './utils/top-level-await';
 
 const INITIAL_CHUNKS_FILE = 'main-chunks.json';
 
@@ -54,10 +59,19 @@ export default function rebundlePlugin(
         const entryChunk = getAppEntryPoint(initialOptions, result.metafile);
         const originalMetafileOutputs = { ...result.metafile.outputs };
         const originalOutputFiles = [...result.outputFiles];
-        const mergeStrategy = mergeStrategyFactory(
-          entryChunk,
-          result.metafile,
-          options.mergeStrategy,
+        const mergeStrategy = isolateTopLevelAwaitChunks(
+          mergeStrategyFactory(
+            entryChunk,
+            result.metafile,
+            options.mergeStrategy,
+          ),
+          includeStaticImporters(
+            findTopLevelAwaitChunks(
+              result.outputFiles,
+              initialOptions.absWorkingDir,
+            ),
+            result.metafile.outputs,
+          ),
         );
         const { plugin: loaderPlugin, loadedFileNames } =
           esbuildOutputLoaderPlugin(result.outputFiles, initialOptions);
