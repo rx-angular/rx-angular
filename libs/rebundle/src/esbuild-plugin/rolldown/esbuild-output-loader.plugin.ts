@@ -1,6 +1,10 @@
 import type { BuildOptions, OutputFile } from 'esbuild';
 import type { Plugin } from 'rolldown';
-import { pathToFileName } from '../utils/esbuild';
+import {
+  fileNameToModuleId,
+  moduleIdToFileName,
+  pathToFileName,
+} from '../utils/esbuild';
 
 export interface EsbuildOutputLoader {
   plugin: Plugin;
@@ -31,20 +35,26 @@ export function esbuildOutputLoaderPlugin(
         const fileName = toOutputFileName(source, publicPath);
 
         if (outputFileIndex.has(fileName)) {
-          return fileName;
+          return fileNameToModuleId(absWorkingDir, fileName);
         }
 
         // Anything that is not an esbuild output was left external by esbuild
         // (e.g. Angular's `externalDependencies`) and has to stay external.
         return { id: source, external: true };
       },
-      load(id) {
+      load(moduleId) {
+        const id = moduleIdToFileName(absWorkingDir, moduleId);
+
         loadedFileNames.add(id);
 
-        if (sourcemap) {
+        const mapIndex = sourcemap
+          ? outputFileIndex.get(`${id}.map`)
+          : undefined;
+
+        if (mapIndex !== undefined) {
           return {
             code: getCode(outputFiles, outputFileIndex, id),
-            map: getCode(outputFiles, outputFileIndex, `${id}.map`),
+            map: outputFiles[mapIndex].text,
           };
         }
 
