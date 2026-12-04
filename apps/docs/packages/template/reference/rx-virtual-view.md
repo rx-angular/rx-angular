@@ -177,7 +177,27 @@ Render a widget when it is visible, otherwise a placeholder that reserves its si
 After the content renders once, the `--rx-vw-h` / `--rx-vw-w` CSS variables hold its
 measured dimensions, so the placeholder can match its size and avoid layout shift.
 
+## Hydration
+
+<Since version="22.1" />
+
+On a server-rendered page a virtual view that is enabled from the start does
+not keep the content the server rendered. Angular discards it, and the view
+renders its content or its placeholder anew. There are two ways to keep it, see
+[How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md):
+
+- With [`provideChunkedHydration`](./provide-chunked-hydration.md), a view
+  claims the server-rendered content first, as a task on its `contentStrategy`,
+  and virtualizes afterwards.
+- Without it, keep the views disabled until the page has hydrated, with the
+  `enabled` option.
+
+`enableAfterHydration` decides in both cases whether a view swaps to its
+placeholder once it has hydrated and is out of view.
+
 ## See also
 
 - How-to: [Use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
+- Reference: [`provideChunkedHydration`](./provide-chunked-hydration.md)
+- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
