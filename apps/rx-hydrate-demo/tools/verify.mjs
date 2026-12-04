@@ -143,7 +143,11 @@ const cases = [
 ];
 
 const server = await startServer(dist);
-const chrome = await startChrome();
+// Nothing below runs without Chrome, the server included.
+const chrome = await startChrome().catch((error) => {
+  server.stop();
+  throw error;
+});
 let failed = 0;
 let baselineNodes = null;
 
