@@ -177,6 +177,26 @@ Render a widget when it is visible, otherwise a placeholder that reserves its si
 After the content renders once, the `--rx-vw-h` / `--rx-vw-w` CSS variables hold its
 measured dimensions, so the placeholder can match its size and avoid layout shift.
 
+## Hydration
+
+<Since version="22.1" />
+
+On a server-rendered page a virtual view claims the content the server rendered
+in place of its placeholder. By default that happens as soon as the view is
+created, as part of the change detection pass that creates it. Two options
+change how the views hydrate and when they start to virtualize, see
+[How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md):
+
+- With [`provideChunkedHydration`](./provide-chunked-hydration.md), a view
+  claims the server-rendered content as a task of its own on its
+  `contentStrategy`, and virtualizes afterwards. A zoneless server also waits
+  for the content of every view before it sends the page.
+- With the `enabled` option, the views stay disabled until the page has
+  hydrated, and virtualize afterwards.
+
+`enableAfterHydration` decides in both cases whether a view swaps to its
+placeholder once it has hydrated and is out of view.
+
 ## Demo
 
 <Demo id="rx-virtual-view" />
@@ -189,4 +209,6 @@ More demos:
 
 - How-to: [Render off-screen content lazily with RxVirtualView](../how-to/render-off-screen-content-lazily.md)
 - How-to: [Use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
+- Reference: [`provideChunkedHydration`](./provide-chunked-hydration.md)
+- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
