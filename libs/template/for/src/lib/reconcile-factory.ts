@@ -9,6 +9,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import {
+  RxStrategies,
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
@@ -27,6 +28,11 @@ export type ReconcileFactoryOptions<
   viewContainerRef: ViewContainerRef;
   template: TemplateRef<RxDefaultListViewContext<T>>;
   strategyProvider: RxStrategyProvider;
+  /**
+   * The strategies to queue the work with. They are the ones of the
+   * `strategyProvider`, unless the directive takes part in hydration.
+   */
+  strategies: RxStrategies<string>;
   errorHandler: ErrorHandler;
   cdRef: ChangeDetectorRef;
   trackBy: TrackByFunction<T>;

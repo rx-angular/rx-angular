@@ -57,6 +57,7 @@
         "libs/template/experimental/viewport-prio/src/index.ts"
       ],
       "@rx-angular/template/for": ["libs/template/for/src/index.ts"],
+      "@rx-angular/template/hydrate": ["libs/template/hydrate/src/index.ts"],
       "@rx-angular/template/if": ["libs/template/if/src/index.ts"],
       "@rx-angular/template/let": ["libs/template/let/src/index.ts"],
       "@rx-angular/template/push": ["libs/template/push/src/index.ts"],
