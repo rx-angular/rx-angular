@@ -37,8 +37,9 @@ of rendering it again.
 ### 1. Enable hydration
 
 Both ways need Angular's hydration. Add `provideChunkedHydration()` next to it,
-in the config the browser uses. The server config that is merged from it needs
-nothing else.
+in the config the server and the browser share. The server needs it to render
+every view the directives have queued before it sends the page, the browser to
+claim them.
 
 ```typescript
 // app.config.ts
@@ -52,7 +53,8 @@ export const appConfig: ApplicationConfig = {
 ```
 
 `*rxHydrate` works without the provider. The other directives need it: without
-it they render a server-rendered page again.
+it they render a server-rendered page again, and a zoneless server sends a
+list before all of its items are rendered.
 
 ### 2. Let the directives hydrate
 

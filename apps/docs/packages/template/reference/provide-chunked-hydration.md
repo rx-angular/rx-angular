@@ -24,6 +24,9 @@ Without it, the directives render a server-rendered page again. They create
 their views on the scheduler, after the first change detection pass, and
 Angular has deleted the server-rendered DOM that nobody claimed by then.
 
+On the server it makes the application wait for the views that are still
+queued, so the page is sent with all of them.
+
 > **Why this matters:** see [How chunked hydration works](/docs/concepts/how-chunked-hydration-works).
 >
 > **Task:** see [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md).
@@ -42,8 +45,9 @@ function provideChunkedHydration(): EnvironmentProviders;
 
 ## Minimal example
 
-Add it to the config the browser uses, next to Angular's own hydration. The
-server config that is merged from it needs nothing else.
+Add it to the config the server and the browser share, next to Angular's own
+hydration. Both sides need it: the server to render every view, the browser to
+claim them.
 
 ```typescript
 // app.config.ts
@@ -83,7 +87,7 @@ deleting the server-rendered DOM in the meantime.
 
 | Situation                                                                 | What the directive does                                            |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| On the server                                                             | Renders as without the provider.                                   |
+| On the server                                                             | Keeps the application unstable while a render pass is queued.      |
 | In the browser, in a view that is being hydrated                          | Keeps the application unstable while a render pass is queued.      |
 | A value that is there when the directive is created                       | Its views claim the server-rendered DOM.                           |
 | A value that arrives while something else keeps the application unstable  | Its views claim the server-rendered DOM.                           |
@@ -95,6 +99,18 @@ deleting the server-rendered DOM in the meantime.
 
 A directive that is destroyed before its render pass ran lets the application
 become stable again.
+
+### On the server
+
+Angular serializes the page the first time the application is stable. A
+zoneless application is stable while the scheduler still has views queued,
+because nothing tells Angular about them. The page is then sent with a part of
+a list, and the browser renders the rest. With the provider every directive
+holds the application unstable until its render pass has finished, in every
+view and not only in the first one.
+
+With zone.js the zone waits for the scheduler by itself, so the server sends
+the whole page with or without the provider.
 
 ## What has to match
 
