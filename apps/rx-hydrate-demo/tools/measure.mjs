@@ -62,7 +62,11 @@ const median = (values) => {
 };
 
 const server = await startServer(dist);
-const chrome = await startChrome();
+// Nothing below runs without Chrome, the server included.
+const chrome = await startChrome().catch((error) => {
+  server.stop();
+  throw error;
+});
 const samples = Object.fromEntries(variants.map(({ name }) => [name, []]));
 
 async function load(variant) {
