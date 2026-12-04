@@ -22,7 +22,7 @@ import {
 } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
-import { finalize, NEVER, Observable, ReplaySubject } from 'rxjs';
+import { finalize, NEVER, Observable, of, ReplaySubject } from 'rxjs';
 import { distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import {
   _RxVirtualView,
@@ -404,22 +404,37 @@ export class RxVirtualView
    * @private
    */
   #hydrateContent(release: VoidFunction) {
-    this.#strategyProvider
-      .schedule(
-        () => {
-          const content = this.#content();
-          if (content && !this.#renderedContent) {
-            this.#renderContent(content);
+    // Whatever goes wrong on the way, the application gets its stability
+    // back. A task that is never released keeps the server from responding.
+    try {
+      this.#strategyProvider
+        .schedule(
+          () => {
+            try {
+              const content = this.#content();
+              if (content && !this.#renderedContent) {
+                this.#renderContent(content);
+              }
+            } catch (error) {
+              // The scheduler runs this in a task of its own, where an error
+              // never reaches the stream below.
+              release();
+              throw error;
+            }
+          },
+          { scope: this, strategy: this.contentStrategy() },
+        )
+        .pipe(finalize(release), takeUntilDestroyed(this.#destroyRef))
+        .subscribe(() => {
+          if (this.#config.enableAfterHydration) {
+            this.#registerRenderingBasedOnVisibility();
           }
-        },
-        { scope: this, strategy: this.contentStrategy() },
-      )
-      .pipe(finalize(release), takeUntilDestroyed(this.#destroyRef))
-      .subscribe(() => {
-        if (this.#config.enableAfterHydration) {
-          this.#registerRenderingBasedOnVisibility();
-        }
-      });
+        });
+    } catch (error) {
+      // A content strategy that does not exist cannot be scheduled on.
+      release();
+      throw error;
+    }
   }
 
   #registerRenderingBasedOnVisibility() {
@@ -433,20 +448,24 @@ export class RxVirtualView
         distinctUntilChanged(),
         switchMap((visible) => {
           if (visible) {
-            return this.#contentIsShown
-              ? NEVER
-              : this.showContent$().pipe(
-                  switchMap((view) => {
-                    const resize$ = this.#observer!.observeElementSize(
-                      this.#elementRef.nativeElement,
-                      this.resizeObserverOptions(),
-                    );
-                    view.detectChanges();
-                    return resize$;
-                  }),
-                  map(this.extractSize()),
-                  tap(({ width, height }) => this.size.set({ width, height })),
+            // Content that is shown already, as after it was hydrated, is
+            // not created again. Its size is to be known all the same.
+            const content$: Observable<EmbeddedViewRef<unknown> | null> = this
+              .#contentIsShown
+              ? of(null)
+              : this.showContent$();
+            return content$.pipe(
+              switchMap((view) => {
+                const resize$ = this.#observer!.observeElementSize(
+                  this.#elementRef.nativeElement,
+                  this.resizeObserverOptions(),
                 );
+                view?.detectChanges();
+                return resize$;
+              }),
+              map(this.extractSize()),
+              tap(({ width, height }) => this.size.set({ width, height })),
+            );
           }
           return this.#placeholderVisible() ? NEVER : this.showPlaceholder$();
         }),

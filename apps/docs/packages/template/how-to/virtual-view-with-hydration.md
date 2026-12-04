@@ -40,7 +40,9 @@ server-rendered content in the meantime. A large page hydrates view by view
 instead of in one task.
 
 After its content is claimed, a view observes its visibility and swaps to the
-placeholder when it is out of view. Set `enableAfterHydration: false` to keep
+placeholder when it is out of view. It tracks the size of the claimed content
+from the first time it is visible, so `keepLastKnownSize` reserves that size
+for the placeholder. Set `enableAfterHydration: false` to keep
 the hydrated content for good, see [Step 2](#step-2-control-behavior-after-hydration-enableafterhydration).
 
 ## Without the provider
