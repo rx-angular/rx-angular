@@ -111,33 +111,33 @@ Zoneless:
 
 | Variant                | Long tasks | Longest task | Blocking time | Stable after |
 | ---------------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline               | 2          | 306 ms       | 332 ms        | 1364 ms      |
-| rxHydrate immediate    | 4          | 211 ms       | 296 ms        | 1455 ms      |
-| rxHydrate userBlocking | 3          | 131 ms       | 144 ms        | 1505 ms      |
-| rxHydrate normal       | 2          | 130 ms       | 123 ms        | 1541 ms      |
-| rxHydrate low          | 2          | 134 ms       | 125 ms        | 1525 ms      |
-| rxHydrate idle         | 2          | 137 ms       | 129 ms        | 1545 ms      |
-| rxHydrate nested       | 2          | 138 ms       | 120 ms        | 1523 ms      |
-| rxFor normal           | 2          | 116 ms       | 96 ms         | 1423 ms      |
-| rxFor idle             | 2          | 120 ms       | 96 ms         | 1465 ms      |
-| rxIf normal            | 3          | 114 ms       | 128 ms        | 1538 ms      |
-| rxLet with rxFor       | 2          | 119 ms       | 119 ms        | 1435 ms      |
+| baseline               | 2          | 304 ms       | 331 ms        | 1359 ms      |
+| rxHydrate immediate    | 4          | 210 ms       | 286 ms        | 1453 ms      |
+| rxHydrate userBlocking | 3          | 129 ms       | 129 ms        | 1468 ms      |
+| rxHydrate normal       | 2          | 126 ms       | 112 ms        | 1490 ms      |
+| rxHydrate low          | 2          | 127 ms       | 113 ms        | 1481 ms      |
+| rxHydrate idle         | 2          | 127 ms       | 113 ms        | 1483 ms      |
+| rxHydrate nested       | 2          | 128 ms       | 103 ms        | 1497 ms      |
+| rxFor normal           | 2          | 128 ms       | 105 ms        | 1473 ms      |
+| rxFor idle             | 2          | 130 ms       | 108 ms        | 1476 ms      |
+| rxIf normal            | 2          | 127 ms       | 144 ms        | 1529 ms      |
+| rxLet with rxFor       | 2          | 129 ms       | 103 ms        | 1478 ms      |
 
 With zone.js:
 
 | Variant                | Long tasks | Longest task | Blocking time | Stable after |
 | ---------------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline               | 1          | 380 ms       | 330 ms        | 1347 ms      |
-| rxHydrate immediate    | 2          | 247 ms       | 290 ms        | 1467 ms      |
-| rxHydrate userBlocking | 2          | 144 ms       | 144 ms        | 1494 ms      |
-| rxHydrate normal       | 1          | 145 ms       | 95 ms         | 1508 ms      |
-| rxHydrate low          | 1          | 147 ms       | 97 ms         | 1502 ms      |
-| rxHydrate idle         | 1          | 145 ms       | 95 ms         | 1478 ms      |
-| rxHydrate nested       | 1          | 139 ms       | 89 ms         | 1518 ms      |
-| rxFor normal           | 1          | 141 ms       | 91 ms         | 1520 ms      |
-| rxFor idle             | 1          | 136 ms       | 86 ms         | 1497 ms      |
-| rxIf normal            | 1          | 164 ms       | 114 ms        | 1549 ms      |
-| rxLet with rxFor       | 1          | 136 ms       | 86 ms         | 1477 ms      |
+| baseline               | 1          | 390 ms       | 340 ms        | 1410 ms      |
+| rxHydrate immediate    | 2          | 251 ms       | 302 ms        | 1510 ms      |
+| rxHydrate userBlocking | 2          | 154 ms       | 166 ms        | 1533 ms      |
+| rxHydrate normal       | 1          | 154 ms       | 104 ms        | 1562 ms      |
+| rxHydrate low          | 1          | 152 ms       | 102 ms        | 1548 ms      |
+| rxHydrate idle         | 1          | 152 ms       | 102 ms        | 1537 ms      |
+| rxHydrate nested       | 1          | 144 ms       | 94 ms         | 1546 ms      |
+| rxFor normal           | 1          | 147 ms       | 97 ms         | 1547 ms      |
+| rxFor idle             | 1          | 148 ms       | 98 ms         | 1560 ms      |
+| rxIf normal            | 1          | 174 ms       | 124 ms        | 1600 ms      |
+| rxLet with rxFor       | 1          | 141 ms       | 91 ms         | 1544 ms      |
 
 How to read them:
 
