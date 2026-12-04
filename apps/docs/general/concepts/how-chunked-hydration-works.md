@@ -170,9 +170,9 @@ its trigger fires independently of the queue.
 How much it buys depends on the page. In the repository's demo, a catalog of
 2400 product cards under 6x CPU throttling hydrates in one task of about 300 ms.
 As a `*rxFor` list with the provider, the longest task of the page load is
-about 120 ms. What is left in it is the application's bootstrap and the first
+about 130 ms. What is left in it is the application's bootstrap and the first
 pass over the page, and no longer the hydration of the cards. The page is
-stable about 5% later.
+stable about 8% later.
 
 ## Referenced by
 
