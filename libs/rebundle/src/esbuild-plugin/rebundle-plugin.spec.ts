@@ -197,6 +197,110 @@ describe('rebundlePlugin', () => {
     );
   });
 
+  describe('source maps', () => {
+    it('links source maps if esbuild links them', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { sourcemap: true },
+      });
+      const main = findFile(result, /^main-.*\.js$/);
+
+      expect(main.text).toContain(
+        `//# sourceMappingURL=${basename(main.path)}.map`,
+      );
+    });
+
+    it('keeps hidden source maps hidden', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { sourcemap: 'external' },
+      });
+      const scripts = result.outputFiles.filter((file) =>
+        file.path.endsWith('.js'),
+      );
+
+      expect(scripts.map((file) => `${basename(file.path)}.map`)).toEqual(
+        fileNames(result).filter((name) => name.endsWith('.map')),
+      );
+      expect(
+        scripts.filter((file) => file.text.includes('sourceMappingURL')),
+      ).toEqual([]);
+    });
+
+    it('keeps the source paths relative to the output directory', async () => {
+      const result = await buildFixture(lazyRouteApp, {
+        esbuild: { sourcemap: true },
+      });
+      const sources = (pattern: RegExp): string[] =>
+        JSON.parse(findFile(result, pattern).text).sources;
+
+      expect(sources(/^main-.*\.js\.map$/)).toEqual([
+        'src/shared.ts',
+        'src/main.ts',
+      ]);
+      expect(sources(/^lazy-.*\.js\.map$/)).toEqual(['src/lazy.ts']);
+    });
+  });
+
+  describe('license comments', () => {
+    const licensedApp = {
+      ...lazyRouteApp,
+      'src/shared.ts': `
+        /*! shared-lib v1.0.0 | MIT License */
+        ${lazyRouteApp['src/shared.ts']}
+      `,
+    };
+
+    it('keeps license comments if esbuild keeps them', async () => {
+      const result = await buildFixture(licensedApp, {
+        esbuild: { legalComments: 'eof' },
+      });
+
+      expect(findFile(result, /^main-/).text).toContain(
+        'shared-lib v1.0.0 | MIT License',
+      );
+    });
+
+    it('removes license comments if esbuild removes them', async () => {
+      const result = await buildFixture(licensedApp, {
+        esbuild: { legalComments: 'none' },
+      });
+
+      expect(findFile(result, /^main-/).text).not.toContain('MIT License');
+    });
+  });
+
+  it('keeps the name and entry point of a lazy chunk that others import from', async () => {
+    // `feature-dep` is only used by the feature, so it is merged into the
+    // chunk of `feature.routes`, which `feature-child` then imports from.
+    const result = await buildFixture({
+      'src/main.ts': `import('./feature.routes').then((m) => m.routes());`,
+      'src/feature.routes.ts': `
+        import { dep } from './feature-dep';
+        export function routes() {
+          console.log('routes', dep);
+          return import('./feature-child').then((m) => m.child());
+        }
+      `,
+      'src/feature-child.ts': `
+        import { dep } from './feature-dep';
+        export function child() { console.log('child', dep); }
+      `,
+      'src/feature-dep.ts': `export const dep = 'dep' + Math.random();`,
+    });
+    const scripts = fileNames(result).filter((name) => name.endsWith('.js'));
+    const routesFileName = scripts.find((name) =>
+      name.startsWith('feature.routes-'),
+    );
+
+    expect(scripts.sort()).toEqual([
+      expect.stringMatching(/^feature-child-/),
+      expect.stringMatching(/^feature\.routes-/),
+      expect.stringMatching(/^main-/),
+    ]);
+    expect(result.metafile.outputs[routesFileName ?? '']).toEqual(
+      expect.objectContaining({ entryPoint: 'src/feature.routes.ts' }),
+    );
+  });
+
   it('does not add an error to a build that already failed', async () => {
     const failure = await buildFixture({
       'src/main.ts': `const = ;`,
