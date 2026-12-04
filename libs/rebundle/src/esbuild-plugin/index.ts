@@ -3,7 +3,7 @@ import { type MergeStrategyConfig, mergeStrategyFactory } from '../core';
 import { esbuildOutputLoaderPlugin } from './rolldown/esbuild-output-loader.plugin';
 import { rolldownRebundle } from './rolldown/rebundle';
 import { rolldownOutputsToEsbuildOutputs } from './rolldown/to-esbuild-outputs';
-import { getAppEntryPoint, isJavaScriptOutputFile } from './utils/esbuild';
+import { getAppEntryPoint, pathToFileName } from './utils/esbuild';
 import { initialChunks } from './utils/initial-chunks';
 import { createRebundleStats, formatRebundleStats } from './utils/stats';
 
@@ -29,6 +29,12 @@ export default function rebundlePlugin(
           return;
         }
 
+        // A failed build has no usable outputs. Returning here keeps the
+        // original errors free of a misleading follow-up error.
+        if (result.errors.length > 0) {
+          return;
+        }
+
         if (!result.metafile) {
           throw new Error('Unable to extract metafile from esbuild result.');
         }
@@ -46,10 +52,8 @@ export default function rebundlePlugin(
           result.metafile,
           options.mergeStrategy,
         );
-        const loaderPlugin = esbuildOutputLoaderPlugin(
-          result.outputFiles,
-          initialOptions,
-        );
+        const { plugin: loaderPlugin, loadedFileNames } =
+          esbuildOutputLoaderPlugin(result.outputFiles, initialOptions);
         const rebundledOutput = await rolldownRebundle(
           entryChunk,
           Boolean(initialOptions.sourcemap),
@@ -58,12 +62,22 @@ export default function rebundlePlugin(
         );
         const { newMetafileOutputs, newOutputFiles } =
           rolldownOutputsToEsbuildOutputs(rebundledOutput, result.metafile);
+        // Only the outputs rolldown loaded are replaced. Everything else, such
+        // as web worker bundles, is not reachable from the entry through
+        // imports and has to be passed on untouched.
+        const isReplaced = (fileName: string) =>
+          loadedFileNames.has(fileName) ||
+          (fileName.endsWith('.map') &&
+            loadedFileNames.has(fileName.slice(0, -'.map'.length)));
         const preservedOutputFiles = result.outputFiles.filter(
-          (file) => !isJavaScriptOutputFile(file.path),
+          (file) =>
+            !isReplaced(
+              pathToFileName(initialOptions.absWorkingDir, file.path),
+            ),
         );
         const preservedMetafileOutputs = Object.fromEntries(
           Object.entries(result.metafile.outputs).filter(
-            ([outputPath]) => !isJavaScriptOutputFile(outputPath),
+            ([outputPath]) => !isReplaced(outputPath),
           ),
         );
 
