@@ -27,7 +27,6 @@ function applyStrategy(
     case STRATEGY_TYPE.REACHABILITY:
       applyMergeGroups(
         createReachabilityMergeGroups(context.entryPointChunk, context.graph),
-        strategy.label,
         context,
       );
       return;
@@ -35,17 +34,12 @@ function applyStrategy(
     case STRATEGY_TYPE.STATIC_CLOSURE:
       applyMergeGroups(
         createStaticClosureMergeGroups(strategy, context),
-        strategy.label,
         context,
       );
       return;
 
     case STRATEGY_TYPE.COMMON:
-      applyMergeGroups(
-        createCommonMergeGroups(strategy, context),
-        strategy.label,
-        context,
-      );
+      applyMergeGroups(createCommonMergeGroups(strategy, context), context);
       return;
 
     default:
@@ -55,16 +49,9 @@ function applyStrategy(
 
 function applyMergeGroups(
   mergeGroups: MergeStrategy,
-  strategyLabel: string,
   context: MergeStrategyContext,
 ): void {
   for (const [owner, chunks] of mergeGroups) {
-    if (context.assigned.has(owner)) {
-      throw new Error(
-        `Merge group owner "${owner}" specified in "${strategyLabel}" has already been assigned.`,
-      );
-    }
-
     assignMergeGroup(owner, chunks, context);
   }
 }

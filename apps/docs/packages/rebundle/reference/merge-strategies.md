@@ -18,7 +18,7 @@ In other words, a merge strategy is a pipeline:
 1. Take the current bundle graph.
 2. Apply the configured strategy definitions in order.
 3. Assign emitted JavaScript chunks to merge groups.
-4. Leave any unassigned JavaScript chunks as standalone chunks.
+4. Leave any unassigned JavaScript chunks to the default chunking of the bundler.
 5. Hand the final merge map to the rebundling step.
 
 The result is a map from an output chunk to the list of chunks that should be
@@ -70,19 +70,31 @@ folds each group into the shared context, and that is where the contract is
 enforced:
 
 - Every group's owner chunk is the key; the chunks merged into it are the value.
-- A group whose owner is already assigned throws — a chunk can only be assigned
-  once.
 - Already-assigned chunks are dropped from a group before it is recorded, so
-  later strategies cannot re-claim them.
+  later strategies cannot move them to another group.
+- A group whose owner already owns a group extends that group. This is how a
+  targeted strategy adds chunks to the group reachability created for the same
+  entry point.
 - Groups that end up with a single chunk are skipped, because no merge is needed.
 - Recorded groups mark all their chunks in `assigned`.
 - Strategy definitions run in the order they appear in `strategies`.
 - JavaScript chunks that remain unassigned after every strategy runs are mapped
-  to themselves.
+  to themselves. The rebundling step does not create a group for them, so the
+  default chunking of the bundler decides where they go: chunks that are loaded
+  by the same set of entry points end up together.
 
 Order matters because strategies are not independent suggestions. They are a
 sequence of decisions. If the first strategy assigns `chunk-A.js`, a later
 strategy cannot also place `chunk-A.js` in a different group.
+
+### Startup chunks
+
+The chunks the application entry imports statically are needed at startup. The
+targeted strategies ([static closure](./static-closure.md) and
+[common](./common.md)) never claim them for a lazy entry point: the application
+entry would have to import the group of that lazy entry point statically, and
+the lazy code would be downloaded and evaluated at startup. Only reachability,
+or a static closure for the application entry itself, merges them.
 
 For how to wire these definitions into your build, see
 [Configure merge strategies](../how-to/configure-merge-strategies.md).

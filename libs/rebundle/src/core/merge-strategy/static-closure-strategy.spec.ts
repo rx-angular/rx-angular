@@ -17,6 +17,7 @@ describe('createStaticClosureMergeGroups', () => {
             entryPoint: 'src/feature.ts',
           },
           {
+            entryPointChunk: 'dist/main.js',
             graph,
             metafile,
           },
@@ -43,6 +44,7 @@ describe('createStaticClosureMergeGroups', () => {
             entryPoint: 'src/main.ts',
           },
           {
+            entryPointChunk: 'dist/main.js',
             graph,
             metafile,
           },
@@ -63,6 +65,7 @@ describe('createStaticClosureMergeGroups', () => {
           entryPoint: 'src/missing.ts',
         },
         {
+          entryPointChunk: 'dist/main.js',
           graph,
           metafile,
         },
