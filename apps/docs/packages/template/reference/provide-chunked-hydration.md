@@ -98,7 +98,11 @@ deleting the server-rendered DOM in the meantime.
 | In an application that was not server-rendered                            | Renders as without the provider.                                   |
 
 A directive that is destroyed before its render pass ran lets the application
-become stable again.
+become stable again. So does a render pass that has nothing to render, as for
+an empty list, and one in which a view throws. The error goes where it went
+without the provider. The views that were queued behind it render after the
+application was stable, so they are not in the page the server sends and do
+not claim server-rendered DOM in the browser.
 
 ### On the server
 

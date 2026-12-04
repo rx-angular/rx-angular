@@ -335,6 +335,22 @@ describe('RxHydrate', () => {
       );
     });
 
+    it('keeps the queued strategy when another input changes', async () => {
+      setup();
+      const strategies = scheduledWith();
+      const fixture = TestBed.createComponent(Host);
+      const strategy$ = new Subject<string>();
+      fixture.componentInstance.strategy = strategy$;
+      fixture.detectChanges();
+      strategy$.next('low');
+
+      fixture.componentInstance.parent = true;
+      fixture.detectChanges();
+      await firstValueFrom(fixture.componentInstance.rendered$);
+
+      expect(strategies()).toEqual(['normal', 'low']);
+    });
+
     it('keeps the queued strategy when the stream of strategies fails', async () => {
       const errorHandler = { handleError: vi.fn() };
       setup({ errorHandler });

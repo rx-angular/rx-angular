@@ -634,7 +634,9 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
         parent: !!this.renderParent,
         patchZone: this.patchZone ? this.ngZone : false,
         defaultStrategyName: this.strategyProvider.primaryStrategy,
-        strategies: this.strategyProvider.strategies,
+        strategies:
+          this.hydration?.guard(this.strategyProvider.strategies) ??
+          this.strategyProvider.strategies,
         errorHandler: this.errorHandler,
       },
       notificationToTemplateName: {

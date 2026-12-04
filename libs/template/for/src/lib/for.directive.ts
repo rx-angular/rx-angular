@@ -464,6 +464,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   ngOnInit() {
     this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
+    const strategies = this.strategyProvider.strategies;
     const render = (values$: Observable<U>) =>
       this.reconciler({
         values$,
@@ -471,6 +472,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
         viewContainerRef: this.viewContainerRef,
         template: this.template,
         strategyProvider: this.strategyProvider,
+        strategies: this.hydration?.guard(strategies) ?? strategies,
         errorHandler: this.errorHandler,
         cdRef: this.cdRef,
         trackBy: this._trackBy,

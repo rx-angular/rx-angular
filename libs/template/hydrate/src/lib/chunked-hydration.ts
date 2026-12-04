@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { RxStrategyCredentials } from '@rx-angular/cdk/render-strategies';
 import { Observable } from 'rxjs';
 
 /**
@@ -26,8 +27,17 @@ export interface RxHydrationBoundary {
   /**
    * Keeps the application unstable from a value entering `render` until the
    * render pass it causes has reported back, was superseded or was torn down.
+   *
+   * A boundary belongs to one directive, which renders once.
    */
   holdWhileRendering<T, R>(render: RxRender<T, R>): RxRender<T, R>;
+
+  /**
+   * Returns the strategies `render` has to queue its work with. A view that
+   * throws while it is created never reports back, so the work itself gives
+   * the application its stability back before the error goes on its way.
+   */
+  guard<S extends Record<string, RxStrategyCredentials>>(strategies: S): S;
 }
 
 /**

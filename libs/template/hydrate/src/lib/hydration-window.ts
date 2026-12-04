@@ -29,7 +29,18 @@ export class RxHydrationWindow {
   readonly #platform = inject(PLATFORM);
 
   #open = this.#platform.isServer || this.#platform.isServerRendered;
-  #watching = false;
+
+  constructor() {
+    // The server renders a page once. Only the browser has a time after.
+    if (this.#platform.isBrowser && this.#open) {
+      // The first directive creates this service, in the middle of a change
+      // detection pass. The others in that pass have to take their task
+      // before the stability of the application is asked for.
+      queueMicrotask(() =>
+        this.#appRef.whenStable().then(() => (this.#open = false)),
+      );
+    }
+  }
 
   /**
    * Whether the page is being rendered for a browser to hydrate. Every view
@@ -58,17 +69,6 @@ export class RxHydrationWindow {
    * Returns `null` when there is no server DOM left to keep alive.
    */
   hold(): VoidFunction | null {
-    if (!this.#open) {
-      return null;
-    }
-    const release = this.#pendingTasks.add();
-    // The server renders a page once. Only the browser has a time after.
-    if (this.#platform.isBrowser && !this.#watching) {
-      this.#watching = true;
-      // Subscribed after the task is taken, so stability cannot be reported
-      // before the first template holds it.
-      this.#appRef.whenStable().then(() => (this.#open = false));
-    }
-    return release;
+    return this.#open ? this.#pendingTasks.add() : null;
   }
 }

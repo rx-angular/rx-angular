@@ -17,6 +17,7 @@ export const LEGACY_RXFOR_RECONCILIATION_FACTORY = () => {
       viewContainerRef,
       template,
       strategyProvider,
+      strategies,
       errorHandler,
       createViewContext,
       updateViewContext,
@@ -32,7 +33,7 @@ export const LEGACY_RXFOR_RECONCILIATION_FACTORY = () => {
       iterableDiffers: iterableDiffers,
       renderSettings: {
         cdRef: cdRef,
-        strategies: strategyProvider.strategies as any, // TODO: move strategyProvider
+        strategies: strategies as any, // TODO: move strategyProvider
         defaultStrategyName: strategyProvider.primaryStrategy,
         parent,
         patchZone,

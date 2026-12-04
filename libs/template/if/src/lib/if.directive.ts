@@ -608,7 +608,9 @@ export class RxIf<T = unknown>
         parent: coerceBooleanProperty(this.renderParent),
         patchZone: this.patchZone ? this.ngZone : false,
         defaultStrategyName: this.strategyProvider.primaryStrategy,
-        strategies: this.strategyProvider.strategies,
+        strategies:
+          this.hydration?.guard(this.strategyProvider.strategies) ??
+          this.strategyProvider.strategies,
       },
       notificationToTemplateName: {
         [RxNotificationKind.Suspense]: (value) =>

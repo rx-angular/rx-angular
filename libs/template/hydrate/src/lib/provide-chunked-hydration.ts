@@ -3,7 +3,7 @@ import {
   inject,
   makeEnvironmentProviders,
 } from '@angular/core';
-import { defer } from 'rxjs';
+import { RxStrategyCredentials } from '@rx-angular/cdk/render-strategies';
 import { finalize, tap } from 'rxjs/operators';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
@@ -67,26 +67,55 @@ function chunkedHydration(): RxChunkedHydration {
     if (!hydrationWindow.rendersOnServer && !hydrationWindow.canClaim(anchor)) {
       return null;
     }
+    let release: VoidFunction | null = null;
+    const settle = () => {
+      release?.();
+      release = null;
+    };
     return {
       hold: () => hydrationWindow.hold(),
       holdWhileRendering: (render) => (values$) =>
-        defer(() => {
-          let release: VoidFunction | null = null;
-          const settle = () => {
-            release?.();
-            release = null;
-          };
-          return render(
-            // One task for a pass, however many values it was superseded by.
-            values$.pipe(tap(() => (release ??= hydrationWindow.hold()))),
-          ).pipe(
-            // A pass reports back after its views are created. The directives
-            // inside of them have taken their own task by then.
-            tap(settle),
-            // Covers a directive that is destroyed before its pass ran.
-            finalize(settle),
-          );
-        }),
+        render(
+          // One task for a pass, however many values it was superseded by.
+          values$.pipe(tap(() => (release ??= hydrationWindow.hold()))),
+        ).pipe(
+          // A pass reports back after its views are created. The directives
+          // inside of them have taken their own task by then.
+          tap(settle),
+          // Covers a directive that is destroyed before its pass ran.
+          finalize(settle),
+        ),
+      guard: (strategies) => settleOnError(strategies, settle),
     };
   };
+}
+
+/**
+ * The concurrent strategies run their work in a task of the scheduler, where
+ * an error leaves the stream of the render pass untouched: it neither reports
+ * back nor fails. Nothing else would ever settle that pass.
+ */
+function settleOnError<S extends Record<string, RxStrategyCredentials>>(
+  strategies: S,
+  settle: VoidFunction,
+): S {
+  const guarded: Record<string, RxStrategyCredentials> = {};
+  for (const [name, strategy] of Object.entries(strategies)) {
+    guarded[name] = {
+      ...strategy,
+      behavior: (config) =>
+        strategy.behavior({
+          ...config,
+          work: () => {
+            try {
+              return config.work();
+            } catch (error) {
+              settle();
+              throw error;
+            }
+          },
+        }),
+    };
+  }
+  return guarded as S;
 }
