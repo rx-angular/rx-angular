@@ -1,5 +1,9 @@
 import type { Metafile } from 'esbuild';
-import { mergeStrategyFactory, STRATEGY_TYPE } from './index';
+import {
+  mergeStrategyFactory,
+  STRATEGY_TYPE,
+  type StrategyDefinition,
+} from './index';
 
 describe('mergeStrategyFactory', () => {
   it('applies the default reachability strategy', () => {
@@ -125,6 +129,143 @@ describe('mergeStrategyFactory', () => {
 
     expect(() => mergeStrategyFactory('dist/main.js', metafile)).toThrow(
       'imports "dist/shared.js" as both "import-statement" and "dynamic-import"',
+    );
+  });
+});
+
+describe('mergeStrategyFactory with combined strategies', () => {
+  // A feature route with a lazy child next to a second route:
+  //
+  //   main            → core              main ⇢ admin, settings
+  //   admin           → core, ui, admin-service      admin ⇢ admin-detail
+  //   admin-detail    → admin-service
+  //   settings        → core, ui
+  const metafile = createMetafile({
+    'main.js': output({
+      entryPoint: 'src/main.ts',
+      imports: [
+        importStatement('core.js'),
+        dynamicImport('admin.js'),
+        dynamicImport('settings.js'),
+      ],
+    }),
+    'core.js': output(),
+    'ui.js': output(),
+    'admin.js': output({
+      entryPoint: 'src/admin.routes.ts',
+      imports: [
+        importStatement('core.js'),
+        importStatement('ui.js'),
+        importStatement('admin-service.js'),
+        dynamicImport('admin-detail.js'),
+      ],
+    }),
+    'admin-service.js': output(),
+    'admin-detail.js': output({
+      entryPoint: 'src/admin-detail.ts',
+      imports: [importStatement('admin-service.js')],
+    }),
+    'settings.js': output({
+      entryPoint: 'src/settings.routes.ts',
+      imports: [importStatement('core.js'), importStatement('ui.js')],
+    }),
+  });
+  const reachability = {
+    label: 'default reachability',
+    type: STRATEGY_TYPE.REACHABILITY,
+  } as const;
+  const adminClosure = {
+    label: 'admin route closure',
+    type: STRATEGY_TYPE.STATIC_CLOSURE,
+    entryPoint: 'src/admin.routes.ts',
+  } as const;
+  const adminSettingsCommon = {
+    label: 'admin settings common',
+    type: STRATEGY_TYPE.COMMON,
+    entryPoints: ['src/admin.routes.ts', 'src/settings.routes.ts'],
+  } as const;
+
+  /** The groups that merge chunks; chunks on their own are left out. */
+  function mergeGroups(strategies: StrategyDefinition[]) {
+    return Object.fromEntries(
+      toEntries(
+        mergeStrategyFactory('main.js', metafile, { name: 'test', strategies }),
+      ).filter(([, chunks]) => chunks.length > 1),
+    );
+  }
+
+  it('groups by reachability', () => {
+    expect(mergeGroups([reachability])).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'admin.js': ['admin.js', 'admin-service.js'],
+    });
+  });
+
+  it('extends the group of an entry point with its static closure', () => {
+    expect(mergeGroups([reachability, adminClosure])).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'admin.js': ['admin.js', 'admin-service.js', 'ui.js'],
+    });
+  });
+
+  it('applies reachability after a static closure', () => {
+    expect(mergeGroups([adminClosure, reachability])).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'admin.js': ['admin.js', 'ui.js', 'admin-service.js'],
+    });
+  });
+
+  it('applies a common strategy after reachability', () => {
+    // `ui.js` is the only chunk left for the common group, which is no merge.
+    expect(mergeGroups([reachability, adminSettingsCommon])).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'admin.js': ['admin.js', 'admin-service.js'],
+    });
+  });
+
+  it('applies reachability after a common strategy', () => {
+    expect(mergeGroups([adminSettingsCommon, reachability])).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'ui.js': ['ui.js', 'admin-service.js'],
+    });
+  });
+
+  it('applies a static closure after a common strategy', () => {
+    expect(mergeGroups([adminSettingsCommon, adminClosure])).toEqual({
+      'ui.js': ['ui.js', 'admin-service.js'],
+    });
+  });
+
+  it('keeps startup chunks out of the group of a lazy entry point', () => {
+    // `core.js` is needed by `main.js`. As part of a lazy group, the lazy
+    // group would be loaded at startup.
+    expect(mergeGroups([adminClosure])).toEqual({
+      'admin.js': ['admin.js', 'ui.js', 'admin-service.js'],
+    });
+    expect(mergeGroups([adminSettingsCommon])).toEqual({
+      'ui.js': ['ui.js', 'admin-service.js'],
+    });
+  });
+
+  it('merges the startup chunks into the application entry on request', () => {
+    expect(
+      mergeGroups([
+        {
+          label: 'main closure',
+          type: STRATEGY_TYPE.STATIC_CLOSURE,
+          entryPoint: 'src/main.ts',
+        },
+        adminClosure,
+      ]),
+    ).toEqual({
+      'main.js': ['main.js', 'core.js'],
+      'admin.js': ['admin.js', 'ui.js', 'admin-service.js'],
+    });
+  });
+
+  it('applies the same strategy twice', () => {
+    expect(mergeGroups([adminClosure, adminClosure])).toEqual(
+      mergeGroups([adminClosure]),
     );
   });
 });
