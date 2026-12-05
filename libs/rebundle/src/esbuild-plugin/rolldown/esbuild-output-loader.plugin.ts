@@ -1,7 +1,7 @@
 import type { BuildOptions, OutputFile } from 'esbuild';
 import type { Plugin } from 'rolldown';
 import {
-  fileNameToModuleId,
+  fileNameToPath,
   moduleIdToFileName,
   pathToFileName,
 } from '../utils/esbuild';
@@ -35,7 +35,7 @@ export function esbuildOutputLoaderPlugin(
         const fileName = toOutputFileName(source, publicPath);
 
         if (outputFileIndex.has(fileName)) {
-          return fileNameToModuleId(absWorkingDir, fileName);
+          return fileNameToPath(absWorkingDir, fileName);
         }
 
         // Anything that is not an esbuild output was left external by esbuild
