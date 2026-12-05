@@ -20,6 +20,15 @@ const INITIAL_CHUNKS_FILE = 'main-chunks.json';
 
 export interface RebundlePluginOptions {
   mergeStrategy?: MergeStrategyConfig;
+  /**
+   * Prints a comparison of the JavaScript output before and after the
+   * rebundle. Every output file is compressed to get its transfer size, which
+   * takes a noticeable part of the time the plugin needs. Turn it off for
+   * builds where nobody reads the table, like watch mode or CI.
+   *
+   * @default true
+   */
+  stats?: boolean;
 }
 
 export default function rebundlePlugin(
@@ -121,22 +130,29 @@ export default function rebundlePlugin(
         result.outputFiles.push(initialChunksFile);
         result.metafile.outputs[INITIAL_CHUNKS_FILE] = initialChunksFileMeta;
 
+        if (options.stats === false) {
+          return;
+        }
+
+        const stats = createRebundleStats(
+          {
+            entryChunk,
+            metafileOutputs: originalMetafileOutputs,
+            outputFiles: originalOutputFiles,
+          },
+          {
+            entryChunk: entryFileName,
+            metafileOutputs: result.metafile.outputs,
+            outputFiles: result.outputFiles,
+          },
+        );
+
+        // The reported time includes the time it took to create the stats.
         console.info(
-          formatRebundleStats(
-            createRebundleStats(
-              {
-                entryChunk,
-                metafileOutputs: originalMetafileOutputs,
-                outputFiles: originalOutputFiles,
-              },
-              {
-                entryChunk: entryFileName,
-                metafileOutputs: result.metafile.outputs,
-                outputFiles: result.outputFiles,
-              },
-              performance.now() - startTime,
-            ),
-          ),
+          formatRebundleStats({
+            ...stats,
+            durationMs: performance.now() - startTime,
+          }),
         );
       });
     },

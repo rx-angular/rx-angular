@@ -67,11 +67,9 @@ describe('rebundle stats', () => {
           outputFile('dist/lazy.js', 512),
         ],
       },
-      123.45,
     );
 
     expect(stats).toEqual({
-      durationMs: 123.45,
       initialBefore: {
         files: 2,
         bytes: 3072,
@@ -94,9 +92,12 @@ describe('rebundle stats', () => {
       },
     });
     expect(
-      formatRebundleStats(stats, {
-        colors: false,
-      }),
+      formatRebundleStats(
+        { ...stats, durationMs: 123.45 },
+        {
+          colors: false,
+        },
+      ),
     ).toBe(
       [
         'Rebundle completed in 123 ms',
@@ -106,11 +107,40 @@ describe('rebundle stats', () => {
         '           | Raw size      |  3.07 kB |  4.10 kB |  +1.02 kB |    -33.3%',
         '           | Transfer size | 64 bytes | 38 bytes | -26 bytes |     40.6%',
         '',
-        'Total      | Files         |        3 |        2 |        -1 |     33.3%',
+        'Total JS   | Files         |        3 |        2 |        -1 |     33.3%',
         '           | Raw size      |  3.58 kB |  4.61 kB |  +1.02 kB |    -28.6%',
         '           | Transfer size | 90 bytes | 64 bytes | -26 bytes |     28.9%',
       ].join('\n'),
     );
+  });
+
+  it('only counts JavaScript files in the totals', () => {
+    const outputs: Metafile['outputs'] = {
+      'dist/main.js': {
+        entryPoint: 'src/main.ts',
+        imports: [],
+        exports: [],
+        inputs: {},
+        bytes: 2048,
+      },
+    };
+    const outputFiles = [
+      outputFile('dist/main.js', 2048),
+      outputFile('dist/main.js.map', 8192),
+      outputFile('dist/styles.css', 512),
+      outputFile('dist/main-chunks.json', 2),
+    ];
+    const build = {
+      entryChunk: 'dist/main.js',
+      metafileOutputs: outputs,
+      outputFiles,
+    };
+
+    expect(createRebundleStats(build, build).totalAfter).toEqual({
+      files: 1,
+      bytes: 2048,
+      transferBytes: expect.any(Number),
+    });
   });
 
   it('supports colored terminal output', () => {
