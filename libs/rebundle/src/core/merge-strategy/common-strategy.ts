@@ -1,5 +1,5 @@
 import { findOutputForEntryPoint } from './graph';
-import { getStaticClosure } from './graph-queries';
+import { getTargetedStaticClosure } from './graph-queries';
 import type {
   CommonStrategyDefinition,
   MergeStrategy,
@@ -9,7 +9,10 @@ import type {
 
 export function createCommonMergeGroups(
   strategy: CommonStrategyDefinition,
-  context: Pick<MergeStrategyContext, 'assigned' | 'graph' | 'metafile'>,
+  context: Pick<
+    MergeStrategyContext,
+    'assigned' | 'entryPointChunk' | 'graph' | 'metafile'
+  >,
 ): MergeStrategy {
   const entryPointChunks = strategy.entryPoints.map((entryPoint) =>
     resolveEntryPointChunk(strategy, entryPoint, context),
@@ -28,7 +31,7 @@ export function createCommonMergeGroups(
 function resolveEntryPointChunk(
   strategy: CommonStrategyDefinition,
   entryPoint: string,
-  context: Pick<MergeStrategyContext, 'assigned' | 'metafile'>,
+  context: Pick<MergeStrategyContext, 'metafile'>,
 ): OutputPath {
   const entryPointChunk = findOutputForEntryPoint(entryPoint, context.metafile);
 
@@ -38,23 +41,20 @@ function resolveEntryPointChunk(
     );
   }
 
-  if (context.assigned.has(entryPointChunk)) {
-    throw new Error(
-      `Entry point chunk "${entryPointChunk}" specified in "${strategy.label}" has already been assigned.`,
-    );
-  }
-
   return entryPointChunk;
 }
 
 function getCommonChunks(
   entryPointChunks: OutputPath[],
-  context: Pick<MergeStrategyContext, 'assigned' | 'graph'>,
+  context: Pick<MergeStrategyContext, 'assigned' | 'entryPointChunk' | 'graph'>,
 ): OutputPath[] {
   const commonChunks = new Set<OutputPath>();
 
   for (const entryPointChunk of entryPointChunks) {
-    for (const outputPath of getStaticClosure(context, entryPointChunk)) {
+    for (const outputPath of getTargetedStaticClosure(
+      context,
+      entryPointChunk,
+    )) {
       if (context.assigned.has(outputPath)) {
         continue;
       }

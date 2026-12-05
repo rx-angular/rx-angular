@@ -20,7 +20,8 @@ Static closure is a targeted merge strategy for one entry point.
 
 It resolves the configured source entry point to the emitted esbuild output
 chunk, follows that chunk's static imports, and merges the entry point chunk with
-its unassigned static dependency closure.
+its unassigned static dependency closure. Chunks the application entry needs at
+startup are not part of it.
 
 ## What it does
 
@@ -63,8 +64,12 @@ It is not the emitted chunk filename.
 - The strategy follows only static imports.
 - Dynamic imports remain separate entry points.
 - Chunks already assigned by earlier strategies are skipped.
+- Chunks in the static closure of the application entry are skipped, unless the
+  application entry is the configured entry point. See
+  [Startup chunks](./merge-strategies.md#startup-chunks).
 - The resulting merge group is keyed by the emitted output chunk for the
-  configured entry point.
+  configured entry point. If an earlier strategy already created a group for
+  that entry point, the group is extended.
 
 ## Recommended use
 
@@ -90,3 +95,9 @@ assigned a dependency, static closure leaves that dependency alone.
 For targeted configs, put more specific rules before broader rules. For example,
 create a custom [common](./common.md) group first, then use static closure for
 the remaining feature-specific dependencies.
+
+Static closure can follow [reachability](./reachability.md). Reachability groups
+an entry point with the chunks only it can reach; a static closure for the same
+entry point then adds the static dependencies it shares with other lazy entry
+points to that group. Those other entry points load the group as well, so use
+this for a route that is usually visited first.
