@@ -1,4 +1,5 @@
-import type { Plugin } from 'esbuild';
+import type { BuildOptions, Plugin } from 'esbuild';
+import type { OutputOptions } from 'rolldown';
 import { type MergeStrategyConfig, mergeStrategyFactory } from '../core';
 import { esbuildOutputLoaderPlugin } from './rolldown/esbuild-output-loader.plugin';
 import { rolldownRebundle } from './rolldown/rebundle';
@@ -54,14 +55,22 @@ export default function rebundlePlugin(
         );
         const { plugin: loaderPlugin, loadedFileNames } =
           esbuildOutputLoaderPlugin(result.outputFiles, initialOptions);
-        const rebundledOutput = await rolldownRebundle(
-          entryChunk,
-          Boolean(initialOptions.sourcemap),
-          mergeStrategy,
+        const rebundledOutput = await rolldownRebundle({
+          entry: entryChunk,
+          strategy: mergeStrategy,
           loaderPlugin,
-        );
+          sourcemap: toRolldownSourcemap(initialOptions.sourcemap),
+          // esbuild keeps license comments unless told otherwise. Angular
+          // removes them only if it extracts the licenses into a file.
+          legalComments: initialOptions.legalComments !== 'none',
+          outputDir: initialOptions.absWorkingDir,
+        });
         const { newMetafileOutputs, newOutputFiles } =
-          rolldownOutputsToEsbuildOutputs(rebundledOutput, result.metafile);
+          rolldownOutputsToEsbuildOutputs(
+            rebundledOutput,
+            result.metafile,
+            initialOptions.absWorkingDir,
+          );
         // Only the outputs rolldown loaded are replaced. Everything else, such
         // as web worker bundles, is not reachable from the entry through
         // imports and has to be passed on untouched.
@@ -111,4 +120,14 @@ export default function rebundlePlugin(
       });
     },
   };
+}
+
+/**
+ * Carries the source map mode of the esbuild build over to rolldown. Angular
+ * uses `external` for hidden source maps, which must not be linked.
+ */
+function toRolldownSourcemap(
+  sourcemap: BuildOptions['sourcemap'],
+): OutputOptions['sourcemap'] {
+  return sourcemap === 'external' ? 'hidden' : Boolean(sourcemap);
 }

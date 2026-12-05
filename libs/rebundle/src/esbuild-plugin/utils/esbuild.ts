@@ -1,6 +1,6 @@
 import type { BuildOptions, Metafile, OutputFile } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { posix, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import type { OutputPath } from '../../core';
 
 export function getAppEntryPoint(
@@ -69,6 +69,33 @@ export function pathToFileName(
   }
 
   return path.replace(absWorkingDir + sep, '').replaceAll(sep, posix.sep);
+}
+
+/**
+ * rolldown gets the esbuild outputs as modules with an absolute id, as if they
+ * were written to the output directory. Paths that are relative to a module,
+ * like the sources of its source map, resolve correctly that way.
+ */
+export function fileNameToModuleId(
+  outputDir: BuildOptions['absWorkingDir'],
+  fileName: string,
+): string {
+  return join(outputDir ?? process.cwd(), fileName);
+}
+
+export function moduleIdToFileName(
+  outputDir: BuildOptions['absWorkingDir'],
+  moduleId: string,
+): string {
+  // Virtual modules like the rolldown runtime are not esbuild outputs.
+  if (!isAbsolute(moduleId)) {
+    return moduleId;
+  }
+
+  return relative(outputDir ?? process.cwd(), moduleId).replaceAll(
+    sep,
+    posix.sep,
+  );
 }
 
 export function hashFromOutputPaths(paths: OutputPath[]): string {
