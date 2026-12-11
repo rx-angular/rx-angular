@@ -13,6 +13,7 @@ import {
   isSignal,
   OnDestroy,
   output,
+  Renderer2,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,6 +33,12 @@ import {
 import { effectOnceIf } from './util';
 import { VIRTUAL_VIEW_CONFIG_TOKEN } from './virtual-view.config';
 import { VirtualViewCache } from './virtual-view-cache';
+
+/**
+ * Left on the host by the server render when it rendered the content, so the
+ * hydrating client knows the host holds server DOM it has to claim.
+ */
+const SERVER_CONTENT_ATTR = 'data-rx-vv-ssr';
 
 /**
  * The RxVirtualView directive is a directive that allows you to create virtual views.
@@ -84,6 +91,7 @@ export class RxVirtualView
   readonly #config = inject(VIRTUAL_VIEW_CONFIG_TOKEN);
   readonly #platform = inject(PLATFORM);
   readonly #injector = inject(INJECTOR);
+  readonly #renderer = inject(Renderer2);
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)
@@ -238,6 +246,13 @@ export class RxVirtualView
   #contentIsShown = false;
 
   /**
+   * Whether the content currently shown was claimed from the server while the
+   * view was already enabled. That content never went through `showContent$`,
+   * so its size has to be observed once it is reported visible.
+   */
+  #measureShownContent = false;
+
+  /**
    * The `_RxVirtualViewContent` directive whose template is currently embedded
    * in the view container. Used to detect runtime content-template swaps (e.g.
    * an `@switch` / `@if` case change inside `rxVirtualView` that replaces the
@@ -309,13 +324,22 @@ export class RxVirtualView
   }
 
   ngAfterContentInit() {
+    const hasServerContent = this.#takeServerContentMarker();
+
     if (this.#enabled()) {
       if (!this.#content()) {
         throw new Error(
           'RxVirtualView expects you to provide a RxVirtualViewContent',
         );
       }
-      if (this.startWithPlaceholderAsap()) {
+      if (hasServerContent) {
+        // The host was server-rendered but is created after the view was
+        // enabled (e.g. once a hydration tracker gave up waiting). Claim the
+        // server DOM now: rendering a placeholder or scheduling the content
+        // would leave the server DOM in the page without listeners.
+        this.#renderContent(this.#content()!);
+        this.#measureShownContent = true;
+      } else if (this.startWithPlaceholderAsap()) {
         this.renderPlaceholder();
       }
     }
@@ -383,7 +407,40 @@ export class RxVirtualView
       content.templateRef,
     );
     view.detectChanges();
+    this.#markServerContent();
     this.visibilityChanged.emit({ content: true, placeholder: false });
+  }
+
+  /**
+   * Tells the hydrating client that this host's content was rendered on the
+   * server.
+   * @private
+   */
+  #markServerContent() {
+    if (this.#platform.isServer) {
+      this.#renderer.setAttribute(
+        this.#elementRef.nativeElement,
+        SERVER_CONTENT_ATTR,
+        '',
+      );
+    }
+  }
+
+  /**
+   * Reads and clears the marker `#markServerContent` left on this host during
+   * the server render. A host the client creates never carries it.
+   * @private
+   */
+  #takeServerContentMarker(): boolean {
+    if (!this.#platform.isBrowser) {
+      return false;
+    }
+    const host = this.#elementRef.nativeElement;
+    if (!host.hasAttribute(SERVER_CONTENT_ATTR)) {
+      return false;
+    }
+    this.#renderer.removeAttribute(host, SERVER_CONTENT_ATTR);
+    return true;
   }
 
   #registerRenderingBasedOnVisibility() {
@@ -397,20 +454,21 @@ export class RxVirtualView
         distinctUntilChanged(),
         switchMap((visible) => {
           if (visible) {
-            return this.#contentIsShown
-              ? NEVER
-              : this.showContent$().pipe(
-                  switchMap((view) => {
-                    const resize$ = this.#observer!.observeElementSize(
-                      this.#elementRef.nativeElement,
-                      this.resizeObserverOptions(),
-                    );
-                    view.detectChanges();
-                    return resize$;
-                  }),
-                  map(this.extractSize()),
-                  tap(({ width, height }) => this.size.set({ width, height })),
+            if (this.#contentIsShown) {
+              return this.#measureShownContent ? this.#observeSize$() : NEVER;
+            }
+            return this.showContent$().pipe(
+              switchMap((view) => {
+                const resize$ = this.#observer!.observeElementSize(
+                  this.#elementRef.nativeElement,
+                  this.resizeObserverOptions(),
                 );
+                view.detectChanges();
+                return resize$;
+              }),
+              map(this.extractSize()),
+              tap(({ width, height }) => this.size.set({ width, height })),
+            );
           }
           return this.#placeholderVisible() ? NEVER : this.showPlaceholder$();
         }),
@@ -420,6 +478,16 @@ export class RxVirtualView
         takeUntilDestroyed(this.#destroyRef),
       )
       .subscribe();
+  }
+
+  #observeSize$() {
+    return this.#observer!.observeElementSize(
+      this.#elementRef.nativeElement,
+      this.resizeObserverOptions(),
+    ).pipe(
+      map(this.extractSize()),
+      tap(({ width, height }) => this.size.set({ width, height })),
+    );
   }
 
   ngOnDestroy() {
@@ -453,11 +521,20 @@ export class RxVirtualView
         } else if (!this.cacheEnabled() && placeHolder) {
           placeHolder.destroy();
         }
+        const viewContainerRef = this.#content()!.viewContainerRef;
+        const cachedContent = this.#viewCache!.getContent(this) as
+          | EmbeddedViewRef<unknown>
+          | undefined;
+        if (cachedContent) {
+          viewContainerRef.insert(cachedContent);
+        }
+        // Created through the container, so Angular still claims server DOM
+        // that is left in it for this template.
         const contentTpl =
-          (this.#viewCache!.getContent(this) as EmbeddedViewRef<unknown>) ??
-          this.#content()!.templateRef.createEmbeddedView({});
-        this.#content()!.viewContainerRef.insert(contentTpl);
+          cachedContent ??
+          viewContainerRef.createEmbeddedView(this.#content()!.templateRef);
         placeHolder?.detectChanges();
+        this.#markServerContent();
         this.visibilityChanged.emit({ content: true, placeholder: false });
         return contentTpl;
       },
@@ -490,6 +567,14 @@ export class RxVirtualView
   private renderPlaceholder() {
     this.#placeholderVisible.set(true);
     this.#contentIsShown = false;
+    this.#measureShownContent = false;
+
+    if (this.#platform.isServer) {
+      this.#renderer.removeAttribute(
+        this.#elementRef.nativeElement,
+        SERVER_CONTENT_ATTR,
+      );
+    }
 
     const content = this.#content()!.viewContainerRef.detach();
 
@@ -504,11 +589,16 @@ export class RxVirtualView
     }
 
     if (this.#placeholder()) {
+      const viewContainerRef = this.#content()!.viewContainerRef;
+      const cachedPlaceholder = this.#viewCache!.getPlaceholder(this);
+      if (cachedPlaceholder) {
+        viewContainerRef.insert(cachedPlaceholder);
+      }
+      // Created through the container, so Angular removes server DOM that is
+      // left in it for the content template.
       const placeholderRef =
-        this.#viewCache!.getPlaceholder(this) ??
-        this.#placeholder()!.templateRef.createEmbeddedView({});
-
-      this.#content()!.viewContainerRef.insert(placeholderRef);
+        cachedPlaceholder ??
+        viewContainerRef.createEmbeddedView(this.#placeholder()!.templateRef);
       placeholderRef.detectChanges();
     }
 
