@@ -6,23 +6,6 @@ import { useReveal } from './hooks';
 import PriorityLanes from './PriorityLanes';
 import styles from './styles.module.css';
 
-const APIS = [
-  'rxState',
-  'rxActions',
-  'rxEffects',
-  'rxFor',
-  'rxVirtualFor',
-  'rxVirtualView',
-  'rxLet',
-  'rxIf',
-  'RxPush',
-  'RxStrategyProvider',
-  'provideISR',
-  'selectSlice',
-  'HydrationTracker',
-  'coerceObservable',
-];
-
 function Chapter({
   id,
   index,
@@ -51,25 +34,6 @@ function Chapter({
         <p className={styles.chapterLede}>{lede}</p>
       </header>
       {children}
-    </div>
-  );
-}
-
-function Marquee(): React.JSX.Element {
-  // Rendered twice so the loop is seamless; the copy is hidden from readers.
-  const row = (hidden: boolean) => (
-    <ul className={styles.marqueeRow} aria-hidden={hidden || undefined}>
-      {APIS.map((api) => (
-        <li key={api}>{api}</li>
-      ))}
-    </ul>
-  );
-  return (
-    <div className={styles.marquee}>
-      <div className={styles.marqueeTrack}>
-        {row(false)}
-        {row(true)}
-      </div>
     </div>
   );
 }
@@ -135,7 +99,6 @@ export default function HomepageShowcase(): React.JSX.Element {
           <BuildingBlocks />
         </Chapter>
       </div>
-      <Marquee />
     </section>
   );
 }

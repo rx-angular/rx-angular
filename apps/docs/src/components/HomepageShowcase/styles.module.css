@@ -40,7 +40,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: clamp(5rem, 10vw, 8rem) 0 0;
+  padding: clamp(5rem, 10vw, 8rem) 0;
   background: var(--sc-bg);
   color: var(--sc-text);
 }
@@ -1536,62 +1536,6 @@
   5% {
     border-color: color-mix(in srgb, var(--sc-accent) 60%, transparent);
     color: var(--sc-text);
-  }
-}
-
-/* ---------- Marquee ---------- */
-
-.marquee {
-  margin-top: clamp(5rem, 9vw, 7rem);
-  padding: 1.6rem 0;
-  overflow: hidden;
-  border-top: 1px solid var(--sc-border);
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 12%,
-    #000 88%,
-    transparent
-  );
-}
-
-.marqueeTrack {
-  display: flex;
-  width: max-content;
-  animation: marquee 48s linear infinite;
-}
-
-.marquee:hover .marqueeTrack {
-  animation-play-state: paused;
-}
-
-.marqueeRow {
-  display: flex;
-  gap: 3rem;
-  margin: 0;
-  padding: 0 3rem 0 0;
-  list-style: none;
-}
-
-.marqueeRow li {
-  font-family: var(--sc-mono);
-  font-size: clamp(1.2rem, 2.6vw, 1.9rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1px var(--sc-outline);
-  transition: color 0.3s ease;
-}
-
-.marqueeRow li:hover {
-  color: var(--sc-text);
-  -webkit-text-stroke-color: transparent;
-}
-
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
   }
 }
 
