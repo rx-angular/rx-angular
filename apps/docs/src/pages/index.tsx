@@ -1,6 +1,6 @@
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-import HomepageFeatures from '@site/src/components/HomepageFeatures';
+import HomepageShowcase from '@site/src/components/HomepageShowcase';
 import Layout from '@theme/Layout';
 import clsx from 'clsx';
 import React from 'react';
@@ -35,10 +35,10 @@ function HomepageHeader(): React.JSX.Element {
             Read the concepts
           </Link>
         </div>
-        <p className={styles.heroPackages}>
+        <a className={styles.heroPackages} href="#building-blocks">
           state <b>·</b> template <b>·</b> cdk <b>·</b> isr <b>·</b>{' '}
           eslint-plugin <b>·</b> rebundle
-        </p>
+        </a>
       </div>
     </header>
   );
@@ -49,40 +49,8 @@ export default function Home(): React.JSX.Element {
   return (
     <Layout title={siteConfig.title} description={siteConfig.tagline}>
       <HomepageHeader />
-      <main className={styles.main}>
-        <section id="packages" className={styles.packages}>
-          <h2 className={styles.sectionTitle}>Six packages, one job each.</h2>
-          <p className={styles.sectionLede}>
-            Each package stands alone. Reach for signals and native control flow
-            first, then add the one that fits your problem.
-          </p>
-          <HomepageFeatures />
-        </section>
-
-        <section className={styles.benefits}>
-          <h2 className={styles.sectionTitle}>Why RxAngular</h2>
-          <ul className={styles.benefitGrid}>
-            <li className={styles.benefitCard}>
-              <strong>Signals-first,</strong> it builds on signals and native
-              control flow.
-            </li>
-            <li className={styles.benefitCard}>
-              <strong>Frame-budgeted rendering,</strong> it yields to the
-              browser so the UI stays responsive.
-            </li>
-            <li className={styles.benefitCard}>
-              <strong>Strongly typed,</strong> with source-derived signatures
-              that hold up as your codebase grows.
-            </li>
-            <li className={styles.benefitCard}>
-              <strong>Tree-shakable,</strong> so you ship only the code you use.
-            </li>
-            <li className={styles.benefitCard}>
-              <strong>Zoneless-ready,</strong> the way modern Angular runs by
-              default.
-            </li>
-          </ul>
-        </section>
+      <main>
+        <HomepageShowcase />
       </main>
     </Layout>
   );

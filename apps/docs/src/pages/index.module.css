@@ -107,7 +107,9 @@
   outline-offset: 3px;
 }
 
+/* Jumps to the building blocks, where every package has a card. */
 .heroPackages {
+  display: block;
   margin: 2.4rem 0 0;
   font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
   font-size: 0.82rem;
@@ -115,69 +117,15 @@
   color: var(--ifm-color-emphasis-700);
 }
 
+.heroPackages:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
 .heroPackages b {
   margin: 0 0.15rem;
   font-weight: 700;
   color: var(--rxa-accent);
-}
-
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5.5rem, 11vw, 9rem);
-  padding: clamp(4.5rem, 9vw, 7rem) 1.5rem clamp(5rem, 9vw, 7rem);
-}
-
-.packages,
-.benefits {
-  width: 100%;
-  max-width: 62rem;
-  margin: 0 auto;
-}
-
-/* Clear the sticky navbar when the hero CTA jumps to #packages. */
-.packages {
-  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
-}
-
-.sectionTitle {
-  margin: 0 0 0.6rem;
-  text-align: center;
-  font-size: clamp(1.6rem, 3.2vw, 2.1rem);
-  letter-spacing: -0.02em;
-  font-weight: 800;
-  text-wrap: balance;
-}
-
-.sectionLede {
-  max-width: 40rem;
-  margin: 0 auto 1.75rem;
-  text-align: center;
-  color: var(--ifm-color-emphasis-700);
-}
-
-.benefitGrid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-.benefitCard {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 1 1 16rem;
-  max-width: 19rem;
-  padding: 1.15rem 1.25rem;
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 12px;
-  color: var(--ifm-color-emphasis-800);
-  line-height: 1.5;
-  text-wrap: balance;
 }
 
 @media (prefers-reduced-motion: reduce) {
