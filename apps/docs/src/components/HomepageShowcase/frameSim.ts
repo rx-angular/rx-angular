@@ -20,6 +20,8 @@ export type Sim = {
   cursor: number;
   yieldUntil: number;
   mode: Mode;
+  /** When the current mode started, so stats only cover that mode. */
+  modeSince: number;
   segments: Segment[];
   inputs: Input[];
   frames: Frame[];
@@ -53,6 +55,7 @@ export function createSim(mode: Mode): Sim {
     cursor: 0,
     yieldUntil: 0,
     mode,
+    modeSince: 0,
     segments: [],
     inputs: [],
     frames: [],
@@ -163,11 +166,19 @@ export function isFrozen(sim: Sim): boolean {
   return sim.segments.some((s) => s.start <= sim.t - FRAME && s.end > sim.t);
 }
 
+/** Switches the mode; the stats start over so they describe the new mode. */
+export function setMode(sim: Sim, mode: Mode): void {
+  if (sim.mode === mode) return;
+  sim.mode = mode;
+  sim.modeSince = sim.t;
+}
+
 export function computeStats(sim: Sim): Stats {
-  const from = sim.t - STAT_WINDOW;
+  const from = Math.max(sim.t - STAT_WINDOW, sim.modeSince);
   let longestTask = 0;
   for (const s of sim.segments) {
-    if (s.end > from) {
+    // A task that began in the previous mode belongs to that mode's numbers.
+    if (s.end > from && s.start >= sim.modeSince) {
       longestTask = Math.max(longestTask, Math.min(s.end, sim.t) - s.start);
     }
   }
@@ -178,7 +189,7 @@ export function computeStats(sim: Sim): Stats {
     }
   }
   const droppedFrames = sim.frames.filter(
-    (f) => f.dropped && f.at > sim.t - 1000,
+    (f) => f.dropped && f.at > Math.max(sim.t - 1000, sim.modeSince),
   ).length;
   return { longestTask, worstDelay, droppedFrames };
 }

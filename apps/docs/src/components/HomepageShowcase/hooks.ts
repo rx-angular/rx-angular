@@ -31,26 +31,3 @@ export function useInView(
   }, [ref, rootMargin]);
   return inView;
 }
-
-/**
- * Fades an element in the first time it scrolls into view. Elements that are
- * already on screen at load, or rendered without JavaScript, stay visible.
- */
-export function useReveal(ref: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (el.getBoundingClientRect().top < window.innerHeight) return;
-    el.dataset.reveal = 'pending';
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        el.dataset.reveal = 'shown';
-        observer.disconnect();
-      },
-      { rootMargin: '0px 0px -12% 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-}

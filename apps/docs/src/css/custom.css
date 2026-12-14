@@ -19,12 +19,8 @@
 
   /* Homepage tokens */
   --rxa-accent: var(--ifm-color-primary-dark);
-  --rxa-grad-from: #f02abc;
-  --rxa-grad-to: #8b2fd6;
-  --rxa-cta-from: #f02abc;
-  --rxa-cta-to: #8b2fd6;
+  --rxa-cta: #c02196;
   --rxa-hero-subtitle: #4b4551;
-  --rxa-hero-glow: rgba(243, 42, 188, 0.1);
 
   /* Logo */
   --ifm-footer-logo-max-width: 64px;
@@ -49,10 +45,7 @@
 
   /* Homepage tokens */
   --rxa-accent: #f9a9e4;
-  --rxa-grad-from: #f354c9;
-  --rxa-grad-to: #a56bf5;
   --rxa-hero-subtitle: #b7adc0;
-  --rxa-hero-glow: rgba(243, 84, 201, 0.16);
 
   /* Code */
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);

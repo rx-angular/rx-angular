@@ -10,6 +10,7 @@ import {
   isFrozen,
   LONG_TASK,
   Mode,
+  setMode as setSimMode,
   Sim,
   Stats,
   VIEW,
@@ -32,6 +33,7 @@ const C = {
   label: '#8b8b94',
   lane: 'rgba(255, 255, 255, 0.06)',
   render: '#f354c9',
+  onAccent: '#18181b',
   input: '#7aa7ff',
   long: '#f87171',
   longText: '#fca5a5',
@@ -47,6 +49,7 @@ function loadPalette(el: Element) {
   C.label = token('--sc-faint', C.label);
   C.lane = token('--sc-line', C.lane);
   C.render = token('--sc-accent', C.render);
+  C.onAccent = token('--sc-on-accent', C.onAccent);
   C.input = token('--sc-input', C.input);
   C.long = token('--sc-red', C.long);
   C.longText = token('--sc-red-soft', C.longText);
@@ -69,9 +72,9 @@ const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 type Lane = { y: number; h: number };
 const LANES: Record<'input' | 'thread' | 'frames', Lane & { label: string }> = {
-  input: { label: 'USER INPUT', y: 22, h: 26 },
-  thread: { label: 'MAIN THREAD', y: 76, h: 52 },
-  frames: { label: 'FRAMES', y: 156, h: 12 },
+  input: { label: 'User input', y: 22, h: 26 },
+  thread: { label: 'Main thread', y: 76, h: 52 },
+  frames: { label: 'Frames', y: 156, h: 12 },
 };
 
 function makeHatch(ctx: CanvasRenderingContext2D, dpr: number) {
@@ -188,14 +191,21 @@ function draw(
         ctx.closePath();
         ctx.fill();
       }
-      if (x1 - x0 > 96) {
-        ctx.fillStyle = '#fff';
-        ctx.font = `700 10.5px ${MONO}`;
-        ctx.fillText(
-          `Long task · ${Math.round(duration)} ms`,
-          x0 + 14,
-          top + height / 2 + 4,
-        );
+      // The label sits on a solid backing so the hatch never runs through it.
+      // Narrow tracks (phones) get the duration alone.
+      ctx.font = `700 11px ${MONO}`;
+      const ms = `${Math.round(duration)} ms`;
+      const label = [`Long task · ${ms}`, ms].find(
+        (text) => x1 - x0 > ctx.measureText(text).width + 24,
+      );
+      if (label) {
+        const lx = x0 + 14;
+        const ly = top + height / 2;
+        ctx.fillStyle = C.render;
+        roundRect(ctx, lx - 4, ly - 9, ctx.measureText(label).width + 8, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = C.onAccent;
+        ctx.fillText(label, lx, ly + 4);
       }
     }
   }
@@ -244,7 +254,7 @@ function draw(
     }
     if (late && xe - xa > 46) {
       ctx.fillStyle = C.longText;
-      ctx.font = `700 10px ${MONO}`;
+      ctx.font = `700 11px ${MONO}`;
       const label = `${Math.round(delay)} ms`;
       const tw = ctx.measureText(label).width;
       ctx.fillText(label, Math.max(xa + 10, xe - tw - 4), mid - 7);
@@ -268,11 +278,12 @@ function draw(
     ctx.fill();
   }
 
-  // Time axis.
-  ctx.font = `500 9.5px ${MONO}`;
+  // Time axis: every 250 ms, or every 500 ms when the track is narrow.
+  ctx.font = `500 11px ${MONO}`;
   ctx.fillStyle = C.label;
   ctx.textAlign = 'center';
-  for (let ago = 250; ago < VIEW; ago += 250) {
+  const step = span < 480 ? 500 : 250;
+  for (let ago = step; ago < VIEW; ago += step) {
     const ax = right - (ago / VIEW) * span;
     ctx.fillText(`−${ago} ms`, ax, HEIGHT - 6);
   }
@@ -295,7 +306,7 @@ function draw(
   ctx.globalCompositeOperation = 'source-over';
 
   // Lane labels go last so the fade never eats them.
-  ctx.font = `600 9.5px ${MONO}`;
+  ctx.font = `600 11px ${MONO}`;
   ctx.fillStyle = C.label;
   for (const lane of Object.values(LANES)) {
     ctx.fillText(lane.label, left, lane.y - 7);
@@ -340,7 +351,8 @@ export default function FrameBudget(): React.JSX.Element {
   // Paused: show a still frame of the chosen mode instead of a blank track.
   useEffect(() => {
     if (playing) {
-      simRef.current.mode = mode;
+      setSimMode(simRef.current, mode);
+      setStats(computeStats(simRef.current));
       return;
     }
     // Pausing keeps the current picture; only a new mode needs a new one.
@@ -545,7 +557,7 @@ export default function FrameBudget(): React.JSX.Element {
           <p className={styles.appLabel}>Your app</p>
           <div className={styles.spinnerWrap}>
             <div ref={spinnerRef} className={styles.spinner} />
-            <span className={styles.frozenTag}>frozen</span>
+            <span className={styles.frozenTag}>Frozen</span>
           </div>
           <button type="button" className={styles.tryButton} onClick={onTry}>
             Click me
