@@ -457,7 +457,15 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
+    this._subscription.add(
+      this.values$.subscribe({
+        next: (v) => (this.values = v),
+        // the reconciler subscribes to the same shared values$ and forwards
+        // the error to the ErrorHandler. Without an error callback here rxjs
+        // would additionally report it as an unhandled error.
+        error: () => undefined,
+      }),
+    );
     this._subscription.add(
       this.reconciler({
         values$: this.values$,
