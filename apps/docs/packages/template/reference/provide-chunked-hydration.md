@@ -1,0 +1,134 @@
+---
+title: 'provideChunkedHydration'
+package: template
+sidebar_label: 'provideChunkedHydration'
+sidebar_position: 9
+tags: [template, api-reference]
+---
+
+# provideChunkedHydration
+
+<Since version="22.1" />
+
+:::info Developer preview
+
+This feature is under developer preview. It won't follow semver.
+
+:::
+
+`provideChunkedHydration()` lets the template directives hydrate what the
+server rendered. Each view they create claims its server-rendered DOM as a task
+of its own on the render strategy of the directive.
+
+Without it, the directives render a server-rendered page again. They create
+their views on the scheduler, after the first change detection pass, and
+Angular has deleted the server-rendered DOM that nobody claimed by then.
+
+On the server it makes the application wait for the views that are still
+queued, so the page is sent with all of them.
+
+> **Why this matters:** see [How chunked hydration works](/docs/concepts/how-chunked-hydration-works).
+>
+> **Task:** see [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md).
+
+## Import
+
+```typescript
+import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+```
+
+## Signature
+
+```typescript
+function provideChunkedHydration(): EnvironmentProviders;
+```
+
+## Minimal example
+
+Add it to the config the server and the browser share, next to Angular's own
+hydration. Both sides need it: the server to render every view, the browser to
+claim them.
+
+```typescript
+// app.config.ts
+import { ApplicationConfig } from '@angular/core';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
+import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideClientHydration(withEventReplay()), provideChunkedHydration()],
+};
+```
+
+It can also be set for a part of the application, in the `providers` of a
+route.
+
+## What it changes
+
+| Directive         | With the provider                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `*rxLet`, `*rxIf` | The template claims its server-rendered DOM as one task.                                                                      |
+| `*rxFor`          | Every item claims its server-rendered DOM as a task of its own. Both reconcilers do.                                          |
+| `rxVirtualView`   | The content is claimed first, on the content strategy and without the placeholder before it. The view virtualizes afterwards. |
+| `*rxHydrate`      | Nothing. It hydrates in tasks with or without the provider.                                                                   |
+| `*rxVirtualFor`   | Nothing. It renders the items its viewport has room for, which the server cannot measure.                                     |
+| `RxPush`          | Nothing. The pipe has no view of its own to hydrate.                                                                          |
+
+The directives look the provider up through dependency injection. An
+application that does not call `provideChunkedHydration()` ships none of the
+code behind it, and the directives render as they always have.
+
+## When a directive holds the application unstable
+
+A directive takes part when it is created in a view that is being hydrated.
+From a value entering the directive until the render pass it causes has
+finished, the application is not stable. That is what keeps Angular from
+deleting the server-rendered DOM in the meantime.
+
+| Situation                                                                 | What the directive does                                            |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| On the server                                                             | Keeps the application unstable while a render pass is queued.      |
+| In the browser, in a view that is being hydrated                          | Keeps the application unstable while a render pass is queued.      |
+| A value that is there when the directive is created                       | Its views claim the server-rendered DOM.                           |
+| A value that arrives while something else keeps the application unstable  | Its views claim the server-rendered DOM.                           |
+| A value that arrives after the application was stable                     | Renders anew. Angular has deleted the server-rendered DOM by then. |
+| No value                                                                  | Does not hold the application unstable.                            |
+| In a view the client created: a route reached by navigation, a new branch | Renders as without the provider.                                   |
+| After the application was stable for the first time                       | Renders as without the provider.                                   |
+| In an application that was not server-rendered                            | Renders as without the provider.                                   |
+
+A directive that is destroyed before its render pass ran lets the application
+become stable again. So does a render pass that has nothing to render, as for
+an empty list, and one in which a view throws. The error goes where it went
+without the provider. The views that were queued behind it render after the
+application was stable, so they are not in the page the server sends and do
+not claim server-rendered DOM in the browser.
+
+### On the server
+
+Angular serializes the page the first time the application is stable. A
+zoneless application is stable while the scheduler still has views queued,
+because nothing tells Angular about them. The page is then sent with a part of
+a list, and the browser renders the rest. With the provider every directive
+holds the application unstable until its render pass has finished, in every
+view and not only in the first one.
+
+With zone.js the zone waits for the scheduler by itself, so the server sends
+the whole page with or without the provider.
+
+## What has to match
+
+A view claims server-rendered DOM only when it is the template the server
+rendered into that place. The first view a directive creates in the browser
+decides. A `suspense` template shown while the value is pending is a different
+template than the one the server rendered with the value, so Angular treats it
+as a hydration mismatch and the directive renders again.
+
+## See also
+
+- How-to: [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
+- How-to: [How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
+- Reference: [`RxHydrate`](./rx-hydrate.md)
+- Reference: [Concurrent strategies](/docs/packages/cdk/reference/concurrent-strategies)
+- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

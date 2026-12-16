@@ -32,7 +32,9 @@ class WorkQueue<T> {
 
   private length = 0;
 
-  constructor(private strategyProvider: RxStrategyProvider) {}
+  constructor(
+    private strategyProvider: Pick<RxStrategyProvider, 'strategies'>,
+  ) {}
 
   patch(
     view: T,
@@ -154,7 +156,7 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
   constructor(
     private viewContainer: ViewContainerRef,
     private templateRef: TemplateRef<{ $implicit: unknown; index: number }>,
-    private strategyProvider: RxStrategyProvider,
+    private strategyProvider: Pick<RxStrategyProvider, 'strategies'>,
     private createViewContext: (
       item: T,
       context: RxListViewComputedContext,

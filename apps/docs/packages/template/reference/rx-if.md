@@ -255,10 +255,24 @@ export class AppComponent {
 }
 ```
 
+## Hydration
+
+<Since version="22.1" />
+
+On a server-rendered page, the template claims the DOM the server rendered, as a task on the directive's strategy, only with
+[`provideChunkedHydration`](./provide-chunked-hydration.md) in the app config.
+Without it the directive renders again what the server already rendered.
+
+The condition has to have the value the server rendered with when the page
+hydrates. A `suspense` template shown first is a different template than the
+one the server rendered, and the content is rendered again.
+
 ## See also
 
 - Concept: [The reactive context](/docs/concepts/reactive-context)
 - How-to: [Tune rendering with strategies](../how-to/tune-rendering-with-strategies.md)
 - How-to: [Test scheduled rendering](../how-to/test-scheduled-rendering.md)
+- How-to: [Slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
+- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
 
 **Example applications:** a demo is available on [GitHub](https://github.com/tastejs/angular-movies).

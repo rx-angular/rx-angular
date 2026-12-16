@@ -131,6 +131,7 @@ from the Template journey, even though its machinery sits in the CDK.
 - `rxFor` directive: non-blocking collection rendering that consumes these strategies.
 - Virtual scrolling: large-list rendering built on the same scheduling model.
 - Tutorial **T2**: the guided introduction to rendering large lists without jank.
+- [How chunked hydration works](./how-chunked-hydration-works.md): the same scheduler applied to hydrating a server-rendered page.
 
 ## See also
 

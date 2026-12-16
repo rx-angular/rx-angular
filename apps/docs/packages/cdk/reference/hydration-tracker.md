@@ -107,9 +107,11 @@ const PLATFORM: InjectionToken<{
 }>;
 ```
 
-An `InjectionToken` (`providedIn: 'platform'`) exposing the current platform.
+An `InjectionToken` (`providedIn: 'root'`) exposing the current platform.
 `isServerRendered` is `true` only in the browser when the page carries the
-server-render marker (`#ng-state`). `HydrationTracker` uses it to decide whether it
+state the server transfers: the script Angular names after the
+[`APP_ID`](https://angular.dev/api/core/APP_ID) of the application, `#ng-state`
+by default. `HydrationTracker` uses it to decide whether it
 has anything to observe; you can inject it in your own code for the same
 platform/hydration branch.
 

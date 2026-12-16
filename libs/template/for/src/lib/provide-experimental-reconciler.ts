@@ -4,6 +4,7 @@ import { reconcile, RxLiveCollection } from '@rx-angular/cdk/template';
 import { combineLatest, concat, Observable, of } from 'rxjs';
 import {
   catchError,
+  defaultIfEmpty,
   ignoreElements,
   map,
   startWith,
@@ -26,6 +27,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
           viewContainerRef,
           template,
           strategyProvider,
+          strategies,
           errorHandler,
           createViewContext,
           updateViewContext,
@@ -37,7 +39,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
         const liveCollection = new RxLiveCollection<T>(
           viewContainerRef,
           template,
-          strategyProvider,
+          { strategies },
           createViewContext,
           updateViewContext,
         );
@@ -54,20 +56,23 @@ export function provideExperimentalRxForReconciliation(): Provider {
                 `Error trying to diff '${iterable}'. Only arrays and iterables are allowed`,
               );
             }
-            const strategy = strategyProvider.strategies[strategyName]
+            const strategy = strategies[strategyName]
               ? strategyName
               : strategyProvider.primaryStrategy;
             liveCollection.reset();
             reconcile(liveCollection, iterable, trackBy);
             liveCollection.updateIndexes();
             return <Observable<U>>liveCollection.flushQueue(strategy).pipe(
+              // A pass without work, as for an empty list, is a pass that is
+              // done. It has to report back like every other one.
+              defaultIfEmpty(null),
               (o$) =>
                 parent && liveCollection.needHostUpdate
                   ? concat(
                       o$,
                       onStrategy(
                         null,
-                        strategyProvider.strategies[strategy],
+                        strategies[strategy],
                         (_, work, options) => {
                           work(cdRef, options.scope);
                         },

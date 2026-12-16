@@ -15,6 +15,41 @@ causing a flash and destroying components that were just hydrated. Keep the virt
 view **disabled** until hydration completes, then optionally **enable** it so that
 virtual behavior applies only after the app is interactive.
 
+There are two ways to get there. Use one of them.
+
+## With `provideChunkedHydration()`
+
+Add [`provideChunkedHydration`](../reference/provide-chunked-hydration.md) to
+the config the server and the browser share and leave `enabled` alone:
+
+```typescript
+// app.config.ts
+import { ApplicationConfig } from '@angular/core';
+import { provideClientHydration } from '@angular/platform-browser';
+import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideClientHydration(), provideChunkedHydration()],
+};
+```
+
+A virtual view the server rendered then claims its content first, as a task on
+its `contentStrategy` and without showing the placeholder before it. The
+application stays unstable until the last one has, so Angular keeps the
+server-rendered content in the meantime. A large page hydrates view by view
+instead of in one task.
+
+After its content is claimed, a view observes its visibility and swaps to the
+placeholder when it is out of view. It tracks the size of the claimed content
+from the first time it is visible, so `keepLastKnownSize` reserves that size
+for the placeholder. Set `enableAfterHydration: false` to keep
+the hydrated content for good, see [Step 2](#step-2-control-behavior-after-hydration-enableafterhydration).
+
+## Without the provider
+
+The steps below keep the virtual view disabled until the whole page has
+hydrated in Angular's own pass.
+
 ## Step 1: Disable virtual behavior until hydrated (`enabled`)
 
 Set the global config option `enabled` to a `boolean` or a `Signal<boolean>`. When
@@ -115,4 +150,7 @@ behaves according to `enableAfterHydration`.
 ## See also
 
 - Reference: [`RxVirtualView`](../reference/rx-virtual-view.md)
+- Reference: [`provideChunkedHydration`](../reference/provide-chunked-hydration.md)
+- How-to: [How to slice hydration into tasks](./slice-hydration-into-tasks.md)
+- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
