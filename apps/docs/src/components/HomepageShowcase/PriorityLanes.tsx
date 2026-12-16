@@ -26,7 +26,7 @@ const STRATEGIES: Strategy[] = [
     detail:
       'Already past its deadline when scheduled, so it flushes at once instead of chunking. Keep the work tiny.',
     pace: 1.4,
-    chunks: 1,
+    chunks: 0,
   },
   {
     name: 'userBlocking',
@@ -98,12 +98,13 @@ export default function PriorityLanes(): React.JSX.Element {
             aria-pressed={index === active}
             className={styles.lane}
             onClick={() => setActive(index)}
-            onMouseEnter={() => setActive(index)}
             style={
               {
                 '--pace': `${s.pace}s`,
                 // Higher priority, stronger accent.
                 '--strength': `${1 - index * 0.17}`,
+                // Chunks travel up to the deadline; idle runs the whole lane.
+                '--end': `${(s.deadlineAt ?? 100) - 12}%`,
               } as React.CSSProperties
             }
           >
@@ -114,31 +115,46 @@ export default function PriorityLanes(): React.JSX.Element {
                 <span
                   key={i}
                   className={styles.laneChunk}
-                  data-solid={s.chunks === 1}
                   style={
                     {
                       '--delay': `${(-s.pace * i) / s.chunks}s`,
+                      // Where the chunk rests when motion is reduced.
+                      '--rest': `${(((s.deadlineAt ?? 100) - 12) * (i + 0.5)) / s.chunks}%`,
                     } as React.CSSProperties
                   }
                 />
               ))}
               {s.deadlineAt !== null && (
-                <span
-                  className={styles.laneDeadline}
-                  style={{ left: `${s.deadlineAt}%` }}
-                />
+                <>
+                  <span
+                    className={styles.laneFlush}
+                    style={{ left: `calc(${s.deadlineAt}% + 3px)` }}
+                  />
+                  <span
+                    className={styles.laneDeadline}
+                    style={{ left: `${s.deadlineAt}%` }}
+                  />
+                </>
               )}
             </span>
             <span className={styles.laneDeadlineLabel}>{s.deadline}</span>
           </button>
         ))}
+        <p className={styles.laneCaption}>
+          <i aria-hidden />
+          chunks yield between frames
+          <i aria-hidden data-kind="deadline" /> deadline: the rest flushes at
+          once
+        </p>
       </div>
 
       <div className={styles.laneDetail}>
         <p className={styles.laneDetailKicker}>
           Priority {current.priority} · deadline {current.deadline}
         </p>
-        <p className={styles.laneDetailTitle}>{current.example}</p>
+        <p className={styles.laneDetailTitle} aria-live="polite">
+          {current.example}
+        </p>
         <p className={styles.laneDetailBody}>{current.detail}</p>
         <pre className={styles.code}>
           <code>

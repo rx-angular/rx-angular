@@ -7,11 +7,6 @@
   position: relative;
   overflow: hidden;
   padding: clamp(3.5rem, 8vw, 6rem) 0 clamp(2rem, 4vw, 3rem);
-  background: radial-gradient(
-    58% 70% at 82% -12%,
-    var(--rxa-hero-glow),
-    transparent 60%
-  );
 }
 
 .heroInner {
@@ -29,9 +24,7 @@
 .eyebrow {
   margin: 0 0 1rem;
   font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.9rem;
   color: var(--rxa-accent);
 }
 
@@ -45,11 +38,8 @@
   text-wrap: balance;
 }
 
-.grad {
-  background: linear-gradient(96deg, var(--rxa-grad-from), var(--rxa-grad-to));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.accent {
+  color: var(--rxa-accent);
 }
 
 .heroSubtitle {
@@ -79,20 +69,25 @@
     border-color 0.15s ease;
 }
 
+/* A solid pink dark enough for white text (5.4:1) in both themes. */
 .btnPrimary {
   color: #fff;
-  background: linear-gradient(96deg, var(--rxa-cta-from), var(--rxa-cta-to));
+  background: var(--rxa-cta);
 }
 
 .btnPrimary:hover {
   color: #fff;
   text-decoration: none;
-  filter: brightness(1.06);
+  filter: brightness(0.92);
 }
 
 .btnGhost {
   color: var(--ifm-font-color-base);
-  border: 1px solid var(--ifm-color-emphasis-300);
+  border: 1px solid var(--ifm-color-emphasis-600);
+}
+
+[data-theme='dark'] .btnGhost {
+  border-color: var(--ifm-color-emphasis-300);
 }
 
 .btnGhost:hover {
@@ -120,6 +115,10 @@
 .heroPackages:hover {
   color: var(--ifm-font-color-base);
   text-decoration: none;
+}
+
+.heroPackages span {
+  white-space: nowrap;
 }
 
 .heroPackages b {

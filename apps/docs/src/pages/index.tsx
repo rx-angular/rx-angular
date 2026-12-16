@@ -6,6 +6,18 @@ import clsx from 'clsx';
 import React from 'react';
 import styles from './index.module.css';
 
+const PACKAGES = [
+  'state',
+  'template',
+  'cdk',
+  'isr',
+  'eslint-plugin',
+  'rebundle',
+];
+
+const DESCRIPTION =
+  'A reactive toolset for Angular that starts where signals stop: state that turns global, complex, or async, and rendering that stays fast in a zoneless app.';
+
 function HomepageHeader(): React.JSX.Element {
   return (
     <header className={styles.hero}>
@@ -20,13 +32,9 @@ function HomepageHeader(): React.JSX.Element {
         <p className={styles.eyebrow}>Smooth rendering, simpler state</p>
         <h1 className={styles.heroTitle}>
           Reactive Angular.{' '}
-          <span className={styles.grad}>Without the zone.</span>
+          <span className={styles.accent}>Without the zone.</span>
         </h1>
-        <p className={styles.heroSubtitle}>
-          A reactive toolset for Angular that starts where signals stop: state
-          that turns global, complex, or async, and rendering that stays fast in
-          a zoneless app.
-        </p>
+        <p className={styles.heroSubtitle}>{DESCRIPTION}</p>
         <div className={styles.heroCtas}>
           <Link className={styles.btnPrimary} to="/docs">
             Start here
@@ -36,8 +44,12 @@ function HomepageHeader(): React.JSX.Element {
           </Link>
         </div>
         <a className={styles.heroPackages} href="#building-blocks">
-          state <b>·</b> template <b>·</b> cdk <b>·</b> isr <b>·</b>{' '}
-          eslint-plugin <b>·</b> rebundle
+          {PACKAGES.map((name, i) => (
+            <React.Fragment key={name}>
+              {i > 0 && <b> · </b>}
+              <span>{name}</span>
+            </React.Fragment>
+          ))}
         </a>
       </div>
     </header>
@@ -47,7 +59,7 @@ function HomepageHeader(): React.JSX.Element {
 export default function Home(): React.JSX.Element {
   const { siteConfig } = useDocusaurusContext();
   return (
-    <Layout title={siteConfig.title} description={siteConfig.tagline}>
+    <Layout title={siteConfig.title} description={DESCRIPTION}>
       <HomepageHeader />
       <main>
         <HomepageShowcase />
