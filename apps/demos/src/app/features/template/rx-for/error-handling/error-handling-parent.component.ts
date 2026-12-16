@@ -23,6 +23,7 @@ import {
 } from 'rxjs';
 import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
+import { RemountDirective } from '../../../../shared/remount/remount.directive';
 
 interface Order {
   id: number;
@@ -110,6 +111,7 @@ export class ErrorCaptureDirective implements ErrorHandler {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RemountDirective,
     RxFor,
     ErrorCaptureDirective,
     DocsLinkComponent,
@@ -152,7 +154,7 @@ export class ErrorCaptureDirective implements ErrorHandler {
       </div>
 
       <div class="panels">
-        @for (generation of [run()]; track generation) {
+        <ng-container *rxaRemount="run()">
           <section class="panel" rxaErrorCapture #plain="rxaErrorCapture">
             <h3 class="panel__title">No error handling</h3>
             <p class="panel__code">
@@ -207,7 +209,7 @@ export class ErrorCaptureDirective implements ErrorHandler {
               </li>
             </ol>
           </section>
-        }
+        </ng-container>
       </div>
       <p class="hint text-muted">
         In the unhandled case the browser console also logs the error once as

@@ -23,6 +23,7 @@ import {
   upsert,
 } from '@rx-angular/cdk/transformations';
 import { DocsLinkComponent } from '../../../shared/docs-link/docs-link.component';
+import { RemountDirective } from '../../../shared/remount/remount.directive';
 
 interface User {
   id: number;
@@ -539,7 +540,7 @@ export class TransformationPanelComponent implements OnInit {
   selector: 'rxa-transformations-demo',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DocsLinkComponent, TransformationPanelComponent],
+  imports: [RemountDirective, DocsLinkComponent, TransformationPanelComponent],
   template: `
     <rxa-docs-link
       docs="packages/cdk/reference/transformations"
@@ -589,10 +590,10 @@ export class TransformationPanelComponent implements OnInit {
               </button>
             }
           </div>
-          @for (name of [group.selected()]; track name) {
+          <ng-container *rxaRemount="group.selected(); let name">
             <p class="text-muted summary">{{ helpers[name].summary }}</p>
             <rxa-transformation-panel [helper]="helpers[name]" />
-          }
+          </ng-container>
         </section>
       }
     }

@@ -18,6 +18,7 @@ import {
 import { EMPTY, interval, Subject, switchMap } from 'rxjs';
 import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
+import { RemountDirective } from '../../../../shared/remount/remount.directive';
 import { VF_DEMO_STYLES } from './vf-demo-kit';
 
 interface Row {
@@ -94,6 +95,7 @@ export class RapidUpdatesComponent {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RemountDirective,
     DecimalPipe,
     RxVirtualFor,
     RxVirtualScrollViewportComponent,
@@ -181,7 +183,7 @@ export class RapidUpdatesComponent {
       </dl>
 
       <div class="rxa-viewport-card list">
-        @for (run of [run()]; track run) {
+        <ng-container *rxaRemount="run()">
           <rx-virtual-scroll-viewport autosize [tombstoneSize]="48">
             <div
               class="vrow vrow--auto"
@@ -202,7 +204,7 @@ export class RapidUpdatesComponent {
               }
             </div>
           </rx-virtual-scroll-viewport>
-        }
+        </ng-container>
       </div>
     </div>
 

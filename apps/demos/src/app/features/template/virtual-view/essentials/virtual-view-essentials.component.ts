@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
+import { RemountDirective } from '../../../../shared/remount/remount.directive';
 import {
   CARDS,
   HydrationSimulation,
@@ -51,7 +52,12 @@ provideVirtualViewConfig(() => {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [HydrationSimulation],
-  imports: [DocsLinkComponent, CodeHighlightComponent, VvCardListComponent],
+  imports: [
+    RemountDirective,
+    DocsLinkComponent,
+    CodeHighlightComponent,
+    VvCardListComponent,
+  ],
   template: `
     <rxa-docs-link
       [docs]="
@@ -154,12 +160,12 @@ provideVirtualViewConfig(() => {
 
       <p class="hint text-muted" [innerHTML]="hint()"></p>
 
-      @for (run of [run()]; track run) {
+      <ng-container *rxaRemount="run()">
         <rxa-vv-card-list
           [keepLastKnownSize]="keepLastKnownSize()"
           (counts)="counts.set($event)"
         />
-      }
+      </ng-container>
     </div>
 
     <section class="code-section">

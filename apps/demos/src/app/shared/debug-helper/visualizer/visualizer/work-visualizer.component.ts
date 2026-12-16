@@ -1,11 +1,10 @@
 import { NgClass } from '@angular/common';
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy,Component, Input } from '@angular/core';
 import { defer, isObservable, Observable, of, ReplaySubject } from 'rxjs';
 import { distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import { DirtyChecksComponent } from '../../dirty-checks/dirty-checks.component';
 import { Hooks } from '../../hooks';
 import { RenderingsComponent } from '../../renderings/renderings.component';
-import { VisualizerComponent } from './visualizer.component';
 
 @Component({
   selector: 'rxa-work-visualizer',
@@ -60,12 +59,7 @@ import { VisualizerComponent } from './visualizer.component';
     `,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [
-    DirtyChecksComponent,
-    RenderingsComponent,
-    NgClass,
-    VisualizerComponent,
-  ],
+  imports: [DirtyChecksComponent, RenderingsComponent, NgClass],
 })
 export class WorkVisualizerComponent extends Hooks {
   @Input()

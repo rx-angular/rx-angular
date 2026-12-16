@@ -34,6 +34,7 @@ import {
 } from 'rxjs/operators';
 import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
+import { RemountDirective } from '../../../../shared/remount/remount.directive';
 import { Message, MessageService } from './messages/messages.service';
 import { Option, VF_DEMO_STYLES, VfSegmentedComponent } from './vf-demo-kit';
 
@@ -102,6 +103,7 @@ export class ChatComponent {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RemountDirective,
     RxVirtualScrollViewportComponent,
     RxVirtualFor,
     AutoSizeVirtualScrollStrategy,
@@ -185,7 +187,7 @@ export class ChatComponent {
       </dl>
 
       <div class="rxa-viewport-card chat">
-        @for (run of [run()]; track run) {
+        <ng-container *rxaRemount="run()">
           <rx-virtual-scroll-viewport
             autosize
             [tombstoneSize]="72"
@@ -209,7 +211,7 @@ export class ChatComponent {
               }
             </div>
           </rx-virtual-scroll-viewport>
-        }
+        </ng-container>
       </div>
       <p class="vf-hint mt-2 mb-0">
         The loading row is a row of the list, like in most chat apps: it is
