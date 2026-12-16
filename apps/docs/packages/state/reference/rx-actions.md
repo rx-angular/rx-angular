@@ -122,6 +122,10 @@ Because it is `@Injectable()`, the factory must be listed in `providers` and inj
 
 For advanced typing, the entry point also exports the building-block types: `RxActions`, `ActionDispatchers`, `ActionDispatchFn`, `ActionObservables`, and `ActionTransforms`.
 
+## Demo
+
+<Demo id="rx-actions" />
+
 ## See also
 
 - How-to: [Manage actions](../how-to/manage-actions.md), covering dispatch, subscribe, and bind side effects.

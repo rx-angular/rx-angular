@@ -1,5 +1,9 @@
 export const RX_VIRTUAL_FOR_MENU_ITEMS = [
   {
+    label: 'Essentials',
+    link: 'essentials',
+  },
+  {
     label: 'Feature Showcase',
     link: 'showcase',
   },

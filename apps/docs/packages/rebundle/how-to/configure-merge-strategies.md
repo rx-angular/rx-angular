@@ -214,3 +214,7 @@ dependency group.
 Prefer small, intentional configs. A strategy config is a bundling policy, so
 each extra rule should describe a real loading behavior you want in the
 application.
+
+## Example
+
+<Demo id="rebundle-strategies-config" />

@@ -4,6 +4,7 @@ package: eslint-plugin
 sidebar_label: 'Install & configure'
 sidebar_position: 1
 tags: [eslint-plugin, guides, tooling]
+demo: none # set-up guide; each rule page links its cases
 ---
 
 # How to install and configure the ESLint plugin

@@ -60,6 +60,14 @@ walks through the server wiring.
 
 The root `@rx-angular/isr` entry point re-exports all three.
 
+## Example app
+
+<Demo id="ssr-isr" />
+
+Start with:
+
+<DemoLinks ids={['isr-server', 'isr-routes']} />
+
 ## Where to go next
 
 - **How-to:** [Set up ISR](./how-to/set-up-isr.md) wires ISR into an existing

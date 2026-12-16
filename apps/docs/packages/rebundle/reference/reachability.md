@@ -105,3 +105,7 @@ carry more of its static dependencies.
 
 Use [common](./common.md) when selected entry points should share a deliberate
 dependency group.
+
+## Example
+
+<Demo id="rebundle-reachability" />

@@ -133,6 +133,14 @@ export class DropdownComponent {
 }
 ```
 
+## Demo
+
+<Demo id="strategies-essentials" />
+
+More demos:
+
+<DemoLinks ids={['strategies-comparison', 'strategies-pixel-priority']} />
+
 ## See also
 
 - Reference: [`RxStrategyProvider`](./rx-strategy-provider.md), the service that schedules work against these strategies

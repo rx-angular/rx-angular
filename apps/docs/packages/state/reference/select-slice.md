@@ -78,6 +78,10 @@ protected readonly slice = computed(() => ({
 
 Keep `selectSlice` for **RxJS pipelines** where you are composing `Observable` sources before they reach state.
 
+## Demo
+
+<Demo id="state-selections" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

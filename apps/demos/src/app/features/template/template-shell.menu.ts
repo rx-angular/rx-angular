@@ -13,6 +13,16 @@ export const TEMPLATE_MENU = [
   {
     label: '*rxIf',
     link: 'rx-if',
+    children: [
+      {
+        label: 'Essentials',
+        link: 'essentials',
+      },
+      {
+        label: 'Basic',
+        link: 'basic',
+      },
+    ],
   },
   {
     label: '*rxFor',

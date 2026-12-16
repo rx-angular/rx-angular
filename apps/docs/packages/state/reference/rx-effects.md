@@ -165,6 +165,10 @@ The class is provided via `providers: [RxEffects]` and injected. Its surface dif
 
 The class `register` returns a numeric **effect id**; the functional `register` returns an **unregister function**, aligning with how Angular's `effect()` returns an `EffectRef`.
 
+## Demo
+
+<Demo id="rx-effects" />
+
 ## See also
 
 - How-to: [Manage side effects](../how-to/manage-effects.md)

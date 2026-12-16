@@ -279,6 +279,10 @@ A `ChecklistComponent` whose local state is plain **Angular signals** (`signal()
 and bridged back into signals for the template. The hand-rolled `BehaviorSubject` store,
 the `| async` reads, and the lifecycle hooks are all gone.
 
+## Demo
+
+<Demo id="rx-state" />
+
 ## See also
 
 - Go deeper: [**Reactive state: global vs local, RxState + signals**](/docs/concepts/reactive-state-global-vs-local) explains when signals are enough and when RxState complements them.

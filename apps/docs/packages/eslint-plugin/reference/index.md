@@ -5,6 +5,7 @@ package: eslint-plugin
 sidebar_label: 'Rules overview'
 sidebar_position: 1
 tags: [eslint-plugin, api-reference, tooling]
+demo: none # index of the rules; each rule page links its cases
 ---
 
 # Rules overview

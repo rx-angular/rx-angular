@@ -95,3 +95,11 @@ function patch<T extends object>(object: T, upd: Partial<T>): T;
 #### upd
 
 ###### typeof: Partial&#60;T&#62;
+
+## Demo
+
+<Demo id="cdk-patch" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

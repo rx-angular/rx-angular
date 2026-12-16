@@ -259,6 +259,14 @@ events and support for an offset between the scroll container and the viewport. 
 complete, production-ready reference, read the source of the simplest shipped strategy:
 [`FixedSizeVirtualScrollStrategy`](https://github.com/rx-angular/rx-angular/blob/main/libs/template/virtual-scrolling/src/lib/scroll-strategies/fixed-size-virtual-scroll-strategy.ts).
 
+## Demo
+
+<Demo id="rx-virtual-for-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-virtual-for-showcase', 'rx-virtual-for-crazy-update']} />
+
 ## See also
 
 - Reference: [`RxVirtualFor`](./rx-virtual-for.md)

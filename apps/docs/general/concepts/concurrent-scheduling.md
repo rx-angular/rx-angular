@@ -132,6 +132,10 @@ from the Template journey, even though its machinery sits in the CDK.
 - Virtual scrolling: large-list rendering built on the same scheduling model.
 - Tutorial **T2**: the guided introduction to rendering large lists without jank.
 
+## Demos
+
+<DemoLinks ids={['strategies-essentials', 'strategies-pixel-priority', 'strategies-comparison']} />
+
 ## See also
 
 - [Understanding change detection in Angular](./change-detection.md): why a

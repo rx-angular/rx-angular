@@ -94,3 +94,7 @@ above) or `getZoneUnPatchedApi` from `@rx-angular/cdk/internals/core`.
 
 Zone-patched scheduling APIs can trigger unnecessary change-detection runs.
 Why &rarr; [Zoneless &amp; how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-zone-critical-browser-apis" />

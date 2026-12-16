@@ -112,6 +112,10 @@ readonly count = input(0, { transform: numberAttribute });
 The CDK coercing helpers earn their place only for the value-or-`Observable` niche,
 which has no native equivalent.
 
+## Demo
+
+<Demo id="cdk-coercing" />
+
 ## See also
 
 - Reference: [`@rx-angular/cdk/coercing`](../reference/coercing.md)

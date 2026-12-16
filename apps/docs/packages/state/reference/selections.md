@@ -38,6 +38,10 @@ These operators are for **RxJS pipelines**: composing multiple `Observable` sour
 import { select, selectSlice, distinctUntilSomeChanged, stateful } from '@rx-angular/state/selections';
 ```
 
+## Demo
+
+<Demo id="state-selections" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

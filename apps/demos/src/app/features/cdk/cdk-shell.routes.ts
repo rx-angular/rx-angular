@@ -14,10 +14,24 @@ export const CDK_ROUTES: Routes = [
       ),
   },
   {
+    path: 'strategy-provider',
+    loadComponent: () =>
+      import('./strategy-provider/strategy-provider.component').then(
+        (mod) => mod.StrategyProviderComponent,
+      ),
+  },
+  {
     path: 'coercing',
     loadComponent: () =>
       import('./coercing/coercing.component').then(
         (mod) => mod.CoercingComponent,
+      ),
+  },
+  {
+    path: 'notifications',
+    loadComponent: () =>
+      import('./notifications/notifications.component').then(
+        (mod) => mod.NotificationsComponent,
       ),
   },
 ];

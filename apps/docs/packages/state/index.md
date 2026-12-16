@@ -91,6 +91,10 @@ export class MovieListComponent {
 }
 ```
 
+## Demos
+
+<DemoLinks ids={['rx-state', 'rx-state-class', 'state-selections', 'rx-actions', 'rx-effects']} />
+
 ## Where to go next
 
 - **How-to:** [Get started with rxState](./how-to/getting-started.md),

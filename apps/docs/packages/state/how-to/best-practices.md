@@ -99,6 +99,14 @@ private readonly toSearchResults = (o$: Observable<string>) =>
 
 The component reads as: inputs in, one state handle, a signal view out. Change detection stays local and glitch-free because the view is a signal graph.
 
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['state-selections', 'rx-effects']} />
+
 ## See also
 
 - Reference: [`RxState` (functional)](../reference/rx-state.md)

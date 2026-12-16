@@ -97,3 +97,7 @@ this.state.connect('something', combineLatest([this.service.something$, this.sta
 ## Why
 
 The RxState-discipline rationale (keep reactive and imperative RxState usage separate) belongs to the [RxState reactive discipline & effects](/docs/concepts/rxstate-discipline-and-effects) concept.
+
+## Test cases
+
+<Demo id="eslint-no-rxstate-imperative-in-reactive" />

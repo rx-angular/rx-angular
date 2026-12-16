@@ -101,6 +101,14 @@ as it hydrates each node. That marker is not a public contract, so treat the
 signal as a best-effort heuristic backed by the timeout; see the
 [reference](../reference/hydration-tracker.md) for the caveat.
 
+## Example
+
+<Demo id="ssr-hydration-tracker" />
+
+More examples:
+
+<DemoLinks ids={['ssr-hydration']} />
+
 ## See also
 
 - Reference: [`HydrationTracker`](../reference/hydration-tracker.md)

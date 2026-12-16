@@ -178,6 +178,14 @@ Add / update / remove and normalization all come from small pure functions, so t
 component carries no bespoke collection logic and no entity-library dependency — just
 `@rx-angular/state` for the container and `@rx-angular/cdk/transformations` for the moves.
 
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['cdk-transformations']} />
+
 ## See also
 
 - Reference: [Transformation helpers](/docs/packages/cdk/reference/transformations) · [`rxState`](../reference/rx-state.md)

@@ -219,6 +219,14 @@ You now have a component (or service) that seeds initial state, connects one or 
 
 Older code may create state by extending or injecting the class-based `RxState` service (the "Classic" path). That surface is legacy; new code should prefer the functional `rxState()` above. For the class API and its migration notes, see the [`RxState` (class) reference](../reference/rx-state-class.md).
 
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['state-selections', 'rx-effects']} />
+
 ## See also
 
 - Reference: [`rxState` (functional)](../reference/rx-state.md), the full handle surface (`set`, `connect`, `select`, `signal`, `computed`, `asReadOnly`).

@@ -124,6 +124,10 @@ Side effects run on their triggers and unsubscribe automatically on destroy, wit
 
 You rarely test `rxEffects` directly; test the **trigger** and the **side-effect function** instead (`rxEffects` is only the glue). Click the trigger and assert that the side-effect service method was called. [How to test components and services that use RxState](./testing.md) covers component-level tests.
 
+## Demo
+
+<Demo id="rx-effects" />
+
 ## See also
 
 - Reference: [`rxEffects`](../reference/rx-effects.md)

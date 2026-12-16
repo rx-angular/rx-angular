@@ -2,15 +2,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
+  OnInit,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   deleteProp,
+  dictionaryToArray,
+  extract,
   insert,
   patch,
   remove,
   setProp,
+  slice,
+  toDictionary,
   toggle,
   update,
   upsert,
@@ -30,371 +37,622 @@ interface Settings {
   beta?: boolean;
 }
 
-const INITIAL_USERS: User[] = [
-  { id: 1, name: 'Ada', active: true },
-  { id: 2, name: 'Linus', active: false },
-  { id: 3, name: 'Grace', active: true },
-];
+type Source = 'users' | 'settings' | 'usersById';
 
-const INITIAL_SETTINGS: Settings = {
-  theme: 'light',
-  fontSize: 14,
-  darkMode: false,
-  beta: true,
+const SOURCE_NAMES: Record<Source, string> = {
+  users: 'users',
+  settings: 'settings',
+  usersById: 'usersById',
 };
 
-/**
- * Small presentational block that pretty-prints a value as JSON and shows
- * whether it is a brand-new reference (the whole point of immutable helpers).
- */
-@Component({
-  selector: 'rxa-json-ref-block',
-  standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="block">
-      <div class="block-head">
-        <span class="label">{{ label() }}</span>
-        @if (isNewRef()) {
-          <span class="badge new">new reference</span>
-        }
-      </div>
-      <pre>{{ pretty() }}</pre>
-    </div>
-  `,
-  styles: [
-    `
-      .block {
-        flex: 1 1 18rem;
-        min-width: 14rem;
-      }
-      .block-head {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        margin-bottom: 0.25rem;
-      }
-      .label {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #57606a;
-      }
-      .badge.new {
-        background: #1a7f37;
-        color: #fff;
-        font-size: 0.7rem;
-        padding: 0.05rem 0.4rem;
-        border-radius: 999px;
-      }
-      pre {
-        margin: 0;
-        padding: 0.5rem;
-        background: #0d1117;
-        color: #c9d1d9;
-        border-radius: 6px;
-        font-size: 0.78rem;
-        overflow-x: auto;
-        max-height: 16rem;
-      }
-    `,
-  ],
-})
-export class JsonAndRefBlock {
-  readonly label = input('');
-  readonly value = input<unknown>(null);
-  readonly isNewRef = input(false);
+const INITIAL: Record<Source, unknown> = {
+  users: [
+    { id: 1, name: 'Ada', active: true },
+    { id: 2, name: 'Linus', active: false },
+    { id: 3, name: 'Grace', active: true },
+  ] satisfies User[],
+  settings: {
+    theme: 'light',
+    fontSize: 14,
+    darkMode: false,
+    beta: true,
+  } satisfies Settings,
+  usersById: {
+    1: { id: 1, name: 'Ada', active: true },
+    2: { id: 2, name: 'Linus', active: false },
+  } satisfies Record<number, User>,
+};
 
-  protected readonly pretty = computed(() =>
-    JSON.stringify(this.value(), null, 2),
-  );
+/** One call of a helper, as a button: the code it shows and what it runs. */
+interface Operation {
+  label: string;
+  code: (source: string) => string;
+  run: (value: never) => unknown;
 }
 
+interface Helper {
+  name: string;
+  /** What the helper does, in one sentence. */
+  summary: string;
+  source: Source;
+  /**
+   * Whether the result replaces the source, as an update in state would:
+   * then each click builds on the last one. A projection (extract, slice…)
+   * leaves the source as it is.
+   */
+  updatesSource: boolean;
+  operations: Operation[];
+}
+
+const ARRAY_HELPERS = [
+  'insert',
+  'update',
+  'upsert',
+  'remove',
+  'extract',
+  'toDictionary',
+] as const;
+const OBJECT_HELPERS = [
+  'patch',
+  'setProp',
+  'deleteProp',
+  'toggle',
+  'slice',
+  'dictionaryToArray',
+] as const;
+type HelperName =
+  | (typeof ARRAY_HELPERS)[number]
+  | (typeof OBJECT_HELPERS)[number];
+
+const HELPERS: Record<HelperName, Helper> = {
+  insert: {
+    name: 'insert',
+    summary: 'Adds one item or several items to the end of an array.',
+    source: 'users',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Insert one',
+        code: (s) => `insert(${s}, { id: 4, name: 'Alan', active: true })`,
+        run: (users: User[]) =>
+          insert(users, { id: 4, name: 'Alan', active: true }),
+      },
+      {
+        label: 'Insert two',
+        code: (s) =>
+          `insert(${s}, [\n  { id: 5, name: 'Barbara', active: true },\n  { id: 6, name: 'Edsger', active: false },\n])`,
+        run: (users: User[]) =>
+          insert(users, [
+            { id: 5, name: 'Barbara', active: true },
+            { id: 6, name: 'Edsger', active: false },
+          ]),
+      },
+    ],
+  },
+  update: {
+    name: 'update',
+    summary:
+      'Merges changes into the items that match by a key; items without a match are left out.',
+    source: 'users',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Rename id 1',
+        code: (s) => `update(${s}, { id: 1, name: 'Ada Lovelace' }, 'id')`,
+        run: (users: User[]) =>
+          update(users, { id: 1, name: 'Ada Lovelace' }, 'id'),
+      },
+      {
+        label: 'Activate id 2 and 9',
+        code: (s) =>
+          `// id 9 has no match, so nothing is added\nupdate(\n  ${s},\n  [\n    { id: 2, active: true },\n    { id: 9, active: true },\n  ],\n  'id',\n)`,
+        run: (users: User[]) =>
+          update(
+            users,
+            [
+              { id: 2, active: true },
+              { id: 9, active: true },
+            ],
+            'id',
+          ),
+      },
+    ],
+  },
+  upsert: {
+    name: 'upsert',
+    summary:
+      'Updates the items that match by a key and inserts the ones that have no match.',
+    source: 'users',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Update id 2, add id 9',
+        code: (s) =>
+          `upsert(\n  ${s},\n  [\n    { id: 2, name: 'Linus Torvalds' }, // matched: updated\n    { id: 9, name: 'Margaret', active: true }, // new: inserted\n  ],\n  'id',\n)`,
+        run: (users: User[]) =>
+          upsert(
+            users,
+            [
+              { id: 2, name: 'Linus Torvalds' },
+              { id: 9, name: 'Margaret', active: true },
+            ],
+            'id',
+          ),
+      },
+    ],
+  },
+  remove: {
+    name: 'remove',
+    summary: 'Drops the items that match by a key, or by identity.',
+    source: 'users',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Remove id 2',
+        code: (s) => `remove(${s}, { id: 2 }, 'id')`,
+        run: (users: User[]) => remove(users, { id: 2 }, 'id'),
+      },
+      {
+        label: 'Remove by name',
+        code: (s) => `remove(${s}, { name: 'Grace' }, 'name')`,
+        run: (users: User[]) => remove(users, { name: 'Grace' }, 'name'),
+      },
+    ],
+  },
+  extract: {
+    name: 'extract',
+    summary:
+      'Builds a new array of objects that keep only the given keys of each item.',
+    source: 'users',
+    updatesSource: false,
+    operations: [
+      {
+        label: 'Keep name',
+        code: (s) => `extract(${s}, 'name')`,
+        run: (users: User[]) => extract(users, 'name'),
+      },
+      {
+        label: 'Keep id and name',
+        code: (s) => `extract(${s}, ['id', 'name'])`,
+        run: (users: User[]) => extract(users, ['id', 'name']),
+      },
+    ],
+  },
+  toDictionary: {
+    name: 'toDictionary',
+    summary:
+      'Turns an array into an object keyed by a property, or by what a function returns.',
+    source: 'users',
+    updatesSource: false,
+    operations: [
+      {
+        label: 'Key by id',
+        code: (s) => `toDictionary(${s}, 'id')`,
+        run: (users: User[]) => toDictionary(users, 'id'),
+      },
+      {
+        label: 'Key by a function',
+        code: (s) => `toDictionary(${s}, (user) => user.name.toLowerCase())`,
+        run: (users: User[]) =>
+          toDictionary(users, (user) => user.name.toLowerCase()),
+      },
+    ],
+  },
+  patch: {
+    name: 'patch',
+    summary: 'Merges a partial object into an object.',
+    source: 'settings',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Patch theme and font size',
+        code: (s) => `patch(${s}, { theme: 'solarized', fontSize: 16 })`,
+        run: (settings: Settings) =>
+          patch(settings, { theme: 'solarized', fontSize: 16 }),
+      },
+    ],
+  },
+  setProp: {
+    name: 'setProp',
+    summary: 'Sets one key of an object, typed by that key.',
+    source: 'settings',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Increase font size',
+        code: (s) => `setProp(${s}, 'fontSize', ${s}.fontSize + 1)`,
+        run: (settings: Settings) =>
+          setProp(settings, 'fontSize', settings.fontSize + 1),
+      },
+      {
+        label: 'Set the theme',
+        code: (s) => `setProp(${s}, 'theme', 'high-contrast')`,
+        run: (settings: Settings) =>
+          setProp(settings, 'theme', 'high-contrast'),
+      },
+    ],
+  },
+  deleteProp: {
+    name: 'deleteProp',
+    summary: 'Returns the object without the given key.',
+    source: 'settings',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Delete beta',
+        code: (s) => `deleteProp(${s}, 'beta')`,
+        run: (settings: Settings) => deleteProp(settings, 'beta'),
+      },
+    ],
+  },
+  toggle: {
+    name: 'toggle',
+    summary: 'Flips a boolean key of an object.',
+    source: 'settings',
+    updatesSource: true,
+    operations: [
+      {
+        label: 'Toggle darkMode',
+        code: (s) => `toggle(${s}, 'darkMode')`,
+        run: (settings: Settings) => toggle(settings, 'darkMode'),
+      },
+    ],
+  },
+  slice: {
+    name: 'slice',
+    summary: 'Builds a new object with only the given keys.',
+    source: 'settings',
+    updatesSource: false,
+    operations: [
+      {
+        label: 'Keep theme and fontSize',
+        code: (s) => `slice(${s}, ['theme', 'fontSize'])`,
+        run: (settings: Settings) => slice(settings, ['theme', 'fontSize']),
+      },
+      {
+        label: 'Keep darkMode',
+        code: (s) => `slice(${s}, 'darkMode')`,
+        run: (settings: Settings) => slice(settings, 'darkMode'),
+      },
+    ],
+  },
+  dictionaryToArray: {
+    name: 'dictionaryToArray',
+    summary: 'Turns the values of a dictionary into an array.',
+    source: 'usersById',
+    updatesSource: false,
+    operations: [
+      {
+        label: 'To an array',
+        code: (s) => `dictionaryToArray(${s})`,
+        run: (usersById: Record<number, User>) => dictionaryToArray(usersById),
+      },
+    ],
+  },
+};
+
+const isHelperName = (name: string | null): name is HelperName =>
+  !!name && name in HELPERS;
+
 /**
- * Demo for `@rx-angular/cdk/transformations`.
- *
- * Every helper returns a brand-new array/object (a shallow copy) instead of
- * mutating the input, which is exactly what signal-based state wants. The demo
- * keeps the previous value around so you can literally see the immutable
- * transformation: the source on the left, the result on the right, with a
- * referential-equality check proving a new reference was produced.
+ * One helper at work: its calls as buttons, the value before and the result
+ * after, and proof that the source was not mutated.
  */
 @Component({
-  selector: 'rxa-transformations-demo',
+  selector: 'rxa-transformation-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DocsLinkComponent, JsonAndRefBlock],
   template: `
-    <rxa-docs-link
-      docs="packages/cdk/reference/transformations"
-      source="apps/demos/src/app/features/cdk/transformations"
-    />
+    <div class="actions">
+      @for (operation of helper().operations; track operation.label) {
+        <button
+          class="btn btn-sm"
+          [class.btn-primary]="$first"
+          [class.btn-outline-primary]="!$first"
+          (click)="apply(operation)"
+        >
+          {{ operation.label }}
+        </button>
+      }
+      <button class="btn btn-sm btn-link" (click)="reset()">Reset</button>
+    </div>
 
-    <h2>CDK · Transformations</h2>
-    <p class="lead">
-      <code>&#64;rx-angular/cdk/transformations</code> ships small, strictly
-      typed helpers that update arrays and objects <strong>immutably</strong>.
-      Each call returns a fresh reference — perfect for signals,
-      <code>OnPush</code> change detection and any state that relies on identity
-      checks. Click a button below and watch a new value (and a new reference)
-      appear without ever touching the previous one.
-    </p>
+    <pre class="call"><code>{{ call() }}</code></pre>
 
-    <section class="demo-card">
-      <h3>Array helpers</h3>
-      <p class="note">
-        <code>insert</code> appends, <code>update</code>/<code>upsert</code>
-        merge by a compare key, <code>remove</code> drops matches and
-        <code>toggle</code> flips a boolean on every item. The source array is
-        never mutated.
-      </p>
-
-      <div class="controls">
-        <button (click)="insertUser()">insert()</button>
-        <button (click)="updateFirst()">update() first</button>
-        <button (click)="upsertUser()">upsert()</button>
-        <button (click)="removeLast()">remove() last</button>
-        <button (click)="toggleActive()">toggle() active</button>
-        <button class="ghost" (click)="resetUsers()">reset</button>
-      </div>
-
-      <p class="op">
-        last op: <strong>{{ lastUserOp() }}</strong>
-      </p>
-
-      <div class="before-after">
-        <rxa-json-ref-block label="before" [value]="prevUsers()" />
-        <span class="arrow">→</span>
-        <rxa-json-ref-block
-          label="after"
-          [value]="users()"
-          [isNewRef]="usersChangedRef()"
-        />
-      </div>
-    </section>
-
-    <section class="demo-card">
-      <h3>Object helpers</h3>
-      <p class="note">
-        <code>patch</code> merges a partial, <code>setProp</code> sets one typed
-        key, <code>deleteProp</code> removes a key and <code>toggle</code> flips
-        a boolean field. Again, a new object is returned every time.
-      </p>
-
-      <div class="controls">
-        <button (click)="patchSettings()">patch()</button>
-        <button (click)="bumpFontSize()">setProp() fontSize</button>
-        <button (click)="toggleDarkMode()">toggle() darkMode</button>
-        <button (click)="dropBeta()">deleteProp() beta</button>
-        <button class="ghost" (click)="resetSettings()">reset</button>
-      </div>
-
-      <p class="op">
-        last op: <strong>{{ lastSettingsOp() }}</strong>
-      </p>
-
-      <div class="before-after">
-        <rxa-json-ref-block label="before" [value]="prevSettings()" />
-        <span class="arrow">→</span>
-        <rxa-json-ref-block
-          label="after"
-          [value]="settings()"
-          [isNewRef]="settingsChangedRef()"
-        />
-      </div>
-    </section>
+    <div class="before-after">
+      <figure>
+        <figcaption>{{ sourceName() }}</figcaption>
+        <pre>{{ json(before()) }}</pre>
+      </figure>
+      <span class="arrow" aria-hidden="true">→</span>
+      <figure>
+        <figcaption>
+          result
+          @if (result() !== undefined) {
+            <span class="badge new">new reference</span>
+            @if (untouched()) {
+              <span class="badge kept">source untouched</span>
+            }
+          }
+        </figcaption>
+        <pre>{{
+          result() === undefined ? 'Run a call above.' : json(result())
+        }}</pre>
+      </figure>
+    </div>
   `,
   styles: [
     `
       :host {
         display: block;
       }
-      .lead {
-        max-width: 70ch;
-      }
-      .demo-card {
-        border: 1px solid #d0d7de;
-        border-radius: 8px;
-        padding: 1rem;
-        margin-bottom: 1.25rem;
-        background: #fafbfc;
-      }
-      .demo-card h3 {
-        margin-top: 0;
-      }
-      .note {
-        color: #57606a;
-        max-width: 70ch;
-      }
-      .controls {
+      .actions {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
+      }
+      .call {
         margin: 0.75rem 0;
-      }
-      .controls button {
-        cursor: pointer;
-        border: 1px solid #0969da;
-        background: #0969da;
-        color: #fff;
-        border-radius: 6px;
-        padding: 0.35rem 0.75rem;
-        font-size: 0.85rem;
-      }
-      .controls button.ghost {
-        background: #fff;
-        color: #57606a;
-        border-color: #d0d7de;
-      }
-      .op {
-        font-size: 0.85rem;
-        color: #1a7f37;
-        margin: 0 0 0.5rem;
-        min-height: 1.2em;
+        padding: 0.5rem 0.75rem;
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
+        color: var(--rxa-text);
+        font-family: var(--rxa-mono);
+        font-size: 0.8rem;
+        white-space: pre-wrap;
+        min-height: 2.2rem;
       }
       .before-after {
-        display: flex;
-        align-items: center;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: start;
         gap: 0.75rem;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      figcaption {
+        display: flex;
         flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        min-height: 1.5rem;
+        margin-bottom: 0.25rem;
+        font-family: var(--rxa-mono);
+        font-size: 0.75rem;
+        color: var(--rxa-text-muted);
+      }
+      figure pre {
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface);
+        color: var(--rxa-text);
+        font-family: var(--rxa-mono);
+        font-size: 0.75rem;
+        /* one line per item; the box scrolls instead of breaking an item */
+        white-space: pre;
+        max-height: 15rem;
+        overflow: auto;
       }
       .arrow {
-        font-size: 1.5rem;
-        color: #57606a;
+        padding-top: 2.5rem;
+        color: var(--rxa-text-muted);
+        font-size: 1.25rem;
+      }
+      .badge {
+        padding: 0.1rem 0.45rem;
+        border-radius: var(--rxa-radius-pill);
+        font-family: var(--rxa-font);
+        font-size: 0.7rem;
+        font-weight: 600;
+      }
+      .badge.new {
+        background: var(--rxa-success-bg);
+        color: var(--rxa-success);
+      }
+      .badge.kept {
+        background: var(--rxa-info-bg);
+        color: var(--rxa-info);
+      }
+      @media (max-width: 520px) {
+        .before-after {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .arrow {
+          display: none;
+        }
+      }
+    `,
+  ],
+})
+export class TransformationPanelComponent implements OnInit {
+  readonly helper = input.required<Helper>();
+
+  protected readonly sourceName = computed(
+    () => SOURCE_NAMES[this.helper().source],
+  );
+  /** The value the next call runs on. */
+  protected readonly before = signal<unknown>(undefined);
+  protected readonly result = signal<unknown>(undefined);
+  protected readonly untouched = signal(true);
+  protected readonly call = signal('');
+
+  private readonly initial = computed(() => INITIAL[this.helper().source]);
+
+  ngOnInit(): void {
+    // Start with the first call run, so the reader sees a result right away.
+    this.reset();
+    this.apply(this.helper().operations[0]);
+  }
+
+  apply(operation: Operation): void {
+    const helper = this.helper();
+    // A result that becomes the next source shows the source it ran on.
+    const source = helper.updatesSource
+      ? (this.result() ?? this.before())
+      : this.before();
+    const snapshot = JSON.stringify(source);
+    const result = operation.run(source as never);
+
+    this.before.set(source);
+    this.result.set(result);
+    this.untouched.set(JSON.stringify(source) === snapshot);
+    this.call.set(operation.code(this.sourceName()));
+  }
+
+  reset(): void {
+    this.before.set(this.initial());
+    this.result.set(undefined);
+    this.untouched.set(true);
+    this.call.set(`// ${this.helper().summary}`);
+  }
+
+  /**
+   * The value as a JS literal, like the call above it: one line per array
+   * item or object key, to scan at a glance.
+   */
+  protected json(value: unknown): string {
+    if (Array.isArray(value)) {
+      return value.length
+        ? `[\n${value.map((item) => `  ${literal(item)}`).join(',\n')}\n]`
+        : '[]';
+    }
+    if (value && typeof value === 'object') {
+      const entries = Object.entries(value);
+      return entries.length
+        ? `{\n${entries.map(([key, item]) => `  ${key}: ${literal(item)}`).join(',\n')}\n}`
+        : '{}';
+    }
+    return literal(value);
+  }
+}
+
+/**
+ * Demo for `@rx-angular/cdk/transformations`. Every helper returns a new
+ * array or object instead of mutating its input. With `?helper=<name>` (as
+ * on the docs page of one helper) it shows only that helper.
+ */
+@Component({
+  selector: 'rxa-transformations-demo',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DocsLinkComponent, TransformationPanelComponent],
+  template: `
+    <rxa-docs-link
+      docs="packages/cdk/reference/transformations"
+      source="apps/demos/src/app/features/cdk/transformations"
+    />
+
+    @if (focus; as helper) {
+      <h2>
+        <code>{{ helper.name }}()</code>
+      </h2>
+      <p class="text-muted">
+        {{ helper.summary }} Click a call to run it on
+        <code>{{ sourceNames[helper.source] }}</code
+        >: the result is a new
+        {{ helper.source === 'users' ? 'array' : 'object' }}
+        and the source is never mutated.
+        @if (helper.updatesSource) {
+          Each click runs on the previous result, as an update in state would.
+        }
+      </p>
+      <div class="card p-3 mb-3">
+        <rxa-transformation-panel [helper]="helper" />
+      </div>
+    } @else {
+      <h2>Transformations: immutable array and object updates</h2>
+      <p class="text-muted">
+        <code>&#64;rx-angular/cdk/transformations</code> updates arrays and
+        objects immutably: every helper returns a new reference and leaves its
+        input as it was, which is what signals, <code>OnPush</code> and
+        <code>rxState</code> rely on to see a change. Pick a helper and run it.
+      </p>
+
+      @for (group of groups; track group.title) {
+        <section class="card p-3 mb-3">
+          <h3 class="group-title">{{ group.title }}</h3>
+          <div class="tabs" role="tablist">
+            @for (name of group.helpers; track name) {
+              <button
+                role="tab"
+                class="btn btn-sm"
+                [class.btn-secondary]="group.selected() === name"
+                [class.btn-outline-secondary]="group.selected() !== name"
+                [attr.aria-selected]="group.selected() === name"
+                (click)="group.selected.set(name)"
+              >
+                {{ name }}()
+              </button>
+            }
+          </div>
+          @for (name of [group.selected()]; track name) {
+            <p class="text-muted summary">{{ helpers[name].summary }}</p>
+            <rxa-transformation-panel [helper]="helpers[name]" />
+          }
+        </section>
+      }
+    }
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .group-title {
+        margin: 0 0 0.75rem;
+        font-size: 1.05rem;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .tabs .btn {
+        font-family: var(--rxa-mono);
+      }
+      .summary {
+        margin: 0.75rem 0;
       }
     `,
   ],
 })
 export class TransformationsComponent {
-  // --- array state ---------------------------------------------------------
-  protected readonly users = signal<User[]>(INITIAL_USERS);
-  protected readonly prevUsers = signal<User[]>(INITIAL_USERS);
-  protected readonly lastUserOp = signal('—');
-  protected readonly usersChangedRef = computed(
-    () => this.users() !== this.prevUsers(),
-  );
+  protected readonly helpers = HELPERS;
+  protected readonly sourceNames = SOURCE_NAMES;
 
-  // --- object state --------------------------------------------------------
-  protected readonly settings = signal<Settings>(INITIAL_SETTINGS);
-  protected readonly prevSettings = signal<Settings>(INITIAL_SETTINGS);
-  protected readonly lastSettingsOp = signal('—');
-  protected readonly settingsChangedRef = computed(
-    () => this.settings() !== this.prevSettings(),
-  );
+  private readonly helperParam =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('helper');
+  protected readonly focus = isHelperName(this.helperParam)
+    ? HELPERS[this.helperParam]
+    : null;
 
-  private nextId = 4;
+  protected readonly groups = [
+    {
+      title: 'Arrays',
+      helpers: ARRAY_HELPERS,
+      selected: signal<HelperName>('insert'),
+    },
+    {
+      title: 'Objects',
+      helpers: OBJECT_HELPERS,
+      selected: signal<HelperName>('patch'),
+    },
+  ];
+}
 
-  // --- array operations ----------------------------------------------------
-  insertUser(): void {
-    this.applyUsers(
-      (list) =>
-        insert(list, {
-          id: this.nextId,
-          name: `User ${this.nextId}`,
-          active: true,
-        }),
-      `insert(list, { id: ${this.nextId++}, ... })`,
-    );
+/** One value as a short JS literal: `{ id: 1, name: 'Ada' }`. */
+function literal(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (Array.isArray(value)) return `[${value.map(literal).join(', ')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value);
+    return entries.length
+      ? `{ ${entries.map(([key, item]) => `${key}: ${literal(item)}`).join(', ')} }`
+      : '{}';
   }
-
-  updateFirst(): void {
-    const first = this.users()[0];
-    if (!first) {
-      return;
-    }
-    this.applyUsers(
-      (list) => update(list, { id: first.id, name: `${first.name}*` }, 'id'),
-      `update(list, { id: ${first.id}, name: '${first.name}*' }, 'id')`,
-    );
-  }
-
-  upsertUser(): void {
-    // id 2 already exists (updated), id 99 is new (inserted)
-    this.applyUsers(
-      (list) =>
-        upsert(
-          list,
-          [
-            { id: 2, name: 'Linus (upserted)', active: true },
-            { id: 99, name: 'Brand new', active: true },
-          ],
-          'id',
-        ),
-      `upsert(list, [{ id: 2, ... }, { id: 99, ... }], 'id')`,
-    );
-  }
-
-  removeLast(): void {
-    const last = this.users().at(-1);
-    if (!last) {
-      return;
-    }
-    this.applyUsers(
-      (list) => remove(list, last, 'id'),
-      `remove(list, { id: ${last.id} }, 'id')`,
-    );
-  }
-
-  toggleActive(): void {
-    this.applyUsers(
-      (list) => list.map((u) => toggle(u, 'active')),
-      `list.map(u => toggle(u, 'active'))`,
-    );
-  }
-
-  resetUsers(): void {
-    this.applyUsers(() => INITIAL_USERS, 'reset');
-    this.nextId = 4;
-  }
-
-  // --- object operations ---------------------------------------------------
-  patchSettings(): void {
-    this.applySettings(
-      (s) => patch(s, { theme: 'solarized', fontSize: 16 }),
-      `patch(settings, { theme: 'solarized', fontSize: 16 })`,
-    );
-  }
-
-  bumpFontSize(): void {
-    this.applySettings(
-      (s) => setProp(s, 'fontSize', s.fontSize + 1),
-      `setProp(settings, 'fontSize', fontSize + 1)`,
-    );
-  }
-
-  toggleDarkMode(): void {
-    this.applySettings(
-      (s) => toggle(s, 'darkMode'),
-      `toggle(settings, 'darkMode')`,
-    );
-  }
-
-  dropBeta(): void {
-    this.applySettings(
-      (s) => deleteProp(s, 'beta') as Settings,
-      `deleteProp(settings, 'beta')`,
-    );
-  }
-
-  resetSettings(): void {
-    this.applySettings(() => INITIAL_SETTINGS, 'reset');
-  }
-
-  // --- helpers -------------------------------------------------------------
-  private applyUsers(transform: (list: User[]) => User[], op: string): void {
-    const current = this.users();
-    this.prevUsers.set(current);
-    this.users.set(transform(current));
-    this.lastUserOp.set(op);
-  }
-
-  private applySettings(
-    transform: (s: Settings) => Settings,
-    op: string,
-  ): void {
-    const current = this.settings();
-    this.prevSettings.set(current);
-    this.settings.set(transform(current));
-    this.lastSettingsOp.set(op);
-  }
+  return String(value);
 }

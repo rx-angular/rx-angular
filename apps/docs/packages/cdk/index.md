@@ -58,6 +58,10 @@ in only what you use:
 | `@rx-angular/cdk/internals/scheduler` | The concurrent scheduler powering the render strategies.                                                                                                                          | Internals                                 |
 | `@rx-angular/cdk/template`            | EmbeddedView management primitives underpinning the template directives.                                                                                                          | Internals                                 |
 
+## Demos
+
+<DemoLinks ids={['cdk-transformations', 'cdk-coercing', 'cdk-notifications', 'cdk-strategy-provider', 'strategies-essentials']} />
+
 ## Where to go next
 
 - **Render & schedule**: the concurrent, priority-based rendering system.

@@ -86,3 +86,7 @@ timer via `getZoneUnPatchedApi` from `@rx-angular/cdk/internals/core`.
 RxJS schedulers backed by Zone-patched timers can trigger unnecessary
 change-detection runs.
 Why &rarr; [Zoneless &amp; how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-zone-critical-rxjs-schedulers" />

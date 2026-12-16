@@ -116,6 +116,14 @@ Cache handling in ISR is pluggable: the default [`InMemoryCacheHandler`](../refe
 
 Rendered pages are stored in and served from Redis, surviving server restarts and shared across instances. On the next deploy, the changed `buildId` invalidates entries from prior builds, so a first request after a deploy is server-rendered and re-cached rather than serving a broken page.
 
+## Example
+
+<Demo id="isr-in-memory-cache-handler" />
+
+More examples:
+
+<DemoLinks ids={['isr-filesystem-cache-handler']} />
+
 ## See also
 
 - Reference: [`CacheHandler`](../reference/api.md#cachehandler) · [`CacheData`](../reference/api.md#cachedata) · [`CacheISRConfig`](../reference/api.md#cacheisrconfig-aliased-isroptions)

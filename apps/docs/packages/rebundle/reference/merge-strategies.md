@@ -140,3 +140,11 @@ applicator:
 
 Custom strategies are useful when the application has domain-specific loading
 rules that the built-in strategies cannot infer from the graph alone.
+
+## Example
+
+<Demo id="rebundle-strategies-config" />
+
+More examples:
+
+<DemoLinks ids={['rebundle-common', 'rebundle-reachability', 'rebundle-static-closure']} />

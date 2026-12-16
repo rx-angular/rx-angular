@@ -90,3 +90,7 @@ assigned a dependency, static closure leaves that dependency alone.
 For targeted configs, put more specific rules before broader rules. For example,
 create a custom [common](./common.md) group first, then use static closure for
 the remaining feature-specific dependencies.
+
+## Example
+
+<Demo id="rebundle-static-closure" />

@@ -37,6 +37,10 @@ type KeyCompareMap<T extends object> = {
 };
 ```
 
+## Demo
+
+<DemoLinks ids={['state-selections']} />
+
 ## See also
 
 - Reference: [`CompareFn`](./compare-fn.md), the per-key comparison function type.

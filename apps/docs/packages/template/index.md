@@ -72,6 +72,10 @@ import { RxPush } from '@rx-angular/template/push';
 export class AnyComponent {}
 ```
 
+## Demos
+
+<DemoLinks ids={['rx-let-essentials', 'rx-if', 'rx-for-essentials', 'rx-virtual-for-essentials', 'rx-virtual-view', 'strategies-essentials']} />
+
 ## Where to go next
 
 - **How-to:** [Concurrent rendering](./how-to/concurrent-rendering.md),

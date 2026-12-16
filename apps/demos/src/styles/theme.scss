@@ -84,8 +84,23 @@ $rxa-purple-palette: (
 
 // Define the palettes for your theme. For each palette, you can optionally
 // specify a default, lighter, and darker hue.
-$rx-state-primary: mat.m2-define-palette($rxa-magenta-palette, 500, 300, 700);
-$rx-state-accent: mat.m2-define-palette($rxa-purple-palette, A200, A100, A400);
+// Light theme hues: brand text and white-on-fill both pass 4.5:1 at 600 / A400.
+$rx-state-primary: mat.m2-define-palette($rxa-magenta-palette, 600, 300, 700);
+$rx-state-accent: mat.m2-define-palette($rxa-purple-palette, A400, A100, A700);
+// Dark theme hues: lighter, so text on dark surfaces passes and fills take
+// dark text (see the contrast map above).
+$rx-state-dark-primary: mat.m2-define-palette(
+  $rxa-magenta-palette,
+  300,
+  100,
+  500
+);
+$rx-state-dark-accent: mat.m2-define-palette(
+  $rxa-purple-palette,
+  A100,
+  50,
+  A200
+);
 
 // The warn palette is optional (defaults to red).
 $rx-state-warn: mat.m2-define-palette(mat.$m2-deep-orange-palette);
@@ -112,8 +127,8 @@ $rx-state-theme: mat.m2-define-light-theme(
 $rx-state-dark-theme: mat.m2-define-dark-theme(
   (
     color: (
-      primary: $rx-state-primary,
-      accent: $rx-state-accent,
+      primary: $rx-state-dark-primary,
+      accent: $rx-state-dark-accent,
       warn: $rx-state-warn,
     ),
     density: -1,

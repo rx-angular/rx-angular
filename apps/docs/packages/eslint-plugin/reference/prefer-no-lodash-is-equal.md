@@ -67,3 +67,7 @@ function isEqual<T>(a: T, b: T): boolean {
 ## Why
 
 The immutability rationale (comparing serializable state cheaply instead of deep-equality on arbitrary objects) belongs to the [immutability & serializable state](/docs/concepts/immutability-and-serializable-state) concept.
+
+## Test cases
+
+<Demo id="eslint-prefer-no-lodash-is-equal" />

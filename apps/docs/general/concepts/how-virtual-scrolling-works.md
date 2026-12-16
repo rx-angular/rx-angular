@@ -143,6 +143,10 @@ and tombstone / placeholder views
 - [Virtual scroll strategies reference](/docs/packages/template/reference/rx-virtual-scroll-strategies)
 - [Virtual scroll recipes](/docs/packages/template/how-to/virtual-scroll-recipes)
 
+## Demos
+
+<DemoLinks ids={['rx-virtual-for-essentials', 'rx-virtual-for-showcase', 'rx-virtual-for-crazy-update']} />
+
 ## See also
 
 - Concept: [Concurrent scheduling & the frame budget](./concurrent-scheduling.md)

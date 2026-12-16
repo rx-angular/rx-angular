@@ -4,6 +4,7 @@ package: isr
 sidebar_label: 'Pass extra data'
 sidebar_position: 7
 tags: [isr, guides]
+demo: none # the example app does not cover this; the steps above are the complete example
 ---
 
 # How to pass extra data into the cache

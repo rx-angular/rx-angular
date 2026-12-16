@@ -1,268 +1,344 @@
-import { AsyncPipe } from '@angular/common';
-import { Component, inject, ViewEncapsulation } from '@angular/core';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
-import { RxState } from '@rx-angular/state';
-import { RxFor } from '@rx-angular/template/for';
-import { RxLet } from '@rx-angular/template/let';
 import {
-  BehaviorSubject,
-  combineLatest,
-  EMPTY,
-  interval,
-  merge,
-  of,
-  Subject,
-} from 'rxjs';
-import { scan, share, switchMap } from 'rxjs/operators';
-import { environment } from '../../../../../environments/environment';
-import { StrategySelectModule } from '../../../../shared/debug-helper/strategy-select';
-import { VisualizerModule } from '../../../../shared/debug-helper/visualizer';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { RxFor } from '@rx-angular/template/for';
+import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
-import { RxForValueComponent } from './rx-for-value.component';
-import { immutableArr } from './utils';
+import { BoardTask, BoardTaskComponent, RenderLog } from './render-log';
+
+interface Column {
+  id: string;
+  name: string;
+  tasks: BoardTask[];
+}
+
+// Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
+const NESTED_LISTS_CODE = `@Component({
+  imports: [RxFor, TaskComponent], // TaskComponent is OnPush
+  template: \`
+    <section *rxFor="let column of columns; trackBy: 'id'; let select = select">
+      <h3>{{ column.name }}</h3>
+      <app-task
+        *rxFor="let task of select(['tasks']); trackBy: 'id'"
+        [task]="task"
+      />
+    </section>
+  \`,
+})
+export class BoardComponent {
+  readonly columns = signal<Column[]>(createBoard());
+
+  editTask(columnId: string, taskId: number) {
+    // New objects along the path: column, tasks array and task.
+    // Everything else keeps its reference, so it does not render.
+    this.columns.update((columns) =>
+      columns.map((column) =>
+        column.id !== columnId
+          ? column
+          : {
+              ...column,
+              tasks: column.tasks.map((task) =>
+                task.id === taskId
+                  ? { ...task, estimate: task.estimate + 1 }
+                  : task,
+              ),
+            },
+      ),
+    );
+  }
+}`;
+
+const TITLES = [
+  'Fix the login redirect',
+  'Write the release notes',
+  'Add dark mode to settings',
+  'Cache the search results',
+  'Remove the old billing page',
+  'Translate the onboarding',
+  'Upgrade to the new router',
+  'Track failed payments',
+  'Speed up the image upload',
+  'Show unread counts in the menu',
+  'Export reports as CSV',
+  'Retry failed webhooks',
+];
+const ESTIMATES = [1, 2, 3, 5, 8];
+const MAX_TASKS = TITLES.length;
+
+function randomInt(max: number): number {
+  return Math.floor(Math.random() * max);
+}
+
+function task(id: number): BoardTask {
+  return { id, title: TITLES[id], estimate: ESTIMATES[id % ESTIMATES.length] };
+}
+
+function createBoard(): Column[] {
+  return [
+    { id: 'todo', name: 'To do', tasks: [task(0), task(1), task(2), task(3)] },
+    { id: 'doing', name: 'In progress', tasks: [task(4), task(5), task(6)] },
+    { id: 'done', name: 'Done', tasks: [task(7), task(8)] },
+  ];
+}
 
 @Component({
   selector: 'rxa-rx-for-nested-lists',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AsyncPipe,
-    MatButtonToggleModule,
-    MatFormFieldModule,
-    MatInputModule,
     RxFor,
-    RxLet,
-    VisualizerModule,
-    StrategySelectModule,
-    RxForValueComponent,
+    BoardTaskComponent,
     DocsLinkComponent,
+    CodeHighlightComponent,
   ],
+  providers: [RenderLog],
   template: `
-    <rxa-visualizer>
-      <ng-container visualizerHeader>
-        <header class="rxa-demo-header">
-          <div>
-            <h2>Nested Lists</h2>
-            <p class="rxa-demo-subtitle">
-              Compare native <code>*ngFor</code> with reactive
-              <code>*rxFor</code> when rendering a grid of nested lists.
-            </p>
-          </div>
-          <rxa-docs-link
-            docs="packages/template/reference/rx-for"
-            source="apps/demos/src/app/features/template/rx-for"
-          />
-        </header>
+    <rxa-docs-link
+      docs="packages/template/reference/rx-for"
+      source="apps/demos/src/app/features/template/rx-for/nested-lists"
+    />
 
-        <div class="rxa-demo-toolbar">
-          <section class="rxa-demo-group">
-            <span class="rxa-demo-label">Table size</span>
-            <div
-              class="rxa-demo-controls"
-              *rxLet="table$; let table; patchZone: false"
-            >
-              <mat-form-field>
-                <mat-label>Rows</mat-label>
-                <input
-                  matInput
-                  min="1"
-                  #r
-                  type="number"
-                  [value]="$safeNavigationMigration(table?.rows) + ''"
-                  (input)="set({ rows: +r.value })"
-                />
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Columns</mat-label>
-                <input
-                  matInput
-                  min="1"
-                  #c
-                  type="number"
-                  [value]="$safeNavigationMigration(table?.columns) + ''"
-                  (input)="set({ columns: +c.value })"
-                />
-              </mat-form-field>
-            </div>
-          </section>
+    <h2>rxFor: nested lists with select()</h2>
+    <p class="text-muted">
+      A board of columns, each with its own tasks. The outer
+      <code>*rxFor</code> renders the columns; each column renders its tasks
+      with an inner <code>*rxFor</code> fed by <code>select(['tasks'])</code>.
+      Change the board and watch the render count on each task: only the tasks
+      whose object changed render again, and they are marked.
+    </p>
 
-          <section class="rxa-demo-group">
-            <span class="rxa-demo-label">View</span>
-            <mat-button-toggle-group
-              name="visibleExamples"
-              aria-label="Visible Examples"
-              [value]="displayStates.all"
-              #group="matButtonToggleGroup"
-            >
-              <mat-button-toggle [value]="displayStates.native"
-                >*ngFor</mat-button-toggle
-              >
-              <mat-button-toggle [value]="displayStates.rxAngularReactive2"
-                >*rxFor
-              </mat-button-toggle>
-              <mat-button-toggle [value]="displayStates.all"
-                >All</mat-button-toggle
-              >
-            </mat-button-toggle-group>
-          </section>
-        </div>
-      </ng-container>
-
-      <div class="rxa-demo-columns w-100">
-        @if (
-          group.value === displayStates.native ||
-          group.value === displayStates.all
-        ) {
-          <div>
-            <h3 class="rxa-demo-section-title">*ngFor</h3>
-            <div class="rxa-demo-controls">
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="changeOneClick$.next(1)"
-              >
-                update
-              </button>
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="changeAllClick$.next(10)"
-              >
-                Change all
-              </button>
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="toggleIntervalClick$.next(10)"
-              >
-                toggle interval
-              </button>
-            </div>
-            @for (value of array$ | async; track trackById($index, value)) {
-              <rxa-visualizer viewType="embedded-view">
-                @for (i of value.arr; track trackById($index, i)) {
-                  <rxa-rx-for-value
-                    [value]="i"
-                    [strategy$]="native$"
-                  ></rxa-rx-for-value>
-                }
-              </rxa-visualizer>
-            }
-          </div>
-        }
-        @if (
-          group.value === displayStates.rxAngularReactive2 ||
-          group.value === displayStates.all
-        ) {
-          <div>
-            <h3 class="rxa-demo-section-title">*rxFor</h3>
-            <div class="rxa-demo-controls" *rxLet="table$; let t">
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="changeOneClick$.next(1)"
-              >
-                update
-              </button>
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="changeAllClick$.next(t.changes)"
-              >
-                Change many
-              </button>
-              <button
-                class="btn btn-outline-primary btn-sm"
-                (click)="toggleIntervalClick$.next(10)"
-              >
-                toggle interval
-              </button>
-              <rxa-strategy-select
-                (strategyChange)="strategy$.next($event)"
-              ></rxa-strategy-select>
-            </div>
-            <rxa-visualizer
-              viewType="embedded-view"
-              *rxFor="
-                let a of array$;
-                let i;
-                let r$ = item$;
-                strategy: strategy$;
-                trackBy: trackById;
-                let select = select;
-                renderCallback: childrenRendered$
-              "
-            >
-              <ng-container
-                *rxFor="
-                  let o of select(['arr']);
-                  strategy: strategy$;
-                  trackBy: trackById;
-                  parent: false;
-                  patchZone: false;
-                  let v$ = item$
-                "
-              >
-                <rxa-rx-for-value
-                  [strategy$]="strategy$"
-                  [value]="v$"
-                ></rxa-rx-for-value>
-              </ng-container>
-            </rxa-visualizer>
-          </div>
-        }
+    <div class="card p-3 mb-3">
+      <div class="actions">
+        <button class="btn btn-primary btn-sm" (click)="editTask()">
+          Edit a task
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="addTask()"
+          [disabled]="taskCount() >= maxTasks"
+        >
+          Add a task
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="moveTask()"
+          [disabled]="!canMove()"
+        >
+          Move a task to the next column
+        </button>
+        <button class="btn btn-outline-primary btn-sm" (click)="renameColumn()">
+          Rename a column
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" (click)="reset()">
+          Reset
+        </button>
       </div>
-    </rxa-visualizer>
+
+      <p class="last-change" aria-live="polite">
+        Last change: <strong>{{ log.label() }}</strong
+        >.
+        <span class="result">
+          Task rows rendered:
+          <strong class="num"
+            >{{ log.rendered() }} of {{ taskCount() }}</strong
+          ></span
+        >
+      </p>
+
+      <div class="board">
+        <section
+          class="column"
+          *rxFor="let column of columns; trackBy: 'id'; let select = select"
+        >
+          <h3 class="column__title">
+            {{ column.name }}
+            <span class="column__count">{{ column.tasks.length }}</span>
+          </h3>
+          <div class="column__tasks">
+            <rxa-board-task
+              *rxFor="let task of select(['tasks']); trackBy: 'id'"
+              [task]="task"
+            />
+          </div>
+        </section>
+      </div>
+      <p class="hint text-muted">
+        <em>Rename a column</em> gives the column a new object but keeps its
+        tasks array, so no task renders. A task moved to the next column is a
+        new row in that column's list, so its count starts again at 1.
+      </p>
+    </div>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code title="board.component.ts" [code]="exampleCode" />
+    </section>
   `,
-  changeDetection: environment.changeDetection,
-  encapsulation: ViewEncapsulation.None,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .last-change {
+        margin: 0.75rem 0;
+        min-height: 2.6em;
+        font-size: 0.875rem;
+      }
+      .result {
+        white-space: nowrap;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 0.75rem;
+        align-items: start;
+      }
+      .hint {
+        margin: 0.75rem 0 0;
+        font-size: 0.8125rem;
+      }
+      .column {
+        min-width: 0;
+        padding: 0.6rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
+      }
+      .column__title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: 0 0 0.5rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+      }
+      .column__count {
+        min-width: 1.5rem;
+        padding: 0.05rem 0.45rem;
+        border-radius: var(--rxa-radius-pill);
+        background: var(--rxa-surface-3);
+        color: var(--rxa-text-muted);
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+      .column__tasks {
+        display: grid;
+        gap: 0.4rem;
+        min-height: 2.5rem;
+      }
+    `,
+  ],
 })
-export class RxForNestedListsComponent extends RxState<{
-  rows: number;
-  columns: number;
-  changes: number;
-}> {
-  private strategyProvider = inject(RxStrategyProvider);
+export class RxForNestedListsComponent {
+  protected readonly exampleCode = NESTED_LISTS_CODE;
+  protected readonly maxTasks = MAX_TASKS;
+  protected readonly log = inject(RenderLog);
 
-  native$ = of('native');
-
-  displayStates = {
-    all: 0,
-    native: 1,
-    rxAngularReactive2: 4,
-  };
-
-  childrenRendered$ = new Subject<string>();
-
-  table$ = this.select();
-
-  strategy$ = new BehaviorSubject<string>(
-    this.strategyProvider.primaryStrategy,
+  protected readonly columns = signal<Column[]>(createBoard());
+  protected readonly taskCount = computed(() =>
+    this.columns().reduce((sum, column) => sum + column.tasks.length, 0),
   );
-  changeOneClick$ = new Subject<number>();
-  changeAllClick$ = new Subject<number>();
-  toggleIntervalClick$ = new Subject<number>();
-
-  changesFromTick$ = this.toggleIntervalClick$.pipe(
-    scan((a) => !a, false),
-    switchMap((b) => (b ? interval(100) : EMPTY)),
+  protected readonly canMove = computed(() =>
+    this.columns()
+      .slice(0, -1)
+      .some((column) => column.tasks.length),
   );
 
-  array$ = merge(
-    combineLatest([this.changeOneClick$, this.table$]).pipe(
-      switchMap(([_, { rows, columns }]) => immutableArr(rows, columns)(of(1))),
-    ),
-    combineLatest([
-      merge(this.changesFromTick$, this.changeAllClick$),
-      this.table$,
-    ]).pipe(
-      switchMap(([_, { rows, columns }]) =>
-        immutableArr(rows, columns)(of(rows)),
+  protected editTask(): void {
+    const all = this.columns().flatMap((column) =>
+      column.tasks.map((t) => ({ column, task: t })),
+    );
+    if (!all.length) {
+      return;
+    }
+    const { column, task: target } = all[randomInt(all.length)];
+    const estimate =
+      ESTIMATES[(ESTIMATES.indexOf(target.estimate) + 1) % ESTIMATES.length];
+    this.log.begin(`edit "${target.title}"`);
+    this.updateColumn(column.id, (tasks) =>
+      tasks.map((t) => (t === target ? { ...t, estimate } : t)),
+    );
+  }
+
+  protected addTask(): void {
+    const used = new Set(
+      this.columns().flatMap((column) => column.tasks.map((t) => t.id)),
+    );
+    const free = TITLES.map((_, id) => id).filter((id) => !used.has(id));
+    if (!free.length) {
+      return;
+    }
+    const added = task(free[randomInt(free.length)]);
+    this.log.begin(`add "${added.title}" to To do`);
+    this.updateColumn('todo', (tasks) => [...tasks, added]);
+  }
+
+  protected moveTask(): void {
+    const columns = this.columns();
+    const from = columns
+      .slice(0, -1)
+      .map((column, index) => ({ column, index }))
+      .filter(({ column }) => column.tasks.length);
+    if (!from.length) {
+      return;
+    }
+    const { column, index } = from[randomInt(from.length)];
+    const moved = column.tasks[0];
+    const to = columns[index + 1];
+    this.log.begin(`move "${moved.title}" to ${to.name}`);
+    this.columns.update((list) =>
+      list.map((c) =>
+        c === column
+          ? { ...c, tasks: c.tasks.slice(1) }
+          : c === to
+            ? { ...c, tasks: [moved, ...c.tasks] }
+            : c,
       ),
-    ),
-  ).pipe(share());
+    );
+  }
 
-  trackById = (i, v) => v.id;
+  protected renameColumn(): void {
+    const names: Record<string, [string, string]> = {
+      todo: ['To do', 'Backlog'],
+      doing: ['In progress', 'Doing'],
+      done: ['Done', 'Shipped'],
+    };
+    const columns = this.columns();
+    const target = columns[randomInt(columns.length)];
+    const [a, b] = names[target.id];
+    const name = target.name === a ? b : a;
+    this.log.begin(`rename "${target.name}" to "${name}"`);
+    this.columns.update((list) =>
+      // A new column object, but the same tasks array.
+      list.map((c) => (c === target ? { ...c, name } : c)),
+    );
+  }
 
-  constructor() {
-    super();
-    this.set({ columns: 5, rows: 10 });
+  protected reset(): void {
+    this.log.begin('reset');
+    this.columns.set(createBoard());
+  }
+
+  private updateColumn(
+    id: string,
+    update: (tasks: BoardTask[]) => BoardTask[],
+  ): void {
+    this.columns.update((list) =>
+      list.map((c) => (c.id === id ? { ...c, tasks: update(c.tasks) } : c)),
+    );
   }
 }

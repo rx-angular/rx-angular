@@ -209,6 +209,14 @@ You have a viewport that renders only the visible slice of a large iterable, sch
 without blocking the UI thread. Use the `viewRange` and `scrolledIndexChange` outputs to
 react to what is on screen.
 
+## Demo
+
+<Demo id="rx-virtual-for-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-virtual-for-showcase', 'rx-virtual-for-custom-scroll', 'rx-virtual-for-window-scrolling', 'rx-virtual-for-reverse-infinite-scroll', 'rx-virtual-for-scroll-to']} />
+
 ## See also
 
 - Reference: [`RxVirtualFor`](../reference/rx-virtual-for.md)

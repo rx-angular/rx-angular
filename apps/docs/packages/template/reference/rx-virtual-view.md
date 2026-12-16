@@ -177,6 +177,14 @@ Render a widget when it is visible, otherwise a placeholder that reserves its si
 After the content renders once, the `--rx-vw-h` / `--rx-vw-w` CSS variables hold its
 measured dimensions, so the placeholder can match its size and avoid layout shift.
 
+## Demo
+
+<Demo id="rx-virtual-view" />
+
+More demos:
+
+<DemoLinks ids={['rx-virtual-view-hydration', 'ssr-virtual-view-hydration', 'rx-virtual-view-harness']} />
+
 ## See also
 
 - How-to: [Use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)

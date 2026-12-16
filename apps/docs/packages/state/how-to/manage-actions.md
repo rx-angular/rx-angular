@@ -192,6 +192,10 @@ Dispatching a channel (from the template or the class) pushes onto its `$` strea
 
 Actions are tested through the component or service that hosts them: dispatch (click a button or call the method), then assert the side effect. The mechanics (`TestBed`, `whenStable()`, signal assertions) are covered in [How to test RxState building blocks](./testing.md).
 
+## Demo
+
+<Demo id="rx-actions" />
+
 ## See also
 
 - Reference: [`rxActions`](../reference/rx-actions.md), covering signatures, the transforms table, and the deprecated `RxActionFactory`.

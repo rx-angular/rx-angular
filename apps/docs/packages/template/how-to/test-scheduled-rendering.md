@@ -4,6 +4,7 @@ package: template
 sidebar_label: 'Test scheduled rendering'
 sidebar_position: 5
 tags: [template, guides]
+demo: none # a testing guide, its examples are tests
 ---
 
 # How to test components that use scheduled rendering

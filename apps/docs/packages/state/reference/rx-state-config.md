@@ -4,6 +4,7 @@ package: state
 sidebar_label: 'RxState configuration'
 sidebar_position: 5
 tags: [state, api-reference]
+demo: none # app-wide configuration, nothing to try in isolation
 ---
 
 # RxState configuration

@@ -3,13 +3,22 @@ import { Routes } from '@angular/router';
 export const RX_LET_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'basic',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/rx-let-essentials.component').then(
+        (m) => m.RxLetEssentialsComponent,
+      ),
   },
   {
     path: 'basic',
     loadComponent: () =>
-      import('./rx-let-basic.component').then((m) => m.RxLetBasicComponent),
+      import('./basic/rx-let-basic.component').then(
+        (m) => m.RxLetBasicComponent,
+      ),
   },
   {
     path: 'scoping',
@@ -21,15 +30,15 @@ export const RX_LET_ROUTES: Routes = [
   {
     path: 'error-handling',
     loadComponent: () =>
-      import('./error-handling.component').then(
+      import('./error-handling/rx-let-error-handling.component').then(
         (m) => m.ErrorHandlingComponent,
       ),
   },
   {
     path: 'exception-handling',
     loadComponent: () =>
-      import('./exception-handling/error-handling-parent.component').then(
-        (m) => m.ErrorHandlingParentComponent,
+      import('./exception-handling/rx-let-exception-handling.component').then(
+        (m) => m.ExceptionHandlingComponent,
       ),
   },
   {

@@ -85,3 +85,11 @@ function deleteProp<T extends object, K extends keyof T>(object: T, key: K): Omi
 #### key
 
 ###### typeof: K
+
+## Demo
+
+<Demo id="cdk-delete-prop" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

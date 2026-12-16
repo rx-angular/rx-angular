@@ -132,6 +132,10 @@ Compared to common approaches, `rxEffects` does not rely on additional decorator
 
 This results in less boilerplate and good guidance toward a resilient, ergonomic component architecture. The optional imperative methods help glue third-party libraries into a mixed but clean code style in Angular.
 
+## Demo
+
+<Demo id="rx-effects" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

@@ -117,3 +117,7 @@ export default optimizeChunksPlugin({ mergeStrategy });
 
 This keeps the shared dependencies in the common group and lets the later static
 closure rule claim only unassigned admin-specific chunks.
+
+## Example
+
+<Demo id="rebundle-common" />

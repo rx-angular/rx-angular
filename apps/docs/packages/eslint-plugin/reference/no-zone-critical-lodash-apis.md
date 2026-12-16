@@ -90,3 +90,7 @@ wrapper.
 Lodash helpers that build on Zone-patched schedulers can trigger unnecessary
 change-detection runs.
 Why &rarr; [Zoneless &amp; how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-zone-critical-lodash-apis" />

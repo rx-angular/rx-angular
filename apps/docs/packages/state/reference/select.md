@@ -100,6 +100,10 @@ For reading state **inside a component**, prefer the native signal surface over 
 protected readonly bar = this.state.signal('bar');
 ```
 
+## Demo
+
+<Demo id="state-selections" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

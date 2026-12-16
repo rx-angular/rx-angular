@@ -112,6 +112,18 @@ Keep `enableAfterHydration: true` (default) when:
 On the server and during hydration the user sees full content; after hydration the page
 behaves according to `enableAfterHydration`.
 
+## Demo
+
+<Demo id="rx-virtual-view-hydration" />
+
+The same setup in a real SSR app:
+
+<Demo id="ssr-virtual-view-hydration" />
+
+The whole example app:
+
+<DemoLinks ids={['ssr-hydration']} />
+
 ## See also
 
 - Reference: [`RxVirtualView`](../reference/rx-virtual-view.md)

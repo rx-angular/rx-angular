@@ -77,6 +77,14 @@ export class ListComponent {
 }
 ```
 
+## Demo
+
+<Demo id="rx-virtual-for-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-virtual-for-custom-scroll', 'rx-virtual-for-window-scrolling', 'rx-virtual-for-scroll-to']} />
+
 ## See also
 
 - Reference: [`RxVirtualFor`](./rx-virtual-for.md)

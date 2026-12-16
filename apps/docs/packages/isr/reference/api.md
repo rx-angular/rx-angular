@@ -404,6 +404,14 @@ interface IsrServiceInterface {
 
 ---
 
+## Example
+
+<Demo id="isr-server" />
+
+More examples:
+
+<DemoLinks ids={['ssr-isr']} />
+
 ## See also
 
 - Config reference: [ISR Handler Config](./isr-handler-config.md)

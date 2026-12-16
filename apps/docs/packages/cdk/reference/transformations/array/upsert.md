@@ -158,3 +158,11 @@ function upsert<T>(source: T[], update: Partial<T>[] | Partial<T>, compare?: Com
 #### compare
 
 ###### typeof: ComparableData&#60;T&#62;
+
+## Demo
+
+<Demo id="cdk-upsert" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

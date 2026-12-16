@@ -118,3 +118,7 @@ The rule still applies under zoneless change detection (default since Angular v2
 ## Why
 
 See [Understanding change detection in Angular](/docs/concepts/change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-explicit-change-detection-apis" />

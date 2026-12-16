@@ -4,6 +4,7 @@ package: isr
 sidebar_label: 'Handle render errors'
 sidebar_position: 4
 tags: [isr, guides]
+demo: none # the example app does not cover this; the steps above are the complete example
 ---
 
 # How to handle render errors

@@ -218,6 +218,14 @@ interleaved between them.
 - `rxVirtualFor` in a virtual-scroll viewport renders only the visible rows, so even a
   10,000-row live list scrolls smoothly.
 
+## Demo
+
+<Demo id="rx-virtual-for-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-virtual-for-crazy-update', 'rx-for-essentials']} />
+
 ## Next steps
 
 - Tune it: [How to tune rendering with strategies](/docs/packages/template/how-to/tune-rendering-with-strategies)

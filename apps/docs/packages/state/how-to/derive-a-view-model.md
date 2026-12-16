@@ -135,6 +135,14 @@ export class ViewModelComponent {
 
 The template reads a signal view model; derivation is memoized and glitch-free by construction, and no `| async` subscription is left to manage.
 
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['state-selections']} />
+
 ## See also
 
 - Reference: [`RxState` (functional)](../reference/rx-state.md) · [`selectSlice`](../reference/select-slice.md)

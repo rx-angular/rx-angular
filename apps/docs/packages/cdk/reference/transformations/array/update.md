@@ -130,3 +130,11 @@ function update<T extends object>(source: T[], updates: Partial<T>[] | Partial<T
 #### compare
 
 ###### typeof: ComparableData&#60;T&#62;
+
+## Demo
+
+<Demo id="cdk-update" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

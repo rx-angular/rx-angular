@@ -105,3 +105,11 @@ The resulting build target should include the plugin in its `plugins` array:
 
 For advanced configuration, see
 [Configure merge strategies](./configure-merge-strategies.md).
+
+## Example
+
+<Demo id="rebundle-setup" />
+
+More examples:
+
+<DemoLinks ids={['rebundle-demo']} />

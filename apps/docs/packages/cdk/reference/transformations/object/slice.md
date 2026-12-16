@@ -84,3 +84,11 @@ function slice<T extends object, K extends keyof T>(object: T, keys: K | K[]): P
 #### keys
 
 ###### typeof: K | K[]
+
+## Demo
+
+<Demo id="cdk-slice" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

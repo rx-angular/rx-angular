@@ -90,14 +90,18 @@ last value across all of them wins, and earlier values are dropped:
 
 ```typescript
 const scope = {};
+const values$ = new Subject<number>();
 
-from([1, 2, 3])
-  .pipe(coalesceWith(interval(0), scope))
-  .subscribe(render); // no emission
-from([1, 2, 3])
-  .pipe(coalesceWith(interval(0), scope))
-  .subscribe(render); // renders 3 once
+values$.pipe(coalesceWith(interval(0), scope)).subscribe(render); // no emission
+values$.pipe(coalesceWith(interval(0), scope)).subscribe(render); // renders 3 once
+
+values$.next(1);
+values$.next(2);
+values$.next(3);
 ```
+
+A source that completes, like `from([1, 2, 3])`, ends the window early: each
+subscription then emits its last value right away, even with a shared scope.
 
 `scope` is a plain object used as a key (tracked via a `WeakMap`, so it does not
 leak). Use it deliberately: a scope shared too widely (e.g. across unrelated
@@ -119,6 +123,10 @@ bootstrapApplication(AppComponent, {
 This is the CLI default since v18 and is irrelevant under zoneless. Use
 `coalesceWith` for coalescing arbitrary RxJS streams, where there is no native
 equivalent.
+
+## Demo
+
+<DemoLinks ids={['concept-coalescing']} />
 
 ## See also
 

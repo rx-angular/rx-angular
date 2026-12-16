@@ -16,6 +16,10 @@ The function which is used by [`KeyCompareMap`](./key-compare-map.md) to determi
 type CompareFn<T> = (oldVal: T, newVal: T) => boolean;
 ```
 
+## Demo
+
+<DemoLinks ids={['state-selections']} />
+
 ## See also
 
 - Reference: [`KeyCompareMap`](./key-compare-map.md), where `CompareFn` is used per key.

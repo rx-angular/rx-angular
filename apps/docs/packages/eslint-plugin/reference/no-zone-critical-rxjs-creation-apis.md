@@ -86,3 +86,7 @@ app, unpatch the underlying timer via `getZoneUnPatchedApi` from
 RxJS creation APIs backed by Zone-patched schedulers can trigger unnecessary
 change-detection runs.
 Why &rarr; [Zoneless &amp; how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-zone-critical-rxjs-creation-apis" />
