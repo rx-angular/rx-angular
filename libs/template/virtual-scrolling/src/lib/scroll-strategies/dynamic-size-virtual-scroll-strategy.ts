@@ -11,6 +11,7 @@ import {
 import { coalesceWith } from '@rx-angular/cdk/coalescing';
 import {
   combineLatest,
+  EMPTY,
   merge,
   MonoTypeOperatorFunction,
   Observable,
@@ -20,6 +21,7 @@ import {
   Subscription,
 } from 'rxjs';
 import {
+  catchError,
   distinctUntilChanged,
   filter,
   map,
@@ -355,6 +357,10 @@ export class DynamicSizeVirtualScrollStrategy<
   /** @internal */
   private maintainVirtualItems(): void {
     const valueArray$ = this.viewRepeater!.values$.pipe(
+      // a source error reaches the ErrorHandler through rxVirtualFor's
+      // render(). Catch only that one here: an error thrown further down
+      // (e.g. by a trackBy function) must still be reported.
+      catchError(() => EMPTY),
       map((values) =>
         Array.isArray(values)
           ? values
@@ -366,95 +372,90 @@ export class DynamicSizeVirtualScrollStrategy<
     );
 
     let ids: unknown[] = [];
-    valueArray$.pipe(this.until$()).subscribe({
-      next: (dataArr) => {
-        this._values = dataArr;
-        const dataLength = dataArr.length;
-        let keptItem: AnchorItem | undefined;
-        if (this.keepScrolledIndexOnPrepend && dataLength) {
-          const previousIds = ids;
-          const trackBy = this.viewRepeater!._trackBy;
-          ids = dataArr.map((item, i) => trackBy(i, item));
-          // the lookup needs the sizes of the previous dataset
-          keptItem = this.relocateLastScreenItem(previousIds, ids);
-        } else {
-          ids = [];
-        }
-        if (!dataLength) {
-          this._virtualItems = [];
-          this.contentSize = 0;
-          this._renderedRange = {
-            start: 0,
-            end: 0,
-          };
-          this.anchorItem = {
-            index: 0,
-            offset: 0,
-          };
-          this.recalculateRange$.next();
-        } else {
-          let shouldRecalculateRange = false;
-          let contentSize = 0;
-          for (let i = 0; i < dataArr.length; i++) {
-            const oldSize = this._virtualItems[i]?.size;
-            const newSize = this.itemSize(dataArr[i]);
-            contentSize += newSize;
-            if (oldSize === undefined || oldSize !== newSize) {
-              this._virtualItems[i] = { size: newSize };
-              if (
-                !shouldRecalculateRange &&
-                (!this.contentSize ||
-                  (i >= this.renderedRange.start && i < this.renderedRange.end))
-              ) {
-                shouldRecalculateRange = true;
-              }
+    valueArray$.pipe(this.until$()).subscribe((dataArr) => {
+      this._values = dataArr;
+      const dataLength = dataArr.length;
+      let keptItem: AnchorItem | undefined;
+      if (this.keepScrolledIndexOnPrepend && dataLength) {
+        const previousIds = ids;
+        const trackBy = this.viewRepeater!._trackBy;
+        ids = dataArr.map((item, i) => trackBy(i, item));
+        // the lookup needs the sizes of the previous dataset
+        keptItem = this.relocateLastScreenItem(previousIds, ids);
+      } else {
+        ids = [];
+      }
+      if (!dataLength) {
+        this._virtualItems = [];
+        this.contentSize = 0;
+        this._renderedRange = {
+          start: 0,
+          end: 0,
+        };
+        this.anchorItem = {
+          index: 0,
+          offset: 0,
+        };
+        this.recalculateRange$.next();
+      } else {
+        let shouldRecalculateRange = false;
+        let contentSize = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const oldSize = this._virtualItems[i]?.size;
+          const newSize = this.itemSize(dataArr[i]);
+          contentSize += newSize;
+          if (oldSize === undefined || oldSize !== newSize) {
+            this._virtualItems[i] = { size: newSize };
+            if (
+              !shouldRecalculateRange &&
+              (!this.contentSize ||
+                (i >= this.renderedRange.start && i < this.renderedRange.end))
+            ) {
+              shouldRecalculateRange = true;
             }
           }
-          // drop stale entries when the data shrank, otherwise `contentLength`
-          // (= _virtualItems.length) desyncs from the data and the anchor math
-          // positions items outside of [0, contentSize]
-          if (this._virtualItems.length > dataLength) {
-            this._virtualItems.length = dataLength;
-            shouldRecalculateRange = true;
-          }
-          if (!keptItem && dataLength < this._renderedRange.end) {
-            this.anchorItem = this.calculateAnchoredItem(
-              {
-                index: dataLength,
-                offset: 0,
-              },
-              -calculateVisibleContainerSize(
-                this.containerSize,
-                this.scrollTopWithOutOffset,
-                this.scrollTopAfterOffset,
-              ),
-            );
-            this._renderedRange.start = Math.max(
-              0,
-              this.anchorItem.index - this.runwayItems,
-            );
-            this._renderedRange.end = dataLength;
-            this.calcAnchorScrollTop();
-            this.scrollTo(contentSize);
-            this.scrollTop = this.anchorScrollTop;
-          }
-          this.contentSize = contentSize;
-          if (keptItem) {
-            this._renderedRange = {
-              start: this._renderedRange.start,
-              end: Math.min(this._renderedRange.end, dataLength),
-            };
-            this.keepInPlace(keptItem);
-            shouldRecalculateRange = true;
-          }
-          if (shouldRecalculateRange) {
-            this.recalculateRange$.next();
-          }
         }
-      },
-      // a source error reaches the ErrorHandler through rxVirtualFor's render().
-      // Without an error callback rxjs would also report it as unhandled.
-      error: () => undefined,
+        // drop stale entries when the data shrank, otherwise `contentLength`
+        // (= _virtualItems.length) desyncs from the data and the anchor math
+        // positions items outside of [0, contentSize]
+        if (this._virtualItems.length > dataLength) {
+          this._virtualItems.length = dataLength;
+          shouldRecalculateRange = true;
+        }
+        if (!keptItem && dataLength < this._renderedRange.end) {
+          this.anchorItem = this.calculateAnchoredItem(
+            {
+              index: dataLength,
+              offset: 0,
+            },
+            -calculateVisibleContainerSize(
+              this.containerSize,
+              this.scrollTopWithOutOffset,
+              this.scrollTopAfterOffset,
+            ),
+          );
+          this._renderedRange.start = Math.max(
+            0,
+            this.anchorItem.index - this.runwayItems,
+          );
+          this._renderedRange.end = dataLength;
+          this.calcAnchorScrollTop();
+          this.scrollTo(contentSize);
+          this.scrollTop = this.anchorScrollTop;
+        }
+        this.contentSize = contentSize;
+        if (keptItem) {
+          this._renderedRange = {
+            start: this._renderedRange.start,
+            end: Math.min(this._renderedRange.end, dataLength),
+          };
+          this.keepInPlace(keptItem);
+          shouldRecalculateRange = true;
+        }
+        if (shouldRecalculateRange) {
+          this.recalculateRange$.next();
+        }
+      }
     });
   }
 

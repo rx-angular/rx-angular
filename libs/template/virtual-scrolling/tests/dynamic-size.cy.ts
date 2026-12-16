@@ -1427,4 +1427,4 @@ describe('layout integrity on range shift', () => {
   });
 });
 
-describeSourceError((items) => mountDynamicSize({ items }));
+describeSourceError((config) => mountDynamicSize(config));

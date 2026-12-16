@@ -1675,4 +1675,4 @@ describe('layout integrity on range shift', () => {
   });
 });
 
-describeSourceError((items) => mountAutoSize({ items }));
+describeSourceError((config) => mountAutoSize(config));

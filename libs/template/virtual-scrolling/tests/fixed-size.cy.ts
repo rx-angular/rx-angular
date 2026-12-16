@@ -1257,4 +1257,4 @@ describe('keepScrolledIndexOnPrepend', () => {
   });
 });
 
-describeSourceError((items) => mountFixedSize({ items }));
+describeSourceError((config) => mountFixedSize(config));

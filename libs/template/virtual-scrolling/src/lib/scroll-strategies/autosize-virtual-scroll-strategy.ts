@@ -11,6 +11,7 @@ import {
 import { coalesceWith } from '@rx-angular/cdk/coalescing';
 import {
   combineLatest,
+  EMPTY,
   merge,
   MonoTypeOperatorFunction,
   Observable,
@@ -19,6 +20,7 @@ import {
   Subject,
 } from 'rxjs';
 import {
+  catchError,
   distinctUntilChanged,
   exhaustMap,
   filter,
@@ -481,6 +483,10 @@ export class AutoSizeVirtualScrollStrategy<
         }
       });
     this.viewRepeater!.values$.pipe(
+      // a source error reaches the ErrorHandler through rxVirtualFor's
+      // render(). Catch only that one here: an error thrown further down
+      // (e.g. by a trackBy function) must still be reported.
+      catchError(() => EMPTY),
       this.until$(),
       tap((values) => {
         const dataArr = Array.isArray(values)
@@ -591,11 +597,7 @@ export class AutoSizeVirtualScrollStrategy<
         this.contentSize = size;
       }),
       finalize(() => this.itemCache.clear()),
-    ).subscribe({
-      // a source error reaches the ErrorHandler through rxVirtualFor's render().
-      // Without an error callback rxjs would also report it as unhandled.
-      error: () => undefined,
-    });
+    ).subscribe();
   }
 
   /**
