@@ -111,9 +111,25 @@ function scheduleOnQueue<T>(
           const task = scheduleCallback(
             options.priority,
             () => {
-              work();
-              coalescingManager.remove(scope);
-              subscriber.next(v);
+              // The scheduler runs this callback outside of the rxjs chain:
+              // an error thrown here would otherwise escape as an uncaught
+              // exception, never reach the subscriber (and Angular's
+              // ErrorHandler), and leave the scope marked as coalescing.
+              let failed = false;
+              let error: unknown;
+              try {
+                work();
+              } catch (e) {
+                failed = true;
+                error = e;
+              } finally {
+                coalescingManager.remove(scope);
+              }
+              if (failed) {
+                subscriber.error(error);
+              } else {
+                subscriber.next(v);
+              }
             },
             { delay: options.delay, ngZone: options.ngZone },
           );
