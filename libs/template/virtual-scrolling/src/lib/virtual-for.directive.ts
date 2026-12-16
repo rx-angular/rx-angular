@@ -47,7 +47,7 @@ import {
   distinctUntilChanged,
   ignoreElements,
   map,
-  shareReplay,
+  share,
   switchAll,
   switchMap,
   take,
@@ -610,11 +610,23 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback?: Subject<U>;
 
-  /** @internal */
+  /**
+   * @internal
+   * Shared by this directive, its render() and the scroll strategy, which
+   * subscribe at different times. An error is kept and replayed to later
+   * subscribers instead of resetting the share: otherwise they would
+   * subscribe to the source again, which runs it once more and can turn a
+   * failed request into a success that nobody reports.
+   */
   readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    shareReplay({ bufferSize: 1, refCount: true }),
+    share({
+      connector: () => new ReplaySubject<NgIterable<T> | null | undefined>(1),
+      resetOnError: false,
+      resetOnComplete: false,
+      resetOnRefCountZero: true,
+    }),
   );
 
   /** @internal */
@@ -654,9 +666,9 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
       next: (values) => {
         this.values = values;
       },
-      // render() subscribes to the same shared values$ and forwards the error
-      // to the ErrorHandler. Without an error callback here rxjs would
-      // additionally report it as an unhandled error.
+      // a source error reaches the ErrorHandler through render(). Nothing
+      // runs between values$ and this subscription, so the callback can't
+      // hide any other error.
       error: () => undefined,
     });
     this.templateManager = createVirtualListTemplateManager({

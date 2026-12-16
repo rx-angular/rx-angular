@@ -7,7 +7,14 @@ import {
 import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
 import { MountResponse } from 'cypress/angular';
-import { config as rxjsConfig, Observable, of, Subject } from 'rxjs';
+import {
+  config as rxjsConfig,
+  defer,
+  Observable,
+  of,
+  Subject,
+  throwError,
+} from 'rxjs';
 import { ListRange, RxVirtualScrollViewportComponent } from '../src/index';
 import {
   DEFAULT_ITEM_SIZE,
@@ -207,6 +214,16 @@ export function describeSourceError(
       rxjsConfig.onUnhandledError = previousOnUnhandledError;
     });
 
+    /** counts the subscriptions to `source` */
+    function countSubscriptions<T>(source: Observable<T>) {
+      const counter = { subscriptions: 0 };
+      const counted$ = defer(() => {
+        counter.subscriptions++;
+        return source;
+      });
+      return [counted$, counter] as const;
+    }
+
     function expectReportedOnce(error: Error) {
       cy.get('@handleError').should('have.been.calledWith', error);
       // rxjs reports an unhandled error asynchronously (setTimeout)
@@ -218,13 +235,40 @@ export function describeSourceError(
     it('passes a source error to the ErrorHandler once and does not report it as unhandled', () => {
       const items$ = new Subject<Item[]>();
       const sourceError = new Error('source failed');
-      mountList({ items: items$ }).then(({ fixture }) => {
+      const [counted$, counter] = countSubscriptions(items$);
+      mountList({ items: counted$ }).then(({ fixture }) => {
         items$.next(generateItems(100));
         fixture.detectChanges();
       });
       cy.get('@renderCallback').should('have.been.called');
       cy.then(() => items$.error(sourceError));
       expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('passes a synchronous source error to the ErrorHandler once and subscribes to the source once', () => {
+      const sourceError = new Error('source failed');
+      const [counted$, counter] = countSubscriptions(
+        throwError(() => sourceError),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('does not lose an error of a source that only fails on its first subscription', () => {
+      const sourceError = new Error('first subscription failed');
+      let attempt = 0;
+      const [counted$, counter] = countSubscriptions(
+        defer(() =>
+          attempt++ === 0
+            ? throwError(() => sourceError)
+            : of(generateItems(100)),
+        ),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
     });
 
     it('reports an error thrown by trackBy for an item outside the rendered range', () => {
