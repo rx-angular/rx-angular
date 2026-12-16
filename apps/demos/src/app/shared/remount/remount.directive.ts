@@ -12,9 +12,9 @@ interface RemountContext<T> {
 
 /**
  * Re-creates its content whenever the key changes, so a demo can start over
- * from fresh components: `<ng-container *rxaRemount="run(); let run">`.
+ * from fresh components: `<ng-container *rxaRemount="generation(); let gen">`.
  *
- * It replaces `@for (run of [run()]; track run)`, which does the same but
+ * It replaces `@for (gen of [generation()]; track gen)`, which does the same but
  * makes Angular warn about re-creating the whole collection (NG0956).
  */
 @Directive({ selector: '[rxaRemount]', standalone: true })

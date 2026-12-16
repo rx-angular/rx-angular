@@ -141,7 +141,7 @@ function DemoHeader({
 
 /**
  * The tallest a demo frame grows; a taller demo scrolls inside it. The
- * tallest demo today, Selections, needs about 1,650px at phone width.
+ * tallest embedded demo today, Selections, needs about 1,650px at phone width.
  */
 const MAX_HEIGHT = 2000;
 
