@@ -14,7 +14,17 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { Promise as unpatchedPromise } from '@rx-angular/cdk/zone-less/browser';
-import { asapScheduler, EMPTY, NEVER, Observable, of, timer } from 'rxjs';
+import {
+  asapScheduler,
+  config as rxjsConfig,
+  defer,
+  EMPTY,
+  NEVER,
+  Observable,
+  of,
+  throwError,
+  timer,
+} from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import type { MockInstance } from 'vitest';
 import { RxPush } from '../push.pipe';
@@ -161,6 +171,38 @@ describe('RxPush', () => {
       pushPipeTestComponent.value$ = of(43);
       fixturePushPipeTestComponent.detectChanges();
       expect(componentNativeElement.textContent).toBe(wrapWithSpace('43'));
+    });
+
+    it('should subscribe to a cold source only once per passed observable', () => {
+      let subscriptions = 0;
+      const source = (value: number) =>
+        defer(() => {
+          subscriptions++;
+          return of(value);
+        });
+      pushPipeTestComponent.value$ = source(42);
+      fixturePushPipeTestComponent.detectChanges();
+      expect(componentNativeElement.textContent).toBe(wrapWithSpace('42'));
+      expect(subscriptions).toBe(1);
+      pushPipeTestComponent.value$ = source(43);
+      fixturePushPipeTestComponent.detectChanges();
+      expect(componentNativeElement.textContent).toBe(wrapWithSpace('43'));
+      expect(subscriptions).toBe(2);
+    });
+
+    it('should not report a synchronous source error as unhandled', async () => {
+      const previous = rxjsConfig.onUnhandledError;
+      const onUnhandledError = vi.fn();
+      rxjsConfig.onUnhandledError = onUnhandledError;
+      try {
+        pushPipeTestComponent.value$ = throwError(() => new Error('x'));
+        fixturePushPipeTestComponent.detectChanges();
+        // rxjs reports unhandled errors in a macrotask
+        await new Promise((resolve) => setTimeout(resolve));
+      } finally {
+        rxjsConfig.onUnhandledError = previous;
+      }
+      expect(onUnhandledError).not.toHaveBeenCalled();
     });
 
     describe('async values', () => {
