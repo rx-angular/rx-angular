@@ -1632,6 +1632,11 @@ describe('layout integrity on range shift', () => {
       // tombstone estimate does not (5 * 50 < 300)
       dynamicSize: () => 100,
       tombstoneSize: 50,
+      // the random descriptions of `generateItems` can overflow the fixed
+      // 100px item box. A long one on the last item makes the scroll height
+      // of the viewport larger than the measured content and the scroll to
+      // the bottom lands beyond 100.
+      showItemDescription: false,
       items: items$,
     }).then(({ fixture }) => {
       fixture.detectChanges();
