@@ -43,14 +43,14 @@ function HomepageHeader(): React.JSX.Element {
             Read the concepts
           </Link>
         </div>
-        <a className={styles.heroPackages} href="#building-blocks">
+        <nav className={styles.heroPackages} aria-label="Packages">
           {PACKAGES.map((name, i) => (
             <React.Fragment key={name}>
-              {i > 0 && <b> · </b>}
-              <span>{name}</span>
+              {i > 0 && <b aria-hidden>{' · '}</b>}
+              <a href={`#pkg-${name}`}>{name}</a>
             </React.Fragment>
           ))}
-        </a>
+        </nav>
       </div>
     </header>
   );

@@ -107,22 +107,27 @@
   display: block;
   margin: 2.4rem 0 0;
   font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
-  font-size: 0.82rem;
-  letter-spacing: 0.02em;
-  color: var(--ifm-color-emphasis-700);
+  font-size: 1.05rem;
+  line-height: 1.9;
 }
 
-.heroPackages:hover {
-  color: var(--ifm-font-color-base);
-  text-decoration: none;
-}
-
-.heroPackages span {
+.heroPackages a {
+  display: inline-block;
+  padding: 0.15rem 0.1rem;
   white-space: nowrap;
+  color: var(--ifm-color-emphasis-800);
+  text-decoration: underline;
+  text-decoration-color: var(--ifm-color-emphasis-400);
+  text-underline-offset: 0.3em;
+}
+
+.heroPackages a:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration-color: var(--rxa-accent);
 }
 
 .heroPackages b {
-  margin: 0 0.15rem;
+  margin: 0 0.3rem;
   font-weight: 700;
   color: var(--rxa-accent);
 }
