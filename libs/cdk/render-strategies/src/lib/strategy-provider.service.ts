@@ -254,7 +254,7 @@ export class RxStrategyProvider<T extends string = string> {
       if (options?.afterCD) {
         options.afterCD();
       }
-    }, options.patchZone);
+    }, options?.patchZone);
     onStrategy(
       null,
       strategy,
