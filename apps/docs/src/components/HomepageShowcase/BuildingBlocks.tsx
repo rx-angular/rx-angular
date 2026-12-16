@@ -387,9 +387,8 @@ function CdkViz(): React.JSX.Element {
 }
 
 type Block = {
+  /** The API name inside a package group, or the package name in "More packages". */
   pkg: string;
-  /** The package the API ships in, when the label names an API. */
-  from?: string;
   title: string;
   body: string;
   to: string;
@@ -397,82 +396,107 @@ type Block = {
   Viz: () => React.JSX.Element;
 };
 
-const BLOCKS: Block[] = [
+type Group = {
+  /** Package folder name; also the anchor the hero links to. Null for the mixed group. */
+  id: 'state' | 'template' | null;
+  name: string;
+  blurb: string;
+  blocks: Block[];
+};
+
+const GROUPS: Group[] = [
   {
-    pkg: '@rx-angular/state',
-    title: 'Many sources. One state. Read as signals.',
-    body: 'Connect HTTP, router and socket streams into one typed container, then read any slice as a signal. Subscriptions clean up with the host.',
-    to: '/docs/packages/state/reference/rx-state',
-    span: 'wide',
-    Viz: StateVizBoth,
+    id: 'state',
+    name: '@rx-angular/state',
+    blurb: 'Reactive state, actions and effects, read as signals.',
+    blocks: [
+      {
+        pkg: 'rxState',
+        title: 'Many sources. One state. Read as signals.',
+        body: 'Connect HTTP, router and socket streams into one typed container, then read any slice as a signal. Subscriptions clean up with the host.',
+        to: '/docs/packages/state/reference/rx-state',
+        span: 'wide',
+        Viz: StateVizBoth,
+      },
+      {
+        pkg: 'rxActions · rxEffects',
+        title: 'Events in, effects out',
+        body: 'Typed UI actions and side effects whose subscriptions are managed for you.',
+        to: '/docs/packages/state/how-to/manage-effects',
+        span: 'third',
+        Viz: ActionsViz,
+      },
+    ],
   },
   {
-    pkg: 'rxFor',
-    from: 'template',
-    title: 'Lists that never block',
-    body: 'Rows render in scheduled chunks, and only the rows that changed re-render.',
-    to: '/docs/packages/template/reference/rx-for',
-    span: 'third',
-    Viz: ChunkedListViz,
+    id: 'template',
+    name: '@rx-angular/template',
+    blurb: 'Directives that render on a frame budget.',
+    blocks: [
+      {
+        pkg: 'rxFor',
+        title: 'Lists that never block',
+        body: 'Rows render in scheduled chunks, and only the rows that changed re-render.',
+        to: '/docs/packages/template/reference/rx-for',
+        span: 'third',
+        Viz: ChunkedListViz,
+      },
+      {
+        pkg: 'rxVirtualFor',
+        title: 'Ten thousand rows, a handful of nodes',
+        body: 'Virtual scrolling that recycles views and takes layout off the critical path.',
+        to: '/docs/concepts/how-virtual-scrolling-works',
+        span: 'third',
+        Viz: VirtualViz,
+      },
+      {
+        pkg: 'rxLet · rxIf',
+        title: 'A reactive context, built in',
+        body: 'Suspense, error and complete templates for any source, with no boilerplate.',
+        to: '/docs/concepts/reactive-context',
+        span: 'third',
+        Viz: ContextViz,
+      },
+    ],
   },
   {
-    pkg: 'rxVirtualFor',
-    from: 'template',
-    title: 'Ten thousand rows, a handful of nodes',
-    body: 'Virtual scrolling that recycles views and takes layout off the critical path.',
-    to: '/docs/concepts/how-virtual-scrolling-works',
-    span: 'third',
-    Viz: VirtualViz,
-  },
-  {
-    pkg: 'rxLet · rxIf',
-    from: 'template',
-    title: 'A reactive context, built in',
-    body: 'Suspense, error and complete templates for any source, with no boilerplate.',
-    to: '/docs/concepts/reactive-context',
-    span: 'third',
-    Viz: ContextViz,
-  },
-  {
-    pkg: 'rxActions · rxEffects',
-    from: 'state',
-    title: 'Events in, effects out',
-    body: 'Typed UI actions and side effects whose subscriptions are managed for you.',
-    to: '/docs/packages/state/how-to/manage-effects',
-    span: 'third',
-    Viz: ActionsViz,
-  },
-  {
-    pkg: '@rx-angular/isr',
-    title: 'Incremental Static Regeneration',
-    body: 'Serve cached SSR pages instantly and regenerate them on a schedule or on demand.',
-    to: '/docs/packages/isr/',
-    span: 'half',
-    Viz: IsrViz,
-  },
-  {
-    pkg: '@rx-angular/rebundle',
-    title: 'Fewer, smarter chunks',
-    body: 'Merges the many small chunks esbuild emits into a few, cutting initial requests.',
-    to: '/docs/packages/rebundle/',
-    span: 'half',
-    Viz: RebundleViz,
-  },
-  {
-    pkg: '@rx-angular/eslint-plugin',
-    title: 'Guardrails in your editor',
-    body: 'Lint rules that keep an app reactive, zoneless and free of manual change detection.',
-    to: '/docs/packages/eslint-plugin/',
-    span: 'half',
-    Viz: LintViz,
-  },
-  {
-    pkg: '@rx-angular/cdk',
-    title: 'The primitives underneath',
-    body: 'The scheduler, input coercion, immutable updates, notifications and hydration tracking.',
-    to: '/docs/packages/cdk/',
-    span: 'half',
-    Viz: CdkViz,
+    id: null,
+    name: 'More packages',
+    blurb: 'Each solves one job and installs on its own.',
+    blocks: [
+      {
+        pkg: '@rx-angular/cdk',
+        title: 'The primitives underneath',
+        body: 'The scheduler, input coercion, immutable updates, notifications and hydration tracking.',
+        to: '/docs/packages/cdk/',
+        span: 'half',
+        Viz: CdkViz,
+      },
+      {
+        pkg: '@rx-angular/isr',
+        title: 'Incremental Static Regeneration',
+        body: 'Serve cached SSR pages instantly and regenerate them on a schedule or on demand.',
+        to: '/docs/packages/isr/',
+        span: 'half',
+        Viz: IsrViz,
+      },
+      {
+        pkg: '@rx-angular/eslint-plugin',
+        title: 'Guardrails in your editor',
+        body: 'Lint rules that keep an app reactive, zoneless and free of manual change detection.',
+        to: '/docs/packages/eslint-plugin/',
+        span: 'half',
+        Viz: LintViz,
+      },
+      {
+        pkg: '@rx-angular/rebundle',
+        title: 'Fewer, smarter chunks',
+        body: 'Merges the many small chunks esbuild emits into a few, cutting initial requests.',
+        to: '/docs/packages/rebundle/',
+        span: 'half',
+        Viz: RebundleViz,
+      },
+    ],
   },
 ];
 
@@ -480,13 +504,29 @@ const BLOCKS: Block[] = [
 const major = (version: string | undefined) =>
   version ? `v${version.replace(/\.x$/, '')}` : null;
 
-function BlockCard({ block }: { block: Block }): React.JSX.Element {
+/** Version label for a package name: "@rx-angular/isr" → "v22". */
+const versionOf = (pkg: string) =>
+  pkg.startsWith('@rx-angular/')
+    ? major(versions[pkg.replace('@rx-angular/', '')])
+    : null;
+
+function BlockCard({
+  block,
+  fill,
+}: {
+  block: Block;
+  /** Fills the row when it would sit alone in a two-column grid. */
+  fill: boolean;
+}): React.JSX.Element {
   const { Viz } = block;
-  const version = major(
-    versions[block.from ?? block.pkg.replace('@rx-angular/', '')],
-  );
+  const version = versionOf(block.pkg);
   return (
-    <li className={styles.block} data-span={block.span}>
+    <li
+      id={version ? `pkg-${block.pkg.replace('@rx-angular/', '')}` : undefined}
+      className={styles.block}
+      data-span={block.span}
+      data-fill={fill ? 'true' : undefined}
+    >
       <Link className={styles.blockLink} to={block.to}>
         <div className={styles.blockViz}>
           <Viz />
@@ -494,12 +534,7 @@ function BlockCard({ block }: { block: Block }): React.JSX.Element {
         <div className={styles.blockText}>
           <span className={styles.blockMeta}>
             <span className={styles.blockPkg}>{block.pkg}</span>
-            {version && (
-              <span className={styles.blockVersion}>
-                {block.from && `${block.from} `}
-                {version}
-              </span>
-            )}
+            {version && <span className={styles.blockVersion}>{version}</span>}
           </span>
           <span className={styles.blockTitle}>
             {block.title}
@@ -514,8 +549,41 @@ function BlockCard({ block }: { block: Block }): React.JSX.Element {
   );
 }
 
+/** Columns a card takes in the two-column grid. */
+const twoColSpan = (block: Block) => (block.span === 'wide' ? 2 : 1);
+
+function BlockGroup({ group }: { group: Group }): React.JSX.Element {
+  const headId = `pkg-${group.id ?? 'more'}`;
+  const version = group.id ? versionOf(group.name) : null;
+  const used = group.blocks.reduce((sum, b) => sum + twoColSpan(b), 0);
+  return (
+    <section className={styles.group} aria-labelledby={headId}>
+      <header className={styles.groupHead}>
+        <h4
+          id={headId}
+          className={styles.groupName}
+          data-package={group.id ? 'true' : undefined}
+        >
+          {group.name}
+        </h4>
+        {version && <span className={styles.blockVersion}>{version}</span>}
+        <p className={styles.groupBlurb}>{group.blurb}</p>
+      </header>
+      <ul className={styles.bento}>
+        {group.blocks.map((block, i) => (
+          <BlockCard
+            key={block.pkg}
+            block={block}
+            fill={used % 2 === 1 && i === group.blocks.length - 1}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function BuildingBlocks(): React.JSX.Element {
-  const ref = useRef<HTMLUListElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const running = useInView(ref);
 
   // CSS pauses the card animations off screen; SVG motion needs a call.
@@ -527,14 +595,14 @@ export default function BuildingBlocks(): React.JSX.Element {
   }, [running]);
 
   return (
-    <ul
+    <div
       ref={ref}
-      className={styles.bento}
+      className={styles.groups}
       data-running={running ? 'true' : 'false'}
     >
-      {BLOCKS.map((block) => (
-        <BlockCard key={block.pkg} block={block} />
+      {GROUPS.map((group) => (
+        <BlockGroup key={group.name} group={group} />
       ))}
-    </ul>
+    </div>
   );
 }
