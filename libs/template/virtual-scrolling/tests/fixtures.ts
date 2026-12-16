@@ -1,8 +1,9 @@
-import { NgIterable } from '@angular/core';
+import { ErrorHandler, NgIterable } from '@angular/core';
 import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
-import { Observable } from 'rxjs';
+import { MountResponse } from 'cypress/angular';
+import { config as rxjsConfig, Observable, Subject } from 'rxjs';
 import { ListRange, RxVirtualScrollViewportComponent } from '../src/index';
 import {
   DEFAULT_ITEM_SIZE,
@@ -163,5 +164,46 @@ export function expectItemOffset(id: number, offset: number) {
       item!.getBoundingClientRect().top - runway.getBoundingClientRect().top,
       `offset of item ${id}`,
     ).to.eq(offset);
+  });
+}
+
+/**
+ * A source error has to reach the `ErrorHandler` exactly once. rxjs must not
+ * report it as unhandled as well, which happens when any subscription to the
+ * shared `values$` has no error callback.
+ */
+export function describeSourceError(
+  mountWithItems: (
+    items: Observable<Item[]>,
+  ) => Cypress.Chainable<MountResponse<unknown>>,
+) {
+  describe('source error', () => {
+    let previousOnUnhandledError: typeof rxjsConfig.onUnhandledError;
+    beforeEach(() => {
+      previousOnUnhandledError = rxjsConfig.onUnhandledError;
+    });
+    afterEach(() => {
+      rxjsConfig.onUnhandledError = previousOnUnhandledError;
+    });
+
+    it('passes a source error to the ErrorHandler once and does not report it as unhandled', () => {
+      rxjsConfig.onUnhandledError = cy.stub().as('unhandledError');
+      const items$ = new Subject<Item[]>();
+      const sourceError = new Error('source failed');
+      mountWithItems(items$).then(({ fixture }) => {
+        cy.stub(
+          fixture.debugElement.injector.get(ErrorHandler),
+          'handleError',
+        ).as('handleError');
+        items$.next(generateItems(100));
+        fixture.detectChanges();
+      });
+      cy.get('@renderCallback').should('have.been.called');
+      cy.then(() => items$.error(sourceError));
+      // rxjs reports an unhandled error asynchronously (setTimeout)
+      cy.wait(50);
+      cy.get('@handleError').should('have.been.calledOnceWith', sourceError);
+      cy.get('@unhandledError').should('not.have.been.called');
+    });
   });
 }

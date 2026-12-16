@@ -279,23 +279,28 @@ export class FixedSizeVirtualScrollStrategy<
       shareReplay({ bufferSize: 1, refCount: true }),
     );
     let ids: unknown[] = [];
-    valueArray$.pipe(this.untilDetached$()).subscribe((valueArray) => {
-      if (!this.keepScrolledIndexOnPrepend || !valueArray.length) {
-        ids = [];
-        return;
-      }
-      const previousIds = ids;
-      const trackBy = this.viewRepeater!._trackBy;
-      ids = valueArray.map((item, i) => trackBy(i, item));
-      const relocated = relocateItem(previousIds, ids, this.lastScreenIndex);
-      if (relocated) {
-        // removed items hand their place over to the next survivor
-        const shift = relocated[1] - relocated[0];
-        this.lastScreenIndex += shift;
-        if (shift !== 0) {
-          this.keepInPlace(shift * this.itemSize, valueArray.length);
+    valueArray$.pipe(this.untilDetached$()).subscribe({
+      next: (valueArray) => {
+        if (!this.keepScrolledIndexOnPrepend || !valueArray.length) {
+          ids = [];
+          return;
         }
-      }
+        const previousIds = ids;
+        const trackBy = this.viewRepeater!._trackBy;
+        ids = valueArray.map((item, i) => trackBy(i, item));
+        const relocated = relocateItem(previousIds, ids, this.lastScreenIndex);
+        if (relocated) {
+          // removed items hand their place over to the next survivor
+          const shift = relocated[1] - relocated[0];
+          this.lastScreenIndex += shift;
+          if (shift !== 0) {
+            this.keepInPlace(shift * this.itemSize, valueArray.length);
+          }
+        }
+      },
+      // a source error reaches the ErrorHandler through rxVirtualFor's render().
+      // Without an error callback rxjs would also report it as unhandled.
+      error: () => undefined,
     });
     const dataLengthChanged$ = valueArray$.pipe(
       map((values) => values.length),
@@ -381,7 +386,12 @@ export class FixedSizeVirtualScrollStrategy<
         distinctUntilChanged(rangesEqual),
         this.untilDetached$(),
       )
-      .subscribe((range) => (this.renderedRange = range));
+      .subscribe({
+        next: (range) => (this.renderedRange = range),
+        // a source error reaches the ErrorHandler through rxVirtualFor's render().
+        // Without an error callback rxjs would also report it as unhandled.
+        error: () => undefined,
+      });
   }
 
   scrollToIndex(index: number, behavior?: ScrollBehavior): void {

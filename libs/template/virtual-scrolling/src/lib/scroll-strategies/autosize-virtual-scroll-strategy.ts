@@ -591,7 +591,11 @@ export class AutoSizeVirtualScrollStrategy<
         this.contentSize = size;
       }),
       finalize(() => this.itemCache.clear()),
-    ).subscribe();
+    ).subscribe({
+      // a source error reaches the ErrorHandler through rxVirtualFor's render().
+      // Without an error callback rxjs would also report it as unhandled.
+      error: () => undefined,
+    });
   }
 
   /**

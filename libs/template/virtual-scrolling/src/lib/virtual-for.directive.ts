@@ -650,8 +650,14 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    this.values$.pipe(takeUntil(this._destroy$)).subscribe((values) => {
-      this.values = values;
+    this.values$.pipe(takeUntil(this._destroy$)).subscribe({
+      next: (values) => {
+        this.values = values;
+      },
+      // render() subscribes to the same shared values$ and forwards the error
+      // to the ErrorHandler. Without an error callback here rxjs would
+      // additionally report it as an unhandled error.
+      error: () => undefined,
     });
     this.templateManager = createVirtualListTemplateManager({
       viewContainerRef: this.viewContainer,
