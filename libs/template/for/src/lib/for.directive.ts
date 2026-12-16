@@ -34,7 +34,7 @@ import {
   Subject,
   Subscription,
 } from 'rxjs';
-import { shareReplay, switchAll } from 'rxjs/operators';
+import { shareReplay, switchAll, tap } from 'rxjs/operators';
 import { RxForViewContext } from './for-view-context';
 import { injectReconciler } from './inject-reconciler';
 
@@ -458,17 +458,11 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   ngOnInit() {
     this._subscription.add(
-      this.values$.subscribe({
-        next: (v) => (this.values = v),
-        // the reconciler subscribes to the same shared values$ and forwards
-        // the error to the ErrorHandler. Without an error callback here rxjs
-        // would additionally report it as an unhandled error.
-        error: () => undefined,
-      }),
-    );
-    this._subscription.add(
       this.reconciler({
-        values$: this.values$,
+        // keep `values` in step through the reconciler's own subscription. A
+        // second subscription would see a source error the reconciler already
+        // passes to the ErrorHandler and report it again as unhandled.
+        values$: this.values$.pipe(tap((v) => (this.values = v))),
         strategy$: this.strategy$,
         viewContainerRef: this.viewContainerRef,
         template: this.template,
