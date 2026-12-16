@@ -1,7 +1,9 @@
 import {
   ChangeDetectorRef,
+  ErrorHandler,
   Inject,
   Injectable,
+  Injector,
   NgZone,
   Optional,
 } from '@angular/core';
@@ -141,6 +143,11 @@ export class RxStrategyProvider<T extends string = string> {
     @Optional()
     @Inject(RX_RENDER_STRATEGIES_CONFIG)
     cfg: RxRenderStrategiesConfig<T>,
+    // The ErrorHandler is looked up when an error happens, not injected:
+    // a custom ErrorHandler that depends on this service would otherwise
+    // create a circular dependency.
+    @Optional()
+    private readonly injector?: Injector,
   ) {
     this._cfg = mergeDefaultConfig(cfg);
     this._strategies$.next(this._cfg.customStrategies as any);
@@ -257,7 +264,23 @@ export class RxStrategyProvider<T extends string = string> {
       { scope, ngZone },
     )
       .pipe(takeUntil(fromEvent(abC.signal, 'abort')))
-      .subscribe();
+      .subscribe({
+        // Nobody else subscribes to this stream: report a failed change
+        // detection like the template directives do, with the original error
+        // instead of the `[error, value]` tuple of `onStrategy`.
+        error: (e) => {
+          const error =
+            Array.isArray(e) && e.length === 2 && e[0] instanceof Error
+              ? e[0]
+              : e;
+          const errorHandler = this.injector?.get(ErrorHandler, null);
+          if (errorHandler) {
+            errorHandler.handleError(error);
+          } else {
+            console.error(error);
+          }
+        },
+      });
     return abC;
   }
 }
