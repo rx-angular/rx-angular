@@ -1,5 +1,6 @@
 import {
   EmbeddedViewRef,
+  ErrorHandler,
   NgZone,
   TemplateRef,
   ViewContainerRef,
@@ -9,12 +10,14 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { combineLatest } from 'rxjs';
+import { combineLatest, Observable, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { LiveCollection } from './list-reconciliation';
 import {
   RxDefaultListViewContext,
   RxListViewComputedContext,
 } from './list-view-context';
+import { createErrorHandler } from './render-error';
 
 type View<T = unknown> = EmbeddedViewRef<RxDefaultListViewContext<T>> & {
   _tempView?: boolean;
@@ -32,7 +35,10 @@ class WorkQueue<T> {
 
   private length = 0;
 
-  constructor(private strategyProvider: RxStrategyProvider) {}
+  constructor(
+    private strategyProvider: RxStrategyProvider,
+    private errorHandler?: ErrorHandler,
+  ) {}
 
   patch(
     view: T,
@@ -107,6 +113,19 @@ class WorkQueue<T> {
 
   flush(strategy: RxStrategyNames, ngZone?: NgZone) {
     // console.log('operations', this.length);
+    const errorHandler = this.errorHandler;
+    // With an error handler, a failing operation is reported and the other
+    // operations still run. The live collection is rebuilt from the view
+    // container on the next reconcile, so the next value repairs the list.
+    const handleError = (o$: Observable<null>): Observable<null> =>
+      errorHandler
+        ? o$.pipe(
+            catchError((error) => {
+              errorHandler.handleError(error);
+              return of(null);
+            }),
+          )
+        : o$;
     return combineLatest(
       Array.from(this.queue.values())
         .flatMap((entry) => entry)
@@ -122,7 +141,7 @@ class WorkQueue<T> {
               view?.detectChanges();
             },
             { ngZone },
-          );
+          ).pipe(handleError);
         }),
     );
   }
@@ -148,7 +167,10 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
     return this._needHostUpdate;
   }
   private lastCount: number | undefined = undefined;
-  private workQueue = new WorkQueue<T>(this.strategyProvider);
+  private workQueue = new WorkQueue<T>(
+    this.strategyProvider,
+    this.errorHandler ? createErrorHandler(this.errorHandler) : undefined,
+  );
   private _virtualViews: View<T>[];
 
   constructor(
@@ -164,6 +186,7 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
       view: View<T>,
       context: RxListViewComputedContext,
     ) => void,
+    private errorHandler?: ErrorHandler,
   ) {
     super();
   }

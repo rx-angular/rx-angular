@@ -152,17 +152,21 @@ export function createListTemplateManager<
           const listChanges = listViewHandler.getListChanges(changes, items);
           changesArr = listChanges[0];
           const insertedOrRemoved = listChanges[1];
+          let changeFailed = false;
           const applyChanges$ = getObservablesFromChangesArray(
             changesArr,
             strategy,
             items.length,
+            () => (changeFailed = true),
           );
           partiallyFinished = true;
           notifyParent = insertedOrRemoved && parent;
           return combineLatest(
             applyChanges$.length > 0 ? applyChanges$ : [of(null)],
           ).pipe(
-            tap(() => (partiallyFinished = false)),
+            // If a change failed, the views may not match the differ anymore.
+            // Keep the flag so the next diff starts from the rendered views.
+            tap(() => (partiallyFinished = changeFailed)),
             notifyAllParentsIfNeeded(
               injectingViewCdRef,
               strategy,
@@ -184,15 +188,20 @@ export function createListTemplateManager<
    * viewContainer.
    * I
    *
+   * A change that throws is reported to the error handler and does not
+   * cancel the other changes of the same render.
+   *
    * @param changes
    * @param strategy
    * @param count
+   * @param onChangeError
    */
   function getObservablesFromChangesArray(
     changes: RxListTemplateChange<T>[],
     strategy: RxStrategyCredentials,
     count: number,
-  ): Observable<RxListTemplateChangeType>[] {
+    onChangeError: () => void,
+  ): Observable<RxListTemplateChangeType | null>[] {
     return changes.length > 0
       ? changes.map((change) => {
           const payload = change[1];
@@ -228,6 +237,12 @@ export function createListTemplateManager<
               }
             },
             { ngZone },
+          ).pipe(
+            catchError((err) => {
+              onChangeError();
+              errorHandler.handleError(err);
+              return of(null);
+            }),
           );
         })
       : [of(null)];

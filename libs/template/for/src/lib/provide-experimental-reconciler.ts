@@ -40,6 +40,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
           strategyProvider,
           createViewContext,
           updateViewContext,
+          errorHandler,
         );
         return combineLatest([
           values$,
@@ -79,8 +80,16 @@ export function provideExperimentalRxForReconciliation(): Provider {
                     )
                   : o$,
               map(() => iterable),
+              // Catch inside the switchMap, so a failed render does not end
+              // the stream and the next value is rendered again.
+              catchError((e) => {
+                errorHandler.handleError(unwrapRenderError(e));
+                return of(null);
+              }),
             );
           }),
+          // Errors thrown before the render starts, e.g. a value that is not
+          // iterable.
           catchError((e) => {
             errorHandler.handleError(e);
             return of(null);
@@ -88,4 +97,12 @@ export function provideExperimentalRxForReconciliation(): Provider {
         );
       },
   };
+}
+
+/**
+ * `onStrategy` reports a failed work as `[error, value]`. Hand the original
+ * error to the `ErrorHandler`.
+ */
+function unwrapRenderError(e: unknown): unknown {
+  return Array.isArray(e) && e.length === 2 && e[0] instanceof Error ? e[0] : e;
 }
