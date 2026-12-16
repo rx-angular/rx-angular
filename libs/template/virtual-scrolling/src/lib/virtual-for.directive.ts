@@ -766,6 +766,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
 
             const indicesToPosition = new Set<number>();
             const insertedOrRemoved = listChanges[1];
+            let changeFailed = false;
             const work$ = updates.map(([index, work, removed]) => {
               if (!removed) {
                 indicesToPosition.add(index);
@@ -780,6 +781,14 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                   }
                 },
                 { ngZone: this.patchZone ? this.ngZone : undefined },
+              ).pipe(
+                // a change that throws is reported and does not cancel the
+                // other changes of this pass
+                catchError((err) => {
+                  changeFailed = true;
+                  this.reportError(err);
+                  return of(null);
+                }),
               );
             });
             this.partiallyFinished = true;
@@ -790,6 +799,13 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
               work$.length > 0 ? work$ : [of(iterable)],
             ).pipe(
               tap(() => {
+                if (changeFailed) {
+                  // the views may not match the differ anymore: leave the
+                  // pass unfinished, so the next one diffs the rendered views
+                  this.reportRendered(items.length);
+                  this.partiallyFinished = true;
+                  return;
+                }
                 renderedRange = range;
                 this.reportRendered(items.length);
               }),
@@ -835,12 +851,24 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private handleError<T>(): MonoTypeOperatorFunction<T | null> {
     return (o$) =>
       o$.pipe(
-        catchError((err: Error) => {
+        catchError((err: unknown) => {
           this.partiallyFinished = false;
-          this.errorHandler.handleError(err);
+          this.reportError(err);
           return of(null);
         }),
       );
+  }
+
+  /**
+   * A failed work of a render strategy arrives as `[error, value]`. Hand the
+   * original error to the `ErrorHandler`.
+   */
+  private reportError(err: unknown): void {
+    this.errorHandler.handleError(
+      Array.isArray(err) && err.length === 2 && err[0] instanceof Error
+        ? err[0]
+        : err,
+    );
   }
 
   private getDiffer(values: NgIterable<T>): IterableDiffer<T> | null {

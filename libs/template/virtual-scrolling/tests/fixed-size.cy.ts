@@ -2,12 +2,20 @@ import {
   CollectionViewer as CdkCollectionViewer,
   DataSource as CdkDataSource,
 } from '@angular/cdk/collections';
-import { Component, input, NgIterable, output, Type } from '@angular/core';
+import {
+  Component,
+  ErrorHandler,
+  input,
+  NgIterable,
+  output,
+  Type,
+} from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
 import { createOutputSpy, mount } from 'cypress/angular';
 import {
   BehaviorSubject,
+  config as rxjsConfig,
   connectable,
   Observable,
   ReplaySubject,
@@ -230,6 +238,78 @@ function mountFixedSize(
     },
   });
 }
+
+const renderError = new Error('render error');
+let renderErrorHandler: ErrorHandler;
+
+@Component({
+  template: `<rx-virtual-scroll-viewport
+    [itemSize]="20"
+    style="display: block; height: 200px"
+  >
+    <div class="item" *rxVirtualFor="let item of items$">{{ show(item) }};</div>
+  </rx-virtual-scroll-viewport>`,
+  imports: testComponentImports,
+  providers: [{ provide: ErrorHandler, useFactory: () => renderErrorHandler }],
+})
+class RenderErrorTestComponent {
+  items$ = new BehaviorSubject<number[]>([1]);
+
+  show(item: number): number {
+    // item 2 throws only while the list has 4 items
+    if (item === 2 && this.items$.value.length === 4) {
+      throw renderError;
+    }
+    return item;
+  }
+}
+
+describe('render errors', () => {
+  let onUnhandledError: typeof rxjsConfig.onUnhandledError;
+  let unhandledErrors: unknown[];
+
+  beforeEach(() => {
+    onUnhandledError = rxjsConfig.onUnhandledError;
+    unhandledErrors = [];
+    rxjsConfig.onUnhandledError = (e) => unhandledErrors.push(e);
+  });
+
+  afterEach(() => {
+    rxjsConfig.onUnhandledError = onUnhandledError;
+  });
+
+  it('reports a render error and renders the next value', () => {
+    const handleError = cy.stub();
+    renderErrorHandler = { handleError };
+    const expectItems = (text: string) =>
+      cy
+        .get('.item')
+        .should(($items) =>
+          expect(
+            [...$items].map((el) => el.textContent.trim()).join(''),
+          ).to.equal(text),
+        );
+
+    mount(RenderErrorTestComponent).then(({ component }) => {
+      expectItems('1;');
+
+      cy.then(() => component.items$.next([1, 2, 3, 4]));
+      // the failing item does not cancel the other items of that render
+      expectItems('1;3;4;').then(() => {
+        expect(handleError).to.have.been.calledOnceWith(renderError);
+      });
+
+      cy.then(() => component.items$.next([1, 2, 3, 4, 5]));
+      expectItems('1;2;3;4;5;');
+
+      cy.then(() => component.items$.next([1, 3, 5]));
+      expectItems('1;3;5;').then(() => {
+        expect(handleError).to.have.callCount(1);
+        expect(unhandledErrors).to.deep.equal([]);
+      });
+    });
+  });
+});
 
 describe('viewport', () => {
   it('has proper runway height', () => {
