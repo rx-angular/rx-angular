@@ -139,8 +139,11 @@ function DemoHeader({
   );
 }
 
-/** The tallest a demo frame grows; a taller demo scrolls inside it. */
-const MAX_HEIGHT = 1600;
+/**
+ * The tallest a demo frame grows; a taller demo scrolls inside it. The
+ * tallest demo today, Selections, needs about 1,650px at phone width.
+ */
+const MAX_HEIGHT = 2000;
 
 /** The message a demo sends when its content changes height. */
 function reportedHeight(data: unknown): number | null {
