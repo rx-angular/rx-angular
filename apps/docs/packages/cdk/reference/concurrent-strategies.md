@@ -26,8 +26,10 @@ Each strategy chunks work in cycles of scheduling → prioritization → executi
 It renders by running change detection on the target view, and schedules each
 chunk through `setImmediate` (Node.js / old IE), `MessageChannel` (all modern
 browsers), or `setTimeout` as a final fallback. The **render deadline** is the point after which
-the strategy stops chunking and flushes all remaining work synchronously, trading
-a possible frame drop for guaranteed completion. `idle` has no deadline.
+the strategy's work goes ahead of all work scheduled after it, so newer work can't
+hold it back forever. It still renders in chunks and yields to the browser between
+them. `immediate` is the exception: its deadline has passed when it is scheduled,
+so it renders everything without yielding. `idle` has no deadline.
 
 | Name             | Priority | Render method   | Scheduling       | Render deadline        |
 | ---------------- | -------- | --------------- | ---------------- | ---------------------- |
@@ -71,7 +73,7 @@ with a `10000 ms` render deadline. Fits lazy-loading a component such as a popup
 ### `idle`
 
 Background work that is not initiated by the user, at the lowest priority, with
-**no** render deadline; it never forces a synchronous flush. Fits background
+**no** render deadline; work of every other priority goes ahead of it. Fits background
 processes such as a background sync that must not affect user interactions.
 
 ## Scheduling APIs

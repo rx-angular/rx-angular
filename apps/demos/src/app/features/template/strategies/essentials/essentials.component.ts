@@ -32,7 +32,7 @@ type StrategyName =
 
 interface StrategyRow {
   name: StrategyName;
-  /** How long the strategy keeps chunking before it flushes the rest. */
+  /** After this, the strategy's work goes ahead of newer work. */
   deadline: string;
 }
 
@@ -45,7 +45,7 @@ const GROUPS: { label: string; strategies: StrategyRow[] }[] = [
     ],
   },
   {
-    label: 'Concurrent · chunk until the deadline',
+    label: 'Concurrent · render in chunks, by priority',
     strategies: [
       { name: 'immediate', deadline: '−1 ms' },
       { name: 'userBlocking', deadline: '250 ms' },
@@ -120,7 +120,7 @@ export class EssentialsComponent {
               <th
                 scope="col"
                 class="deadline"
-                title="How long a concurrent strategy chunks before it renders the rest at once"
+                title="After this, the strategy's work goes ahead of newer work. It still renders in chunks; only immediate renders everything at once"
               >
                 Deadline
               </th>
