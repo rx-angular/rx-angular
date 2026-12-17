@@ -2,7 +2,7 @@
 title: 'How to use RxVirtualView with hydration (SSR)'
 package: template
 sidebar_label: 'RxVirtualView with hydration'
-sidebar_position: 4
+sidebar_position: 5
 tags: [template, guides]
 ---
 
@@ -126,5 +126,6 @@ The whole example app:
 
 ## See also
 
+- How-to: [Render off-screen content lazily with RxVirtualView](./render-off-screen-content-lazily.md)
 - Reference: [`RxVirtualView`](../reference/rx-virtual-view.md)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

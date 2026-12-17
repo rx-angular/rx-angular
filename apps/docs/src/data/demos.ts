@@ -206,6 +206,12 @@ export const demos = {
     ),
     params: { scenario: 'hydration' },
   },
+  'rx-virtual-view-movies': live(
+    'rxVirtualView: a movie grid, on and off',
+    'template/virtual-view/cool-example',
+    'template/virtual-view',
+    1100,
+  ),
   'rx-virtual-view-harness': live(
     'rxVirtualView: where the templates go',
     'template/virtual-view/basic-example',

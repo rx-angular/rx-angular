@@ -183,9 +183,10 @@ measured dimensions, so the placeholder can match its size and avoid layout shif
 
 More demos:
 
-<DemoLinks ids={['rx-virtual-view-hydration', 'ssr-virtual-view-hydration', 'rx-virtual-view-harness']} />
+<DemoLinks ids={['rx-virtual-view-movies', 'rx-virtual-view-hydration', 'ssr-virtual-view-hydration', 'rx-virtual-view-harness']} />
 
 ## See also
 
+- How-to: [Render off-screen content lazily with RxVirtualView](../how-to/render-off-screen-content-lazily.md)
 - How-to: [Use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
