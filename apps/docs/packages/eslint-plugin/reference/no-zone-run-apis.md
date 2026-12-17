@@ -124,3 +124,7 @@ to **remove the calls**, not swap them for another wrapper, and let signals (or
 
 `NgZone` run APIs steer Zone-based change detection and can trigger whole-app cycles.
 Why &rarr; [Zoneless &amp; how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection).
+
+## Test cases
+
+<Demo id="eslint-no-zone-run-apis" />

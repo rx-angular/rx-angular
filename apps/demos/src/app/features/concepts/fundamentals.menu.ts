@@ -1,15 +1,15 @@
 export const FUNDAMENTALS_MENU = [
   {
     link: 'nested-vs-injected',
-    label: 'Nested vs Projected',
+    label: 'Nested vs. projected',
   },
   {
     link: 'projected-views',
-    label: 'Projected Views',
+    label: 'Projected views',
   },
   {
     link: 'passing-values',
-    label: 'Passing Values',
+    label: 'Passing values',
   },
   /*{
     link: 'zone-patched-apis',
@@ -29,6 +29,6 @@ export const FUNDAMENTALS_MENU = [
   },*/
   {
     link: 'view-vs-embedded-view',
-    label: 'Component vs EmbeddedView',
+    label: 'Component vs. embedded view',
   },
 ];

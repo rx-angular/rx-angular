@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Inject, Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
+import { EMBED_THEME, IS_EMBEDDED } from './embed';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -14,6 +15,7 @@ const DARK_CLASS = 'dark-theme';
  * which flips the `--rxa-*` design tokens (see styles/_design-system.scss) and
  * the scoped Angular Material dark colors (see styles/theme.scss). The choice is
  * persisted to localStorage and, on first visit, seeded from the OS preference.
+ * Embedded in a docs page, it follows the page's theme and persists nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -51,6 +53,9 @@ export class ThemeService {
   }
 
   private resolveInitialMode(): ThemeMode {
+    if (EMBED_THEME) {
+      return EMBED_THEME;
+    }
     const stored = this.readStored();
     if (stored) {
       return stored;
@@ -72,6 +77,10 @@ export class ThemeService {
   }
 
   private persist(mode: ThemeMode): void {
+    if (IS_EMBEDDED) {
+      // The docs page owns the theme; keep the visitor's own choice intact.
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, mode);
     } catch {

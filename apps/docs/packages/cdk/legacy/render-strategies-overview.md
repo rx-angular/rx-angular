@@ -81,6 +81,10 @@ priorities, and render deadlines, and
 [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
 for the mental model.
 
+## Demo
+
+<DemoLinks ids={['strategies-essentials', 'strategies-comparison']} />
+
 ## See also
 
 - Reference: [`RxStrategyProvider`](../reference/rx-strategy-provider.md)

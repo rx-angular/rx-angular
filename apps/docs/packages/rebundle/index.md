@@ -86,6 +86,14 @@ yarn add @rx-angular/rebundle -D
 Then wire it into your build. [Set up rebundle](./how-to/set-up-rebundle.md)
 covers the Angular CLI and Nx.
 
+## Example app
+
+<Demo id="rebundle-demo" />
+
+Start with:
+
+<DemoLinks ids={['rebundle-setup']} />
+
 ## Where to go next
 
 - **How-to:** [Set up rebundle](./how-to/set-up-rebundle.md) wires the plugin into

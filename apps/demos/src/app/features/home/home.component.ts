@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 interface DemoSection {
-  emoji: string;
   title: string;
   link: string;
   description: string;
@@ -21,11 +20,11 @@ interface DemoSection {
   imports: [RouterLink],
   template: `
     <header class="hero">
-      <h1>Welcome to RxAngular Demos 🚀</h1>
+      <h1>RxAngular demos</h1>
       <p class="lead">
         A living playground for <code>&#64;rx-angular</code>. Every demo is a
-        standalone, zoneless, signal-first Angular 21 component and links
-        straight to its documentation on
+        standalone, zoneless, signal-first Angular component and links straight
+        to its documentation on
         <a
           href="https://rx-angular.io"
           target="_blank"
@@ -39,7 +38,6 @@ interface DemoSection {
       @for (section of sections; track section.link) {
         <article class="card">
           <a class="card__title" [routerLink]="[section.link]">
-            <span class="card__emoji">{{ section.emoji }}</span>
             {{ section.title }}
           </a>
           <p class="card__desc">{{ section.description }}</p>
@@ -58,7 +56,7 @@ interface DemoSection {
                 [href]="section.docs"
                 target="_blank"
                 rel="noopener noreferrer"
-                >📖 Docs</a
+                >Docs</a
               >
             }
           </div>
@@ -83,7 +81,7 @@ interface DemoSection {
       }
       code {
         background: var(--rxa-surface-3);
-        color: var(--rxa-accent-dark);
+        color: var(--rxa-code-text);
         padding: 0.1rem 0.35rem;
         border-radius: 4px;
       }
@@ -100,13 +98,10 @@ interface DemoSection {
         background: var(--rxa-surface);
         display: flex;
         flex-direction: column;
-        transition:
-          box-shadow 0.15s ease,
-          transform 0.15s ease;
+        transition: box-shadow 0.15s ease;
       }
       .card:hover {
         box-shadow: var(--rxa-shadow);
-        transform: translateY(-2px);
       }
       .card__title {
         font-size: 1.15rem;
@@ -118,10 +113,7 @@ interface DemoSection {
         gap: 0.5rem;
       }
       .card__title:hover {
-        color: var(--rxa-brand);
-      }
-      .card__emoji {
-        font-size: 1.4rem;
+        color: var(--rxa-brand-text);
       }
       .card__desc {
         color: var(--rxa-text-muted);
@@ -153,11 +145,11 @@ interface DemoSection {
         text-decoration: none;
       }
       .btn--primary {
-        background: var(--rxa-brand);
+        background: var(--rxa-brand-strong);
         color: #fff;
       }
       .btn--primary:hover {
-        background: var(--rxa-brand-dark);
+        background: var(--rxa-brand-strong-hover);
       }
       .btn--ghost {
         border: 1px solid var(--rxa-border-strong);
@@ -172,78 +164,72 @@ interface DemoSection {
 export class HomeComponent {
   protected readonly sections: DemoSection[] = [
     {
-      emoji: '🧰',
       title: 'Template',
       link: 'template',
       description:
-        'Reactive rendering primitives from @rx-angular/template — directives and pipes that render straight from Observables and signals.',
+        'Reactive rendering primitives from @rx-angular/template: directives that render straight from Observables and signals.',
       highlights: [
-        '*rxLet, *rxIf, *rxFor with reactive context',
-        'push pipe, render callbacks, unpatch',
-        'Virtual scrolling, virtual view & viewport priority',
+        'rxLet, rxIf and rxFor with a reactive context',
+        'The push pipe and render callbacks',
+        'Virtual scrolling and rxVirtualView',
       ],
-      docs: 'https://rx-angular.io/docs/template',
+      docs: 'https://rx-angular.io/docs/packages/template',
     },
     {
-      emoji: '🗃️',
       title: 'State',
       link: 'state',
       description:
-        'Local and global reactive state with @rx-angular/state — signals, actions and effects without boilerplate.',
+        'Local and global reactive state with @rx-angular/state: signals, actions and effects without boilerplate.',
       highlights: [
-        'Signal state',
-        'rxActions — typed, transformable action streams',
-        'rxEffects — auto-cleaned side effects',
+        'rxState() with signals',
+        'rxActions: typed action streams',
+        'rxEffects: side effects that clean up after themselves',
       ],
-      docs: 'https://rx-angular.io/docs/state',
+      docs: 'https://rx-angular.io/docs/packages/state',
     },
     {
-      emoji: '🛠️',
       title: 'CDK',
       link: 'cdk',
       description:
         'Low-level building blocks from @rx-angular/cdk used under the hood by template and state.',
       highlights: [
-        'Transformations — immutable array & object helpers',
-        'Coercing — value-or-Observable normalization',
-        'Render strategies & coalescing',
+        'Transformations: immutable array and object helpers',
+        'Coercing: one stream from a value or an Observable',
+        'RxStrategyProvider and notifications',
       ],
-      docs: 'https://rx-angular.io/docs/cdk',
+      docs: 'https://rx-angular.io/docs/packages/cdk',
     },
     {
-      emoji: '🏁',
       title: 'Concepts',
       link: 'concepts',
       description:
         'Fundamental Angular rendering and change-detection behaviors that are good to understand before going reactive.',
       highlights: [
-        'Coalescing & scheduling',
+        'Coalescing and scheduling',
         'Views vs embedded views',
         'Zone-patched APIs',
       ],
     },
     {
-      emoji: '📋',
       title: 'Tutorials',
       link: 'tutorials',
       description:
         'Step-by-step lessons that build up the core RxAngular patterns from scratch.',
       highlights: [
-        'Input & output bindings',
-        'Global state & side effects',
+        'Input and output bindings',
+        'Global state and side effects',
         'The presenter pattern',
       ],
     },
     {
-      emoji: '🧮',
       title: 'Integrations',
       link: 'integrations',
       description:
-        '@rx-angular/state composed with real-world patterns: forms, pagination and drag & drop.',
+        '@rx-angular/state composed with real-world patterns: forms, pagination and drag and drop.',
       highlights: [
         'Dynamic counter (5 state patterns)',
         'Pokémon pagination',
-        'Drag & drop',
+        'Drag and drop',
       ],
     },
   ];

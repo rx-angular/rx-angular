@@ -255,10 +255,17 @@ export class AppComponent {
 }
 ```
 
+## Demo
+
+<Demo id="rx-if" />
+
+More demos:
+
+<DemoLinks ids={['rx-if-basic']} />
+
 ## See also
 
 - Concept: [The reactive context](/docs/concepts/reactive-context)
 - How-to: [Tune rendering with strategies](../how-to/tune-rendering-with-strategies.md)
 - How-to: [Test scheduled rendering](../how-to/test-scheduled-rendering.md)
-
-**Example applications:** a demo is available on [GitHub](https://github.com/tastejs/angular-movies).
+- Real application: [angular-movies](https://github.com/tastejs/angular-movies)

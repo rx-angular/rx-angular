@@ -182,9 +182,16 @@ export const appConfig: ApplicationConfig = {
 To opt out again at some level of the injector tree, use
 `provideLegacyRxForReconciliation()`.
 
+## Demo
+
+<Demo id="rx-for-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-for-list-actions', 'rx-for-nested-lists', 'rx-for-error-handling', 'rx-for-route-change']} />
+
 ## Resources
 
-- Feature demos: [demos app](https://github.com/rx-angular/rx-angular/tree/main/apps/demos/src/app/features/template/rx-for)
 - Real application: [angular-movies](https://github.com/tastejs/angular-movies)
 - Design notes: [how we approached `rxFor` (#304)](https://github.com/rx-angular/rx-angular/issues/304)
 

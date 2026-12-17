@@ -290,6 +290,14 @@ export class AppComponent {
 - Distinct consecutive equal values are skipped (over-render guard)
 - Concurrent, frame-budgeted rendering (see [concurrent scheduling](/docs/concepts/concurrent-scheduling))
 
+## Demo
+
+<Demo id="rx-let-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-let-basic', 'rx-let-scoping', 'rx-let-error-handling', 'rx-let-exception-handling', 'rx-let-template-bindings', 'rx-let-template-triggers', 'render-callback']} />
+
 ## See also
 
 - Concept: [The reactive context](/docs/concepts/reactive-context)

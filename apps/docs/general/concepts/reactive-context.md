@@ -110,6 +110,10 @@ mental model; the typed `RxNotification` / `RxViewContext` surface and the
 where a component juggles reactive, multi-phase sources, not where a
 single `@if` would do.
 
+## Demos
+
+<DemoLinks ids={['rx-let-essentials', 'rx-let-error-handling', 'cdk-notifications']} />
+
 ## Referenced by
 
 The following pages lean on this concept and link in to it:

@@ -102,3 +102,11 @@ function extract<T extends object, K extends keyof T>(array: T[], keys: K | K[])
 #### keys
 
 ###### typeof: K | K[]
+
+## Demo
+
+<Demo id="cdk-extract" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

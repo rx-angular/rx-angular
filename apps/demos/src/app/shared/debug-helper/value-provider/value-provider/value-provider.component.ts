@@ -49,6 +49,9 @@ import { PrimitivesProviderService } from '../primitives-provider.service';
     <ng-content></ng-content>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButton, ZonePatchedIconComponent, RxUnpatch],
+  // Its own instance: without it the component took the RxState of the app
+  // shell, which an embedded demo doesn't render.
+  providers: [RxState],
 })
 export class ValueProviderComponent extends PrimitivesProviderService {
   @Input()

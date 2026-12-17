@@ -2,7 +2,7 @@
 title: 'How to use RxVirtualView with hydration (SSR)'
 package: template
 sidebar_label: 'RxVirtualView with hydration'
-sidebar_position: 4
+sidebar_position: 5
 tags: [template, guides]
 ---
 
@@ -112,7 +112,20 @@ Keep `enableAfterHydration: true` (default) when:
 On the server and during hydration the user sees full content; after hydration the page
 behaves according to `enableAfterHydration`.
 
+## Demo
+
+<Demo id="rx-virtual-view-hydration" />
+
+The same setup in a real SSR app:
+
+<Demo id="ssr-virtual-view-hydration" />
+
+The whole example app:
+
+<DemoLinks ids={['ssr-hydration']} />
+
 ## See also
 
+- How-to: [Render off-screen content lazily with RxVirtualView](./render-off-screen-content-lazily.md)
 - Reference: [`RxVirtualView`](../reference/rx-virtual-view.md)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

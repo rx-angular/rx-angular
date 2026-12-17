@@ -53,6 +53,10 @@ Both hooks run inside the request path, and `modifyCachedHtml` runs on every ser
 
 Pages served from the cache carry your per-request modifications, and freshly generated pages are stamped before they are stored, so the transformation is baked into every subsequent cache hit.
 
+## Example
+
+<Demo id="isr-modify-html" />
+
 ## See also
 
 - Reference: [`modifyGeneratedHtml`](../reference/isr-handler-config.md) field on `ISRHandlerConfig` · [`ModifyHtmlCallbackFn`](../reference/isr-handler-config.md#modifyhtmlcallbackfn)

@@ -176,6 +176,14 @@ Reload the page. You first see **“Loading movies…”**, and after the source
 - `rxState()` fits the moment state comes from an **async source** (or is shared across components).
 - You created state **functionally** with `rxState()`, seeded it with `set()`, kept it in sync with `connect()`, applied an imperative `set()`, and exposed a slice as a **signal** rendered with `@if`/`@for`.
 
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['state-selections']} />
+
 ## Next steps
 
 - Understand the split: [Reactive state: global vs local, RxState + signals](../concepts/reactive-state-global-vs-local.md).

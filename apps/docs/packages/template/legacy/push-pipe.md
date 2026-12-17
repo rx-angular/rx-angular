@@ -109,6 +109,14 @@ The object-config overload accepts:
 | `renderCallback` | `NextObserver<T>`                                | Notified after each render pass completes.                     |
 | `patchZone`      | `boolean`                                        | Whether the render runs inside `NgZone`. Inert under zoneless. |
 
+## Demo
+
+<Demo id="push-essentials" />
+
+More demos:
+
+<DemoLinks ids={['push-vs-async', 'push-basic']} />
+
 ## See also
 
 - Concept (legacy context): [Zoneless & how Zone.js affected change detection](/docs/concepts/zoneless-and-zonejs-change-detection)

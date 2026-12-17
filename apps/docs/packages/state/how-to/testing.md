@@ -4,6 +4,7 @@ package: state
 sidebar_label: 'Test RxState'
 sidebar_position: 7
 tags: [state, guides]
+demo: none # a testing guide, its examples are tests
 ---
 
 import Tabs from '@theme/Tabs';

@@ -142,10 +142,10 @@ readonly foo = this.state.signal('foo');
 
 ### `computed`
 
-Create a computed `Signal` from multiple keys via a signal-state proxy.
+Create a computed `Signal` from multiple keys via a signal-state proxy: each key of the proxy is a `Signal` of that key.
 
 ```ts
-readonly total = this.state.computed((s) => s.foo + s.bar);
+readonly total = this.state.computed((s) => s.foo() + s.bar());
 ```
 
 ### `computedFrom`
@@ -210,6 +210,14 @@ export class StatefulComponent {
   readonly foo = this.state.signal('foo');
 }
 ```
+
+## Demo
+
+<Demo id="rx-state-class" />
+
+More demos:
+
+<DemoLinks ids={['rx-state']} />
 
 ## See also
 

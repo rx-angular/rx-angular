@@ -51,6 +51,10 @@ Set `revalidate: 0` on a route to disable scheduled (automatic) revalidation ent
 
 Each URL in `urlsToInvalidate` (and its variants) is regenerated and re-cached immediately, and `invalidate` returns a JSON summary of what was invalidated, not in the cache, or errored. Content stays fresh without waiting for the `revalidate` window.
 
+## Example
+
+<Demo id="isr-invalidate" />
+
 ## See also
 
 - Reference: [`ISRHandler.invalidate`](../reference/api.md#isrhandler) · [`InvalidateConfig`](../reference/isr-handler-config.md#invalidateconfig)

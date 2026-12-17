@@ -72,11 +72,16 @@ import { RxPush } from '@rx-angular/template/push';
 export class AnyComponent {}
 ```
 
+## Demos
+
+<DemoLinks ids={['rx-let-essentials', 'rx-if', 'rx-for-essentials', 'rx-virtual-for-essentials', 'rx-virtual-view', 'strategies-essentials']} />
+
 ## Where to go next
 
 - **How-to:** [Concurrent rendering](./how-to/concurrent-rendering.md),
-  [tune rendering with strategies](./how-to/tune-rendering-with-strategies.md), and
-  [virtual scroll recipes](./how-to/virtual-scroll-recipes.md).
+  [tune rendering with strategies](./how-to/tune-rendering-with-strategies.md),
+  [virtual scroll recipes](./how-to/virtual-scroll-recipes.md), and
+  [rendering off-screen content lazily](./how-to/render-off-screen-content-lazily.md).
 - **Reference:** [`RxLet`](./reference/rx-let.md), [`RxFor`](./reference/rx-for.md),
   [`RxIf`](./reference/rx-if.md), and [`RxVirtualFor`](./reference/rx-virtual-for.md).
 - **Concept:** [Understanding change detection in Angular](/docs/concepts/change-detection).

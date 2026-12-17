@@ -90,6 +90,10 @@ export class ListComponent {
 
 `stateful` (and the related `select`/`selectSlice` operators) remain the right tool for derivation **inside RxJS pipelines**, for example when composing multiple `Observable` sources before they reach state, or when the derived stream feeds a `connect`. The [RxState reactive discipline & effects](/docs/concepts/rxstate-discipline-and-effects) concept covers when to keep derivation in the reactive pipeline versus lifting it into signals.
 
+## Demo
+
+<Demo id="state-selections" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

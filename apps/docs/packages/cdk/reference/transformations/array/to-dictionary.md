@@ -122,3 +122,11 @@ function toDictionary<T extends object>(source: T[], key: OnlyKeysOfSpecificType
      | OnlyKeysOfSpecificType&#60;T, string&#62;
      | OnlyKeysOfSpecificType&#60;T, symbol&#62;
      | ((item: T) =&#62; number | string | symbol)
+
+## Demo
+
+<Demo id="cdk-to-dictionary" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

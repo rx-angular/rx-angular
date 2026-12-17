@@ -216,6 +216,14 @@ and (in a zoneful app) runs high-frequency listeners outside the zone. Verify by
 watching for `renderCallback` emissions and confirming the UI stays responsive
 while a large list or expensive template updates.
 
+## Demo
+
+<Demo id="strategies-essentials" />
+
+More demos:
+
+<DemoLinks ids={['strategies-comparison', 'strategies-pixel-priority']} />
+
 ## See also
 
 - Reference: the per-directive `rxFor`, `rxIf`, `rxLet`, and `rxVirtualFor` pages under `packages/template/reference/` (each documents its full input list, including `strategy`, `renderCallback`, `parent`, and `patchZone`).

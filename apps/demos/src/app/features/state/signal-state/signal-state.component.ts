@@ -1,74 +1,109 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { insert, remove, update } from '@rx-angular/cdk/transformations';
 import { rxState } from '@rx-angular/state';
+import { map, Observable, startWith, Subject, switchMap, timer } from 'rxjs';
 import { CodeHighlightComponent } from '../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../shared/docs-link';
 
-type Todo = {
+interface Task {
   id: number;
   title: string;
   done: boolean;
-};
+}
 
-const todoData: Todo[] = new Array(20).fill(null).map((v, i) => ({
-  id: i,
-  title: `The todo #${i + 1}`,
-  done: false,
-}));
-
-const todosDataSignal = signal(todoData);
-
-interface TodoState {
-  todos: Todo[];
+interface TaskState {
+  tasks: Task[];
+  loading: boolean;
   query: string;
 }
 
 // Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
-const SIGNAL_STATE_CODE = `interface TodoState {
-  todos: Todo[];
+const RX_STATE_CODE = `interface TaskState {
+  tasks: Task[];
+  loading: boolean;
   query: string;
 }
 
-export class SignalStateComponent {
-  // Seed the store, then connect a reactive source (a signal here).
-  private state = rxState<TodoState>(({ set, connect }) => {
-    set({ todos: [], query: '' });
-    connect('todos', todosDataSignal);
+export class TaskListComponent {
+  private readonly api = inject(TaskApi);
+  private readonly reload$ = new Subject<void>();
+
+  private readonly state = rxState<TaskState>(({ set, connect }) => {
+    set({ tasks: [], loading: true, query: '' });
+
+    // the async source fills tasks and loading from one stream
+    connect(
+      this.reload$.pipe(
+        startWith(undefined),
+        switchMap(() =>
+          this.api.loadTasks().pipe(
+            map((tasks) => ({ tasks, loading: false })),
+            startWith({ loading: true }),
+          ),
+        ),
+      ),
+    );
   });
 
-  // Read state back as a signal and as derived (computed) signals.
-  readonly todos = this.state.signal('todos');
-  readonly filteredTodos = this.state.computed(({ todos, query }) =>
-    query()
-      ? todos().filter((t) => t.title.toLowerCase().includes(query().toLowerCase()))
-      : todos(),
+  // signals for the template
+  readonly tasks = this.state.signal('tasks');
+  readonly loading = this.state.signal('loading');
+
+  // derived views: the stored tasks stay untouched
+  readonly shown = this.state.computed(({ tasks, query }) =>
+    tasks().filter((t) =>
+      t.title.toLowerCase().includes(query().toLowerCase()),
+    ),
   );
   readonly doneCount = this.state.computed(
-    ({ todos }) => todos().filter((t) => t.done).length,
+    ({ tasks }) => tasks().filter((t) => t.done).length,
   );
 
-  // Mutations go through immutable @rx-angular/cdk/transformations helpers.
   filter(query: string) {
     this.state.set({ query });
   }
-  addTodo(todo: Todo) {
-    this.state.set('todos', ({ todos }) => insert(todos, todo));
+
+  reload() {
+    this.reload$.next();
   }
-  toggleDone(todo: Todo) {
-    this.state.set('todos', ({ todos }) =>
-      update(todos, { ...todo, done: !todo.done }, 'id'),
+
+  // immutable updates with @rx-angular/cdk/transformations
+  add(task: Task) {
+    this.state.set('tasks', ({ tasks }) => insert(tasks, task));
+  }
+  toggle(task: Task) {
+    this.state.set('tasks', ({ tasks }) =>
+      update(tasks, { ...task, done: !task.done }, 'id'),
     );
   }
-  removeTodo(todo: Todo) {
-    this.state.set('todos', ({ todos }) => remove(todos, todo, 'id'));
+  remove(task: Task) {
+    this.state.set('tasks', ({ tasks }) => remove(tasks, task, 'id'));
   }
 }`;
 
+const TASKS: Task[] = [
+  { id: 1, title: 'Write the release notes', done: true },
+  { id: 2, title: 'Review the pull request for the search page', done: false },
+  { id: 3, title: 'Fix the flaky login test', done: false },
+  { id: 4, title: 'Update the Angular version', done: false },
+  { id: 5, title: 'Plan the next sprint', done: false },
+];
+
+const NEW_TASKS = [
+  'Reply to the design feedback',
+  'Book the team offsite',
+  'Clean up the old feature flags',
+  'Measure the bundle size',
+];
+
+/** A fake request: answers after 0.9 s with fresh copies of the tasks. */
+function loadTasks(): Observable<Task[]> {
+  return timer(900).pipe(map(() => TASKS.map((task) => ({ ...task }))));
+}
+
 /**
- * `rxState` is a fully signal-based state container. State is seeded with
- * `set`, connected to reactive sources with `connect`, and read back as
- * signals (`state.signal`) or derived signals (`state.computed`) — so the
- * template stays glitch-free and zoneless without any manual subscriptions.
+ * rxState(): an async source connected into state, set() for writes, and
+ * signal() / computed() for reads.
  */
 @Component({
   selector: 'rxa-signal-state',
@@ -81,82 +116,106 @@ export class SignalStateComponent {
       source="apps/demos/src/app/features/state/signal-state"
     />
 
-    <h2>Signal State</h2>
+    <h2>rxState: connect, set and signals</h2>
     <p class="text-muted">
-      A local todo store built with <code>rxState</code>. The list is seeded via
-      <code>connect()</code>, exposed as a <code>signal()</code>, and filtered
-      through a <code>computed()</code> selector. Every mutation goes through
-      immutable <code>&#64;rx-angular/cdk/transformations</code> helpers
-      (<code>insert</code>, <code>update</code>, <code>remove</code>).
+      A task list kept in <code>rxState()</code>. The tasks come from an async
+      source through <code>connect()</code>, edits and the filter are written
+      with <code>set()</code>, and the template reads <code>signal()</code> and
+      <code>computed()</code>. Type a filter, then clear it: every task comes
+      back, because the filtered list is derived, not stored.
     </p>
 
     <div class="card p-3 mb-3">
+      <div class="readout">
+        <div class="stat">
+          <span class="label"><code>tasks().length</code></span>
+          <span class="value">{{ tasks().length }}</span>
+        </div>
+        <div class="stat">
+          <span class="label"><code>shown().length</code></span>
+          <span class="value">{{ shown().length }}</span>
+        </div>
+        <div class="stat">
+          <span class="label"><code>doneCount()</code></span>
+          <span class="value">{{ doneCount() }}</span>
+        </div>
+      </div>
+
       <div class="toolbar">
-        <input
-          #input
-          class="form-control search"
-          type="search"
-          placeholder="Filter todos…"
-          (input)="filter(input.value)"
-        />
-        <button
-          class="btn btn-primary"
-          (click)="
-            addTodo({
-              id: todos().length + 1,
-              title: 'New todo',
-              done: false,
-            })
-          "
-        >
-          + Add todo
-        </button>
+        <div class="group search">
+          <label class="caption" for="rx-state-filter">
+            Filter tasks: <code>set(&#123; query &#125;)</code>
+          </label>
+          <input
+            #filterInput
+            id="rx-state-filter"
+            class="rxa-demo-input"
+            type="search"
+            placeholder="for example test"
+            (input)="filter(filterInput.value)"
+          />
+        </div>
+        <div class="group">
+          <span class="caption"><code>insert()</code></span>
+          <button class="btn btn-primary" (click)="add()">Add a task</button>
+        </div>
+        <div class="group">
+          <span class="caption"
+            >Run the <code>connect()</code> source again</span
+          >
+          <button
+            class="btn btn-outline-primary"
+            [disabled]="loading()"
+            (click)="reload()"
+          >
+            {{ loading() ? 'Loading…' : 'Reload' }}
+          </button>
+        </div>
       </div>
 
-      <div class="stats">
-        <span class="badge bg-secondary">total: {{ todos().length }}</span>
-        <span class="badge bg-primary">
-          shown: {{ filteredTodos().length }}
-        </span>
-        <span class="badge bg-success">done: {{ doneCount() }}</span>
-      </div>
-
-      <div class="todo-grid">
-        @for (todo of filteredTodos(); track todo.id) {
-          <article class="todo" [class.todo--done]="todo.done">
-            <header class="todo__head">
-              <span class="todo__id">#{{ todo.id }}</span>
-              @if (todo.done) {
-                <span class="todo__pill">done</span>
-              }
-            </header>
-            <p class="todo__title">{{ todo.title }}</p>
-            <div class="todo__actions">
+      @if (loading() && tasks().length === 0) {
+        <p class="text-muted placeholder">Loading tasks…</p>
+      } @else {
+        <ul class="tasks" aria-live="polite">
+          @for (task of shown(); track task.id) {
+            <li>
+              <label class="task">
+                <input
+                  type="checkbox"
+                  [checked]="task.done"
+                  (change)="toggle(task)"
+                />
+                <span [class.done]="task.done">{{ task.title }}</span>
+              </label>
               <button
-                class="btn btn-sm"
-                [class.btn-outline-success]="!todo.done"
-                [class.btn-success]="todo.done"
-                (click)="toggleDone(todo)"
-              >
-                {{ todo.done ? '✓ Done' : 'Mark done' }}
-              </button>
-              <button
-                class="btn btn-sm btn-outline-danger"
-                (click)="removeTodo(todo)"
+                class="btn btn-sm btn-outline-secondary"
+                [attr.aria-label]="'Remove ' + task.title"
+                (click)="remove(task)"
               >
                 Remove
               </button>
-            </div>
-          </article>
-        } @empty {
-          <p class="empty">No todos match your filter.</p>
-        }
-      </div>
+            </li>
+          } @empty {
+            <li class="text-muted">
+              {{
+                tasks().length
+                  ? 'No task matches the filter.'
+                  : 'No tasks left. Reload to fetch them again.'
+              }}
+            </li>
+          }
+        </ul>
+      }
+      <p class="text-muted small mb-0 mt-2">
+        Tick a task to run <code>update()</code>, remove one with
+        <code>remove()</code>. <b>Reload</b> replaces your edits with what the
+        source returns.
+      </p>
     </div>
 
     <section class="code-section">
       <h3 class="rxa-demo-section-title">Example code</h3>
-      <rxa-code title="signal-state.component.ts" [code]="exampleCode" />
+      <rxa-code title="task-list.component.ts" [code]="exampleCode" />
     </section>
   `,
   styles: [
@@ -164,126 +223,148 @@ export class SignalStateComponent {
       :host {
         display: block;
       }
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-      }
-      .search {
-        flex: 1 1 220px;
-        max-width: 320px;
-      }
-      .stats {
-        display: flex;
-        flex-wrap: wrap;
+      .readout {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.5rem;
         margin-bottom: 1rem;
       }
-      .todo-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 0.75rem;
+      .readout > * {
+        min-width: 0;
       }
-      .todo {
+      .stat {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-        border: 1px solid #e1e4e8;
-        border-radius: 10px;
-        padding: 0.85rem;
-        background: #fff;
-        transition:
-          box-shadow 0.15s ease,
-          transform 0.15s ease,
-          border-color 0.15s ease;
+        gap: 0.25rem;
+        padding: 0.75rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
       }
-      .todo:hover {
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-        transform: translateY(-2px);
+      .value {
+        font-size: clamp(1.25rem, 5vw, 1.75rem);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--rxa-text);
       }
-      .todo--done {
-        border-color: #2da44e;
-        background: #f2fbf5;
+      .label,
+      .caption {
+        font-size: 0.8rem;
+        color: var(--rxa-text-muted);
       }
-      .todo__head {
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+      }
+      .group {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.35rem;
+        min-width: 0;
+      }
+      .search {
+        align-items: stretch;
+        flex: 1 1 14rem;
+      }
+      .placeholder {
+        margin: 0;
+        padding: 0.75rem 0;
+      }
+      .tasks {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--rxa-border);
+      }
+      .tasks li {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.35rem 0;
+        border-bottom: 1px solid var(--rxa-border);
       }
-      .todo__id {
-        font-size: 0.8rem;
-        font-weight: 700;
-        color: #57606a;
-      }
-      .todo__pill {
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: #fff;
-        background: #2da44e;
-        border-radius: 999px;
-        padding: 0.1rem 0.5rem;
-      }
-      .todo__title {
-        margin: 0;
-        font-size: 0.95rem;
-        color: #1b1f23;
-      }
-      .todo--done .todo__title {
-        text-decoration: line-through;
-        color: #57606a;
-      }
-      .todo__actions {
-        margin-top: auto;
+      .task {
         display: flex;
-        gap: 0.4rem;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+        cursor: pointer;
       }
-      .empty {
-        grid-column: 1 / -1;
-        margin: 0;
-        color: #57606a;
-        font-style: italic;
+      .task input {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+      }
+      .done {
+        text-decoration: line-through;
       }
     `,
   ],
 })
 export class SignalStateComponent {
-  protected readonly exampleCode = SIGNAL_STATE_CODE;
+  protected readonly exampleCode = RX_STATE_CODE;
 
-  private state = rxState<TodoState>(({ set, connect }) => {
-    set({ todos: [], query: '' });
+  private readonly reload$ = new Subject<void>();
 
-    connect('todos', todosDataSignal);
+  private readonly state = rxState<TaskState>(({ set, connect }) => {
+    set({ tasks: [], loading: true, query: '' });
+
+    connect(
+      this.reload$.pipe(
+        startWith(undefined),
+        switchMap(() =>
+          loadTasks().pipe(
+            map((tasks) => ({ tasks, loading: false })),
+            startWith({ loading: true }),
+          ),
+        ),
+      ),
+    );
   });
 
-  // computations
-  readonly todos = this.state.signal('todos');
-  readonly filteredTodos = this.state.computed(({ todos, query }) =>
-    query()
-      ? todos().filter(({ title }) =>
-          title.toLowerCase().includes(query().toLowerCase()),
-        )
-      : todos(),
+  protected readonly tasks = this.state.signal('tasks');
+  protected readonly loading = this.state.signal('loading');
+  protected readonly shown = this.state.computed(({ tasks, query }) =>
+    tasks().filter((t) =>
+      t.title.toLowerCase().includes(query().trim().toLowerCase()),
+    ),
   );
-  readonly doneCount = this.state.computed(
-    ({ todos }) => todos().filter((todo) => todo.done).length,
+  protected readonly doneCount = this.state.computed(
+    ({ tasks }) => tasks().filter((t) => t.done).length,
   );
 
-  // mutations
-  filter(query: string) {
+  private nextId = 100;
+
+  filter(query: string): void {
     this.state.set({ query });
   }
-  toggleDone(todo: Todo) {
-    this.state.set('todos', ({ todos }) =>
-      update(todos, { ...todo, done: !todo.done }, 'id'),
+
+  reload(): void {
+    this.reload$.next();
+  }
+
+  add(): void {
+    const id = this.nextId++;
+    const task: Task = {
+      id,
+      title: NEW_TASKS[id % NEW_TASKS.length],
+      done: false,
+    };
+    this.state.set('tasks', ({ tasks }) => insert(tasks, task));
+  }
+
+  toggle(task: Task): void {
+    this.state.set('tasks', ({ tasks }) =>
+      update(tasks, { ...task, done: !task.done }, 'id'),
     );
   }
-  addTodo(todo: Todo) {
-    this.state.set('todos', ({ todos }) => insert(todos, todo));
-  }
-  removeTodo(todo: Todo) {
-    this.state.set('todos', ({ todos }) => remove(todos, todo, 'id'));
+
+  remove(task: Task): void {
+    this.state.set('tasks', ({ tasks }) => remove(tasks, task, 'id'));
   }
 }

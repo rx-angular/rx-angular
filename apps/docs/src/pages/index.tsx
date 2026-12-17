@@ -19,6 +19,8 @@ const DESCRIPTION =
   'A reactive toolset for Angular that starts where signals stop: state that turns global, complex, or async, and rendering that stays fast in a zoneless app.';
 
 function HomepageHeader(): React.JSX.Element {
+  const { siteConfig } = useDocusaurusContext();
+  const demosUrl = String(siteConfig.customFields?.demosUrl ?? '/demos/');
   return (
     <header className={styles.hero}>
       <div className={clsx('container', styles.heroInner)}>
@@ -42,6 +44,10 @@ function HomepageHeader(): React.JSX.Element {
           <Link className={styles.btnGhost} to="/docs/concepts">
             Read the concepts
           </Link>
+          {/* The demos app is a separate SPA: a full page load, not a route. */}
+          <a className={styles.btnGhost} href={demosUrl}>
+            Try the demos
+          </a>
         </div>
         <nav className={styles.heroPackages} aria-label="Packages">
           {PACKAGES.map((name, i) => (

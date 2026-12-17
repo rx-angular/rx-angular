@@ -43,6 +43,15 @@ If you are unsure where to begin, reach for **State** first if your question is
 about _data_, and **Template** first if your question is about _rendering_. The
 other four are additive.
 
+## See it running
+
+The [demos app](pathname:///demos/) runs every feature live: rendering
+directives, render strategies, virtual scrolling, state, actions, effects and
+the CDK helpers. Package pages embed the demo of the feature they describe, so
+you can try it next to the docs and open its source.
+
+<Demo id="rx-let-essentials" />
+
 ## Signals-first positioning
 
 <SignalsFirst />

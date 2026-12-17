@@ -11,8 +11,11 @@ For commit messages and general contribution rules, see the [repository guide](.
 | `yarn nx serve docs`       | Serves the site at `localhost:3000` with hot reload.                                                    |
 | `yarn nx build docs`       | Builds the site into `dist/apps/docs`. Fails on a broken internal link or heading link.                 |
 | `yarn nx check-links docs` | Checks the external links and fails on a dead one. It's not part of the build. Run it before a release. |
+| `yarn nx check-demos docs` | Fails when a how-to or reference page neither shows nor links a demo. CI runs it.                       |
 
 Stop the dev server before you build. Both write to `apps/docs/.docusaurus`.
+
+The dev server embeds demos from the demos app's dev server at `localhost:4300`, so run `yarn nx serve demos` next to it to see them. Set `DEMOS_URL` to load them from somewhere else, like `DEMOS_URL=https://www.rx-angular.io/demos/`. The built site loads them from `/demos/`.
 
 ## Where pages live
 
@@ -116,6 +119,18 @@ tags: [isr, guides]
 | `package`          | yes             | `state`, `template`, `cdk`, `isr`, `eslint-plugin` or `rebundle`. Start here, tutorials and concepts use `_site`. |
 | `tags`             | no              | Package names plus `guides`, `api-reference`, `examples`, `migration` or `tooling`.                               |
 | `id`               | `index.md` only | `overview`                                                                                                        |
+| `demo`             | no              | `none # <reason>` on a how-to or reference page with nothing to run, like a testing guide. See [Demos](#demos).   |
+
+## Demos
+
+Every how-to and reference page shows or links a demo, in a `## Demo` section before `## See also`. The demos are listed in `src/data/demos.ts`. A demo with a `route` runs in the demos app (`apps/demos`); one with only a `source` links example code that can't run in a browser, like an SSR app or the tests of an ESLint rule.
+
+- `<Demo id="rx-let-basic" />` embeds a demo in the page, in the page's color mode, with links to open it in the demos app and to its source. A source-only demo shows its source link.
+- `<DemoLinks ids={['rx-let-scoping', 'rx-let-error-handling']} />` lists more demos as links.
+
+Embed one demo per page, and list the others. To add a demo, add its component and route to `apps/demos`, then its entry to `src/data/demos.ts`. Embedded, the demos app shows only the routed demo, so a demo can't depend on the app shell: provide what it injects, like its own `RxState`.
+
+A page with nothing to run sets `demo: none` in its front matter, with the reason in a comment.
 
 ## Legacy pages
 

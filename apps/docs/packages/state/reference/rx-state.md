@@ -117,7 +117,7 @@ export class MovieListComponent {
 `rxState()` bridges reactive sources into signals for the template:
 
 - `state.signal('key')`: read one key as a `Signal`.
-- `state.computed((s) => s.a + s.b)`: derive a `Signal` from multiple keys.
+- `state.computed((s) => s.a() + s.b())`: derive a `Signal` from multiple keys; each key of `s` is a `Signal`.
 - `state.computedFrom(map(...), filter(...))`: derive a `Signal` through RxJS operators.
 - `connect('key', someSignal)`: write a `Signal` source into state.
 
@@ -149,6 +149,14 @@ providers: [
   ),
 ];
 ```
+
+## Demo
+
+<Demo id="rx-state" />
+
+More demos:
+
+<DemoLinks ids={['state-selections', 'rx-state-class']} />
 
 ## See also
 

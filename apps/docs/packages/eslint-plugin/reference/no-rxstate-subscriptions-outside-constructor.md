@@ -118,3 +118,7 @@ class OkComponent {
 ## Why
 
 The RxState-discipline rationale (set subscriptions up once at initialization) belongs to the [RxState reactive discipline & effects](/docs/concepts/rxstate-discipline-and-effects) concept.
+
+## Test cases
+
+<Demo id="eslint-no-rxstate-subscriptions-outside-constructor" />

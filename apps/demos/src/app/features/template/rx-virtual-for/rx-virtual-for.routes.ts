@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const RX_VIRTUAL_FOR_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'showcase',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/essentials.component').then(
+        (m) => m.VirtualForEssentialsComponent,
+      ),
   },
   {
     path: 'showcase',

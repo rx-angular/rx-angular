@@ -134,6 +134,14 @@ export class AppComponent {
 }
 ```
 
+## Example
+
+<Demo id="ssr-hydration-tracker" />
+
+More examples:
+
+<DemoLinks ids={['ssr-hydration']} />
+
 ## See also
 
 - How-to: [Track when the app is fully hydrated](../how-to/track-app-hydration.md)

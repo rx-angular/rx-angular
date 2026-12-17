@@ -70,3 +70,7 @@ const clone = cloneDeep(orig);
 ## Why
 
 The immutability rationale (why cheap, native cloning of serializable state is preferred) belongs to the [immutability & serializable state](/docs/concepts/immutability-and-serializable-state) concept.
+
+## Test cases
+
+<Demo id="eslint-prefer-no-lodash-clone-deep" />

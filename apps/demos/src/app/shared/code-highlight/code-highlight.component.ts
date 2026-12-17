@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { createHighlighter, type Highlighter } from 'shiki';
+import { EMBEDDED } from '../embed';
 
 /**
  * Lazily-created, app-wide singleton highlighter. Shiki loads its WASM engine
@@ -41,6 +42,7 @@ function escapeHtml(value: string): string {
  * <rxa-code title="my.component.ts" [code]="exampleCode" />
  * ```
  * `lang` defaults to `angular-ts`; pass `angular-html` for template snippets.
+ * Embedded in a docs page, a block with a title starts collapsed.
  */
 @Component({
   selector: 'rxa-code',
@@ -52,12 +54,26 @@ function escapeHtml(value: string): string {
       @if (title()) {
         <figcaption class="rxa-code__bar">
           <span class="rxa-code__title">{{ title() }}</span>
-          <button type="button" class="rxa-code__copy" (click)="copy()">
-            {{ copied() ? '✓ Copied' : 'Copy' }}
-          </button>
+          <span class="rxa-code__actions">
+            @if (embedded) {
+              <button
+                type="button"
+                class="rxa-code__copy"
+                [attr.aria-expanded]="expanded()"
+                (click)="expanded.set(!expanded())"
+              >
+                {{ expanded() ? 'Hide code' : 'Show code' }}
+              </button>
+            }
+            <button type="button" class="rxa-code__copy" (click)="copy()">
+              {{ copied() ? '✓ Copied' : 'Copy' }}
+            </button>
+          </span>
         </figcaption>
       }
-      <div class="rxa-code__body" [innerHTML]="html()"></div>
+      @if (expanded() || !title()) {
+        <div class="rxa-code__body" [innerHTML]="html()"></div>
+      }
     </figure>
   `,
   styles: [
@@ -72,6 +88,7 @@ function escapeHtml(value: string): string {
       }
       .rxa-code__bar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
@@ -85,6 +102,16 @@ function escapeHtml(value: string): string {
         font-weight: 600;
         color: #adbac7;
         letter-spacing: 0.02em;
+        /* a long file name moves the buttons to the next line; only a name
+           wider than the whole bar breaks, and it is never cut short */
+        min-width: 0;
+        overflow-wrap: break-word;
+      }
+      .rxa-code__actions {
+        display: flex;
+        margin-left: auto;
+        flex-shrink: 0;
+        gap: 0.4rem;
       }
       .rxa-code__copy {
         font-family: var(--rxa-font);
@@ -94,7 +121,9 @@ function escapeHtml(value: string): string {
         background: transparent;
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: var(--rxa-radius-sm);
+        min-height: 28px;
         padding: 0.2rem 0.6rem;
+        white-space: nowrap;
         cursor: pointer;
         transition:
           background-color 0.15s ease,
@@ -103,6 +132,15 @@ function escapeHtml(value: string): string {
       .rxa-code__copy:hover {
         background: rgba(255, 255, 255, 0.1);
         color: #fff;
+      }
+      .rxa-code__copy:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      @media (pointer: coarse) {
+        .rxa-code__copy {
+          min-height: 44px;
+        }
       }
       .rxa-code__body pre.shiki {
         margin: 0;
@@ -134,6 +172,12 @@ export class CodeHighlightComponent {
 
   protected readonly html = signal<SafeHtml>('');
   protected readonly copied = signal(false);
+  /**
+   * Embedded in a docs page, which explains the code around the demo, a
+   * titled block starts collapsed so the demo itself stays in view.
+   */
+  protected readonly embedded = inject(EMBEDDED);
+  protected readonly expanded = signal(!this.embedded);
 
   constructor() {
     effect(() => {

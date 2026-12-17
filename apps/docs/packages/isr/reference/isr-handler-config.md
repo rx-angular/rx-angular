@@ -178,6 +178,10 @@ type ModifyHtmlCallbackFn = (req: Request, html: string, revalidateTime?: number
 
 ---
 
+## Example
+
+<Demo id="isr-server" />
+
 ## See also
 
 - API reference: [`@rx-angular/isr` API](./api.md)

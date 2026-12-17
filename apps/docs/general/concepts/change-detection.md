@@ -141,6 +141,10 @@ does Angular over-render" hub:
 - Tutorial: Render a large live list without jank (T2)
 - Tutorial: Loading / error / empty states the reactive way (T4)
 
+## Demos
+
+<DemoLinks ids={['concept-view-vs-embedded-view', 'concept-nested-vs-injected', 'concept-passing-values', 'concept-projected-views']} />
+
 ## See also
 
 - [Zoneless & how Zone.js affected change detection](./zoneless-and-zonejs-change-detection.md)

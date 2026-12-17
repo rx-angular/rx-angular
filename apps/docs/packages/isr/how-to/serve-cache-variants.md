@@ -4,6 +4,7 @@ package: isr
 sidebar_label: 'Serve cache variants'
 sidebar_position: 3
 tags: [isr, guides]
+demo: none # the example app does not cover this; the steps above are the complete example
 ---
 
 # How to serve cache variants

@@ -146,6 +146,14 @@ const abort = strategyProvider.scheduleCD(this.cdRef, { afterCD: () => finalize(
 abort.abort();
 ```
 
+## Demo
+
+<Demo id="cdk-strategy-provider" />
+
+The same strategies rendering templates:
+
+<DemoLinks ids={['strategies-essentials', 'strategies-comparison']} />
+
 ## See also
 
 - Reference: [Concurrent strategies](./concurrent-strategies.md): names, priorities, render deadlines

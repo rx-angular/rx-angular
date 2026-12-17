@@ -84,3 +84,11 @@ function toggle<T extends object>(object: T, key: OnlyKeysOfSpecificType<T, bool
 #### key
 
 ###### typeof: OnlyKeysOfSpecificType&#60;T, boolean&#62;
+
+## Demo
+
+<Demo id="cdk-toggle" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

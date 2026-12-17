@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const VIRTUAL_VIEW_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'basic-example',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/virtual-view-essentials.component').then(
+        (m) => m.VirtualViewEssentialsComponent,
+      ),
   },
   {
     path: 'basic-example',

@@ -167,6 +167,14 @@ Wire `@rx-angular/isr` into an existing Angular SSR application so that routes m
 
 Request a `revalidate`-enabled route twice. The first request server-renders and caches the page; the second request is served from the cache. With `enableLogging: true` the ISR logs show a cache hit, and the response returns without a fresh render.
 
+## Example
+
+<Demo id="isr-server" />
+
+More examples:
+
+<DemoLinks ids={['isr-routes', 'ssr-isr']} />
+
 ## See also
 
 - Reference: [`@rx-angular/isr` API](../reference/api.md): `ISRHandler`, `provideISR`, `isrHttpInterceptors`.

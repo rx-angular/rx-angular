@@ -176,6 +176,14 @@ responds to the source's phase because the phase now travels with the value.
   `@if`-chain, neither of which can express "which phase is the source in" as a
   first-class, typed outcome.
 
+## Demo
+
+<Demo id="rx-let-essentials" />
+
+More demos:
+
+<DemoLinks ids={['rx-let-error-handling', 'cdk-notifications']} />
+
 ## Next steps
 
 - Go deeper: [The reactive context](../concepts/reactive-context.md) explains the

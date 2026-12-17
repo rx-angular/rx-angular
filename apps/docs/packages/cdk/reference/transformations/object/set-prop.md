@@ -90,3 +90,11 @@ function setProp<T extends object, K extends keyof T>(object: T, key: K, value: 
 #### value
 
 ###### typeof: T[K]
+
+## Demo
+
+<Demo id="cdk-set-prop" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

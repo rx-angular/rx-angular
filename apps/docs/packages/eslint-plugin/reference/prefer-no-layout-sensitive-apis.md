@@ -74,3 +74,7 @@ el.addEventListener('click', () => {
 ## Why
 
 See [Understanding change detection in Angular](/docs/concepts/change-detection).
+
+## Test cases
+
+<Demo id="eslint-prefer-no-layout-sensitive-apis" />

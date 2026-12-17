@@ -128,3 +128,11 @@ function remove<T>(source: T[], scrap: Partial<T>[] | Partial<T>, compare?: Comp
 #### compare
 
 ###### typeof: ComparableData&#60;T&#62;
+
+## Demo
+
+<Demo id="cdk-remove" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

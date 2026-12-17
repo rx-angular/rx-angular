@@ -15,6 +15,20 @@ const ROUTES: Routes = [
       ),
   },
   {
+    path: 'selections',
+    loadComponent: () =>
+      import('./selections/selections.component').then(
+        (mod) => mod.SelectionsComponent,
+      ),
+  },
+  {
+    path: 'rx-state-class',
+    loadComponent: () =>
+      import('./rx-state-class/rx-state-class.component').then(
+        (mod) => mod.RxStateClassComponent,
+      ),
+  },
+  {
     path: 'rx-actions',
     loadChildren: () =>
       import('./rx-actions/rx-actions.routes').then((m) => m.RX_ACTIONS_ROUTES),

@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const RX_FOR_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'list-actions',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/rx-for-essentials.component').then(
+        (m) => m.RxForEssentialsComponent,
+      ),
   },
   {
     path: 'list-actions',

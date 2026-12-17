@@ -150,6 +150,10 @@ setValue(v: Observable<number> | number) {
 
 ---
 
+## Demo
+
+<Demo id="cdk-coercing" />
+
 ## See also
 
 - Task: [How to coerce reactive inputs](../how-to/coerce-reactive-inputs.md)

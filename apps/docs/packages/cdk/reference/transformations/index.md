@@ -47,6 +47,10 @@ npm install --save @rx-angular/cdk
 yarn add @rx-angular/cdk
 ```
 
+## Demo
+
+<Demo id="cdk-transformations" />
+
 ## See also
 
 - Array helpers: [`insert`](./array/insert.md), [`update`](./array/update.md), [`upsert`](./array/upsert.md), [`remove`](./array/remove.md), [`extract`](./array/extract.md), [`toDictionary`](./array/to-dictionary.md)

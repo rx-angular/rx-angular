@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const STRATEGIES_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'comparison',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/essentials.component').then(
+        (m) => m.StrategiesEssentialsComponent,
+      ),
   },
   {
     path: 'comparison',

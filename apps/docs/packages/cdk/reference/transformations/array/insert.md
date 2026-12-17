@@ -120,3 +120,11 @@ function insert<T>(source: T[], updates: T | T[]): T[];
 #### updates
 
 ###### typeof: T | T[]
+
+## Demo
+
+<Demo id="cdk-insert" />
+
+All the helpers side by side:
+
+<DemoLinks ids={['cdk-transformations']} />

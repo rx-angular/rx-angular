@@ -157,6 +157,14 @@ Builds a `complete`-phase notification.
 
 ---
 
+## Demo
+
+<Demo id="cdk-notifications" />
+
+More demos:
+
+<DemoLinks ids={['rx-let-error-handling']} />
+
 ## See also
 
 - Concept: [The reactive context](/docs/concepts/reactive-context)

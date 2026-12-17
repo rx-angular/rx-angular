@@ -140,6 +140,20 @@ correspond to your rendering should split into shorter tasks with input handling
 interleaved between them, and scrolling/clicking should stay responsive while the
 work completes.
 
+## Demos
+
+One-off work with `schedule()`:
+
+<Demo id="cdk-strategy-provider" />
+
+A large collection with `*rxFor`:
+
+<Demo id="strategies-essentials" />
+
+More demos:
+
+<DemoLinks ids={['strategies-comparison', 'strategies-pixel-priority']} />
+
 ## See also
 
 - Directive references:

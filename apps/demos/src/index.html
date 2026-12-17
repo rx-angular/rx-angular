@@ -13,6 +13,13 @@
       before Angular bootstraps and rewrites the URL back to the clean path so
       the router (PathLocationStrategy) resolves it. No-op during local dev.
     -->
+    <!--
+      Embedded demos. The docs site loads a demo inline from the app shell
+      itself, as <base>?demo=<route>&embed, never from a deep link: deep links
+      go through the 404 bounce above, whose single sessionStorage slot two
+      iframes on one page would overwrite. Rewrite the route into the URL
+      before Angular boots, and keep the other params (embed, theme).
+    -->
     <script>
       (function () {
         try {
@@ -22,6 +29,18 @@
             if (r.indexOf('/demos/') === 0) history.replaceState(null, '', r);
           }
         } catch (e) {}
+        var params = new URLSearchParams(location.search);
+        var demo = params.get('demo');
+        if (demo !== null) {
+          params.delete('demo');
+          var base = document.querySelector('base').getAttribute('href');
+          var query = params.toString().replace(/=(?=&|$)/g, '');
+          history.replaceState(
+            null,
+            '',
+            base + demo.replace(/^\/+/, '') + (query ? '?' + query : ''),
+          );
+        }
       })();
     </script>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
@@ -35,7 +54,6 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAI8C380tX89ecSgk-QlyKysjo03nUBQi4"></script>
   </head>
   <body>
     <rxa-root></rxa-root>

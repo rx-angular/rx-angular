@@ -20,9 +20,23 @@ const googleTrackingId = 'UA-180240379-1';
 
 const editUrl = `https://github.com/${organizationName}/${projectName}/edit/main/apps/docs`;
 
+/**
+ * Where the demos app runs, for the demos the docs embed and link. The site
+ * serves it at /demos/; `docusaurus start` uses its dev server (`nx serve
+ * demos`) instead. Set DEMOS_URL to point elsewhere.
+ */
+const demosUrl =
+  process.env.DEMOS_URL ??
+  (process.env.NODE_ENV === 'production'
+    ? '/demos/'
+    : 'http://localhost:4300/');
+
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
   baseUrl: '/',
+  customFields: {
+    demosUrl,
+  },
   favicon: 'img/logo.svg',
   /**
    * Even if you don't use internalization, you can use this field to set useful

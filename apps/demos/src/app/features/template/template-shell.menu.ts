@@ -13,6 +13,16 @@ export const TEMPLATE_MENU = [
   {
     label: '*rxIf',
     link: 'rx-if',
+    children: [
+      {
+        label: 'Essentials',
+        link: 'essentials',
+      },
+      {
+        label: 'Basic',
+        link: 'basic',
+      },
+    ],
   },
   {
     label: '*rxFor',
@@ -32,7 +42,20 @@ export const TEMPLATE_MENU = [
   {
     label: 'Virtual Views',
     link: 'virtual-view',
-    // children: VIRTUAL_VIEW_MENU_ITEMS,
+    children: [
+      {
+        label: 'Essentials',
+        link: 'essentials',
+      },
+      {
+        label: 'Where the templates go',
+        link: 'basic-example',
+      },
+      {
+        label: 'Movie grid',
+        link: 'cool-example',
+      },
+    ],
   },
   {
     label: 'Strategies',

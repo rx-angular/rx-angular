@@ -66,6 +66,10 @@ of({ age: 4, name: 'Hans' }, { age: 7, name: 'Sophie' }, { age: 5, name: 'Han So
 
 Signal graphs are already distinct-by-value: a `computed()` recomputes only when a read signal changes, so a component reading `state.signal(...)` / `computed(...)` does not need this operator. Keep `distinctUntilSomeChanged` for **RxJS pipelines** where you are gating an `Observable` on a subset of keys before it reaches state.
 
+## Demo
+
+<Demo id="state-selections" />
+
 ## See also
 
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local)

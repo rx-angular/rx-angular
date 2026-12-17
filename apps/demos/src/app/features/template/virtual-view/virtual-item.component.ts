@@ -4,19 +4,33 @@ import {
   RxVirtualViewPlaceholder,
 } from '@rx-angular/template/virtual-view';
 
+export interface Note {
+  id: number;
+  title: string;
+  text: string;
+}
+
+/**
+ * A note card that brings its own content and placeholder templates. The
+ * parent puts `rxVirtualView` on its host element.
+ */
 @Component({
-  selector: 'virtual-item',
-  template: `
-    <div class="content" *rxVirtualViewContent>
-      {{ item().content }}
-    </div>
-    <div class="content placeholder" *rxVirtualViewPlaceholder>
-      {{ item().content }}
-    </div>
-  `,
+  selector: 'rxa-vv-note',
+  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RxVirtualViewContent, RxVirtualViewPlaceholder],
+  template: `
+    <div class="note-content" *rxVirtualViewContent>
+      <strong>{{ note().title }}</strong>
+      <p>{{ note().text }}</p>
+    </div>
+    <div
+      class="note-placeholder"
+      aria-hidden="true"
+      *rxVirtualViewPlaceholder
+    ></div>
+  `,
 })
 export class VirtualItem {
-  item = input<{ id: number; content: string }>();
+  readonly note = input.required<Note>();
 }
