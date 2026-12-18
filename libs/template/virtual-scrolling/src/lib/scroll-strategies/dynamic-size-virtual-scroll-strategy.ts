@@ -11,7 +11,6 @@ import {
 import { coalesceWith } from '@rx-angular/cdk/coalescing';
 import {
   combineLatest,
-  EMPTY,
   merge,
   MonoTypeOperatorFunction,
   Observable,
@@ -21,7 +20,6 @@ import {
   Subscription,
 } from 'rxjs';
 import {
-  catchError,
   distinctUntilChanged,
   filter,
   map,
@@ -357,10 +355,6 @@ export class DynamicSizeVirtualScrollStrategy<
   /** @internal */
   private maintainVirtualItems(): void {
     const valueArray$ = this.viewRepeater!.values$.pipe(
-      // a source error reaches the ErrorHandler through rxVirtualFor's
-      // render(). Catch only that one here: an error thrown further down
-      // (e.g. by a trackBy function) must still be reported.
-      catchError(() => EMPTY),
       map((values) =>
         Array.isArray(values)
           ? values

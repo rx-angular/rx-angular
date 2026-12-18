@@ -8,6 +8,7 @@ import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
 import { MountResponse } from 'cypress/angular';
 import {
+  concat,
   config as rxjsConfig,
   defer,
   Observable,
@@ -180,9 +181,10 @@ export function expectItemOffset(id: number, offset: number) {
 
 /**
  * A source error has to reach the `ErrorHandler` exactly once. rxjs must not
- * report it as unhandled as well, which happens when any subscription to the
- * shared `values$` has no error callback. Catching the source error must not
- * hide other errors, e.g. one thrown by a `trackBy` function.
+ * report it as unhandled as well, which happens when a subscription without an
+ * error callback receives it: the scroll strategies subscribe to `values$`
+ * that way. Other errors, e.g. one thrown by a `trackBy` function, must still
+ * be reported.
  */
 export function describeSourceError(
   mountList: (
@@ -269,6 +271,46 @@ export function describeSourceError(
       mountList({ items: counted$ });
       expectReportedOnce(sourceError);
       cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('passes the error of a source that emits and fails right away to the ErrorHandler once', () => {
+      const sourceError = new Error('source failed');
+      const [counted$, counter] = countSubscriptions(
+        concat(
+          of(generateItems(100)),
+          throwError(() => sourceError),
+        ),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('stops listening to the source once rendering has stopped', () => {
+      const items$ = new Subject<Item[]>();
+      const trackByError = new Error('trackBy failed');
+      let failTrackBy = false;
+      mountList({
+        items: items$,
+        trackBy: (_, item) => {
+          if (failTrackBy) {
+            throw trackByError;
+          }
+          return item.id;
+        },
+      }).then(({ fixture }) => {
+        items$.next(generateItems(100));
+        fixture.detectChanges();
+      });
+      cy.get('@renderCallback').should('have.been.called');
+      cy.then(() => {
+        // an error while the items are compared stops the rendering for good
+        failTrackBy = true;
+        items$.next(generateItems(100));
+      });
+      cy.get('@handleError').should('have.been.calledWith', trackByError);
+      // nothing is left listening, so a later source error cannot get lost
+      cy.then(() => expect(items$.observed).to.eq(false));
     });
 
     it('reports an error thrown by trackBy for an item outside the rendered range', () => {

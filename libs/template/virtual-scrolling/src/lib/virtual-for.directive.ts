@@ -45,9 +45,11 @@ import {
 import {
   catchError,
   distinctUntilChanged,
+  filter,
+  finalize,
   ignoreElements,
   map,
-  share,
+  shareReplay,
   switchAll,
   switchMap,
   take,
@@ -79,6 +81,14 @@ import {
 declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || !!ngDevMode;
+
+/**
+ * An error of the source of `rxVirtualFor`, as a value of the stream that the
+ * directive shares with the scroll strategy and its render().
+ */
+class SourceError {
+  constructor(readonly error: unknown) {}
+}
 
 /**
  * A data source is anything that can be connected and disconnected, except for
@@ -610,23 +620,40 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback?: Subject<U>;
 
+  /** @internal Emits when render() has stopped. */
+  private readonly _renderStopped$ = new Subject<void>();
+
   /**
    * @internal
-   * Shared by this directive, its render() and the scroll strategy, which
-   * subscribe at different times. An error is kept and replayed to later
-   * subscribers instead of resetting the share: otherwise they would
-   * subscribe to the source again, which runs it once more and can turn a
-   * failed request into a success that nobody reports.
+   * The values of the source, or its error as a `SourceError`. Shared by this
+   * directive, the scroll strategy and render(), which subscribe at different
+   * times.
+   *
+   * The error travels as a value, because the share replays a value to the
+   * subscribers that come later. An error would reset the share instead: they
+   * would subscribe to the source again, which runs it once more and can turn
+   * a failed request into a success that nobody reports.
    */
-  readonly values$ = this.observables$.pipe(
+  private readonly source$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    share({
-      connector: () => new ReplaySubject<NgIterable<T> | null | undefined>(1),
-      resetOnError: false,
-      resetOnComplete: false,
-      resetOnRefCountZero: true,
-    }),
+    // render() passes a source error to the ErrorHandler. Once it has stopped,
+    // nothing would: stop listening, so a later source error cannot get lost.
+    takeUntil(this._renderStopped$),
+    catchError((error: unknown) => of(new SourceError(error))),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /**
+   * @internal
+   * The values of the source, for the scroll strategy. It never errors: a
+   * source error ends it, and render() passes that error to the ErrorHandler.
+   */
+  readonly values$ = this.source$.pipe(
+    filter(
+      (values): values is NgIterable<T> | null | undefined =>
+        !(values instanceof SourceError),
+    ),
   );
 
   /** @internal */
@@ -662,14 +689,8 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    this.values$.pipe(takeUntil(this._destroy$)).subscribe({
-      next: (values) => {
-        this.values = values;
-      },
-      // a source error reaches the ErrorHandler through render(). Nothing
-      // runs between values$ and this subscription, so the callback can't
-      // hide any other error.
-      error: () => undefined,
+    this.values$.pipe(takeUntil(this._destroy$)).subscribe((values) => {
+      this.values = values;
     });
     this.templateManager = createVirtualListTemplateManager({
       viewContainerRef: this.viewContainer,
@@ -681,7 +702,11 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     // let the scroll strategy initialize before
     Promise.resolve().then(() => {
       this.render()
-        .pipe(takeUntil(this._destroy$))
+        .pipe(
+          // render() only ends after an error, or with the directive
+          finalize(() => this._renderStopped$.next()),
+          takeUntil(this._destroy$),
+        )
         .subscribe((v) => {
           this._renderCallback?.next(v as U);
         });
@@ -714,14 +739,17 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private render() {
     let renderedRange: ListRange = { start: 0, end: 0 };
     return combineLatest<[T[], ListRange, RxStrategyCredentials]>([
-      this.values$.pipe(
-        map((values) =>
-          Array.isArray(values)
+      this.source$.pipe(
+        map((values) => {
+          if (values instanceof SourceError) {
+            throw values.error;
+          }
+          return Array.isArray(values)
             ? values
             : values != null
               ? Array.from(values)
-              : [],
-        ),
+              : [];
+        }),
       ),
       this.scrollStrategy.renderedRange$.pipe(
         distinctUntilChanged(
