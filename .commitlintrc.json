@@ -17,7 +17,8 @@
         "ci",
         "eslint-plugin",
         "isr",
-        "release"
+        "release",
+        "speculative-link"
       ]
     ],
     "type-empty": [2, "never"],
