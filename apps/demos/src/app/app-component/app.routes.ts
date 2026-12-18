@@ -28,6 +28,13 @@ export const ROUTES: Routes = [
       ),
   },
   {
+    path: 'speculative-link',
+    loadChildren: () =>
+      import('../features/speculative-link/speculative-link.routes').then(
+        (m) => m.SPECULATIVE_LINK_ROUTES,
+      ),
+  },
+  {
     path: 'cdk',
     loadChildren: () =>
       import('../features/cdk/cdk-shell.routes').then((m) => m.CDK_ROUTES),
