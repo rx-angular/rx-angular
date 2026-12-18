@@ -415,6 +415,71 @@ if (typeof setImmediate === 'function') {
   };
 }
 
+// The native task scheduler, where the browser has one (Chromium, Firefox).
+// https://developer.mozilla.org/docs/Web/API/Scheduler/postTask
+interface NativeScheduler {
+  postTask(
+    callback: () => void,
+    options: { priority: 'user-blocking' | 'user-visible' | 'background' },
+  ): Promise<unknown>;
+}
+
+let usePostTask = false;
+const scheduleWithDefaultHost = schedulePerformWorkUntilDeadline;
+
+/**
+ * Lets the work loop continue in a native `scheduler.postTask()` task instead
+ * of a `MessageChannel` message, where the browser supports it. The loop
+ * itself does not change: it still runs queued work until the frame budget is
+ * used, then yields. The browser only learns how urgent the queued work is, so
+ * it can run `userBlocking` work before other tasks and `low` or `idle` work
+ * after them.
+ *
+ * It applies to the whole page, like `forceFrameRate`.
+ */
+export function setPostTaskScheduling(enabled: boolean): void {
+  usePostTask = enabled;
+}
+
+/** The `scheduler.postTask` priority of the most urgent queued work. */
+function hostTaskPriority(): 'user-blocking' | 'user-visible' | 'background' {
+  const priority =
+    peek(taskQueue)?.priorityLevel ?? PriorityLevel.NormalPriority;
+  if (priority <= PriorityLevel.UserBlockingPriority) {
+    return 'user-blocking';
+  }
+  return priority === PriorityLevel.NormalPriority
+    ? 'user-visible'
+    : 'background';
+}
+
+function performWorkInPostTask() {
+  try {
+    performWorkUntilDeadline();
+  } catch (error) {
+    // A postTask callback that throws only rejects its promise. Report the
+    // error the way an error in a MessageChannel message is reported.
+    if (typeof ɵglobal.reportError === 'function') {
+      ɵglobal.reportError(error);
+    } else {
+      setTimeout(() => {
+        throw error;
+      });
+    }
+  }
+}
+
+schedulePerformWorkUntilDeadline = () => {
+  const nativeScheduler: NativeScheduler | undefined = ɵglobal.scheduler;
+  if (usePostTask && typeof nativeScheduler?.postTask === 'function') {
+    nativeScheduler.postTask(performWorkInPostTask, {
+      priority: hostTaskPriority(),
+    });
+  } else {
+    scheduleWithDefaultHost();
+  }
+};
+
 function requestHostCallback(callback) {
   scheduledHostCallback = callback;
   if (!isMessageLoopRunning) {
