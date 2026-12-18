@@ -160,6 +160,11 @@ const redirects = [
     from: '/docs/packages/state/how-to/pass-observables-directly',
     to: '/docs/packages/state/legacy/pass-observables-directly',
   },
+  {
+    // The index of the Legacy section, which has this one page.
+    from: '/docs/packages/state/legacy',
+    to: '/docs/packages/state/legacy/pass-observables-directly',
+  },
   ...withBare(
     '/docs/state/recipes/use-rxstate-as-global-state',
     '/docs/concepts/reactive-state-global-vs-local',

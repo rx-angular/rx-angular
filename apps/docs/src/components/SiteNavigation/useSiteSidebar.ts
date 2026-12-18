@@ -11,7 +11,9 @@ interface SiteNavigationData {
 
 /**
  * A menu that opens onto a single page is one click too many: show that page
- * as a plain link in its place.
+ * as a plain link in its place. A menu with a page of its own stays a menu,
+ * or that page would have no entry in the sidebar. So does a package, or the
+ * sidebar would lose its name.
  */
 const flattenSinglePageCategories = (items: PropSidebar): PropSidebar =>
   items.map((item): PropSidebarItem => {
@@ -19,7 +21,10 @@ const flattenSinglePageCategories = (items: PropSidebar): PropSidebar =>
       return item;
     }
     const children = flattenSinglePageCategories(item.items);
-    return children.length === 1 && children[0].type === 'link'
+    return !item.href &&
+      !item.customProps?.packageId &&
+      children.length === 1 &&
+      children[0].type === 'link'
       ? children[0]
       : { ...item, items: children };
   });
