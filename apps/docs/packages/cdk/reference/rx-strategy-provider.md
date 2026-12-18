@@ -157,5 +157,6 @@ The same strategies rendering templates:
 ## See also
 
 - Reference: [Concurrent strategies](./concurrent-strategies.md): names, priorities, render deadlines
+- Reference: [`rxScheduleTask`](./rx-schedule-task.md): schedules a single task without the service, with a delay and a cancel function
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
 - How-to: [Render heavy UI work without blocking the frame](/docs/packages/template/how-to/concurrent-rendering)

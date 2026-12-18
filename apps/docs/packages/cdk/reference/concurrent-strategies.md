@@ -144,5 +144,6 @@ More demos:
 ## See also
 
 - Reference: [`RxStrategyProvider`](./rx-strategy-provider.md), the service that schedules work against these strategies
+- Reference: [`rxScheduleTask`](./rx-schedule-task.md), the function that schedules a single task against these strategies
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
 - How-to: [Render heavy UI work without blocking the frame](/docs/packages/template/how-to/concurrent-rendering)

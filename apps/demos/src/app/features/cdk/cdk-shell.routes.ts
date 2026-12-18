@@ -21,6 +21,13 @@ export const CDK_ROUTES: Routes = [
       ),
   },
   {
+    path: 'schedule-task',
+    loadComponent: () =>
+      import('./schedule-task/schedule-task.component').then(
+        (mod) => mod.ScheduleTaskComponent,
+      ),
+  },
+  {
     path: 'coercing',
     loadComponent: () =>
       import('./coercing/coercing.component').then(

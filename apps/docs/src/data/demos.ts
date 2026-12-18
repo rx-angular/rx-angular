@@ -282,6 +282,12 @@ export const demos = {
     'cdk/strategy-provider',
     'cdk/strategy-provider',
   ),
+  'cdk-schedule-task': live(
+    'rxScheduleTask: priority, delay and cancel',
+    'cdk/schedule-task',
+    'cdk/schedule-task',
+    640,
+  ),
   'rx-state-class': live(
     'RxState class: connect, set, signal and hold',
     'state/rx-state-class',

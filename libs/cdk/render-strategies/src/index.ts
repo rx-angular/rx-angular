@@ -18,5 +18,7 @@ export type { RxRenderWork } from './lib/model';
 export type { RxNativeStrategies } from './lib/native-strategies';
 export { RX_NATIVE_STRATEGIES } from './lib/native-strategies';
 export { onStrategy } from './lib/onStrategy';
+export type { RxScheduleTaskOptions } from './lib/rx-schedule-task';
+export { rxScheduleTask } from './lib/rx-schedule-task';
 export { strategyHandling } from './lib/strategy-handling';
 export { RxStrategyProvider } from './lib/strategy-provider.service';
