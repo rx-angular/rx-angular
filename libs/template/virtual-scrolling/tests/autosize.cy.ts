@@ -2023,6 +2023,30 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
       expectAtBottomEdge(viewport, 99, 300);
     });
   });
+
+  it('drops a pending scrollToIndex when the items shrink below it', () => {
+    const items$ = new BehaviorSubject(generateItems(5));
+    mountAutoSize({
+      ...fixedSize,
+      // all items fit: no scroll event ends the pending scrollToIndex
+      containerHeight: 400,
+      items: items$,
+    }).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length', 5);
+      settled(viewport).then(() => {
+        viewport.scrollToIndex(3);
+        items$.next(generateItems(2));
+      });
+      cy.get('[data-cy=item]').should('have.length', 2);
+      settled(viewport).then(() => items$.next(generateItems(100)));
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 2);
+      settled(viewport).then(() => {
+        expect(viewport.getScrollTop(), 'scroll position').to.eq(0);
+      });
+    });
+  });
 });
 
 describe('layout integrity on range shift', () => {
