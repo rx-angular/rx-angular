@@ -34,7 +34,7 @@ import {
   Subject,
   Subscription,
 } from 'rxjs';
-import { shareReplay, switchAll, tap } from 'rxjs/operators';
+import { switchAll, tap } from 'rxjs/operators';
 import { RxForViewContext } from './for-view-context';
 import { injectReconciler } from './inject-reconciler';
 
@@ -428,11 +428,16 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback: Subject<any>;
 
-  /** @internal */
+  /**
+   * @internal
+   * Subscribed to once, by the reconciler. Keeps `values` in step through that
+   * subscription: a second one would see a source error the reconciler already
+   * passes to the ErrorHandler, and report it again as unhandled.
+   */
   private readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    shareReplay({ refCount: true, bufferSize: 1 }),
+    tap((values) => (this.values = values)),
   );
 
   /** @internal */
@@ -459,10 +464,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   ngOnInit() {
     this._subscription.add(
       this.reconciler({
-        // keep `values` in step through the reconciler's own subscription. A
-        // second subscription would see a source error the reconciler already
-        // passes to the ErrorHandler and report it again as unhandled.
-        values$: this.values$.pipe(tap((v) => (this.values = v))),
+        values$: this.values$,
         strategy$: this.strategy$,
         viewContainerRef: this.viewContainerRef,
         template: this.template,

@@ -231,6 +231,8 @@ describe('rxFor with observables', () => {
         expect(unhandledSpy).not.toHaveBeenCalled();
         expect(errorSpy).toHaveBeenCalledTimes(1);
         expect(errorSpy).toHaveBeenCalledWith(sourceError);
+        // the rendered items stay
+        expectText('1;2;');
       } finally {
         rxjsConfig.onUnhandledError = previousOnUnhandledError;
       }
@@ -263,7 +265,7 @@ describe('rxFor with observables', () => {
       }
     });
 
-    it('should unsubscribe from the source when rendering stops', async () => {
+    it('should unsubscribe from the source when rendering stops', () => {
       fixture = createTestComponent();
       errorHandler = createErrorHandler();
       const errorSpy = vi.spyOn(errorHandler, 'handleError');
