@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   EmbeddedViewRef,
+  ErrorHandler,
   inject,
   INJECTOR,
   input,
@@ -22,8 +23,14 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { finalize, NEVER, Observable, ReplaySubject } from 'rxjs';
-import { distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
+import { EMPTY, finalize, NEVER, Observable, ReplaySubject } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  map,
+  switchMap,
+  tap,
+} from 'rxjs/operators';
 import {
   _RxVirtualView,
   _RxVirtualViewContent,
@@ -92,6 +99,7 @@ export class RxVirtualView
   readonly #platform = inject(PLATFORM);
   readonly #injector = inject(INJECTOR);
   readonly #renderer = inject(Renderer2);
+  readonly #errorHandler = inject(ErrorHandler);
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)
@@ -452,32 +460,59 @@ export class RxVirtualView
     this.#visible$
       .pipe(
         distinctUntilChanged(),
-        switchMap((visible) => {
-          if (visible) {
-            if (this.#contentIsShown) {
-              return this.#measureShownContent ? this.#observeSize$() : NEVER;
-            }
-            return this.showContent$().pipe(
-              switchMap((view) => {
-                const resize$ = this.#observer!.observeElementSize(
-                  this.#elementRef.nativeElement,
-                  this.resizeObserverOptions(),
-                );
-                view.detectChanges();
-                return resize$;
-              }),
-              map(this.extractSize()),
-              tap(({ width, height }) => this.size.set({ width, height })),
-            );
-          }
-          return this.#placeholderVisible() ? NEVER : this.showPlaceholder$();
-        }),
+        switchMap((visible) =>
+          this.#renderForVisibility$(visible).pipe(
+            // A template that throws is reported, and this view keeps reacting
+            // to its visibility. Without this, the error ends the stream: the
+            // view would never switch between placeholder and content again.
+            catchError((error) => {
+              this.#errorHandler.handleError(error);
+              return EMPTY;
+            }),
+          ),
+        ),
         finalize(() => {
           this.#viewCache!.clear(this);
         }),
         takeUntilDestroyed(this.#destroyRef),
       )
       .subscribe();
+  }
+
+  #renderForVisibility$(visible: boolean): Observable<unknown> {
+    if (visible) {
+      if (this.#contentIsShown) {
+        return this.#measureShownContent ? this.#observeSize$() : NEVER;
+      }
+      return this.showContent$().pipe(
+        switchMap((view) => {
+          const resize$ = this.#observer!.observeElementSize(
+            this.#elementRef.nativeElement,
+            this.resizeObserverOptions(),
+          );
+          view.detectChanges();
+          return resize$;
+        }),
+        map(this.extractSize()),
+        tap(({ width, height }) => this.size.set({ width, height })),
+      );
+    }
+    return this.#placeholderVisible() ? NEVER : this.showPlaceholder$();
+  }
+
+  /**
+   * Schedules work on a render strategy. If the work throws, the returned
+   * stream errors with what it threw: the strategy provider reports it as an
+   * `[error, value]` tuple.
+   */
+  #schedule<R>(work: () => R, strategy: RxStrategyNames<string>) {
+    return this.#strategyProvider
+      .schedule(work, { scope: this, strategy })
+      .pipe(
+        catchError((e) => {
+          throw Array.isArray(e) && e.length === 2 ? e[0] : e;
+        }),
+      );
   }
 
   #observeSize$() {
@@ -510,36 +545,33 @@ export class RxVirtualView
    * @private
    */
   private showContent$(): Observable<EmbeddedViewRef<unknown>> {
-    return this.#strategyProvider.schedule(
-      () => {
-        this.#contentIsShown = true;
-        this.#renderedContent = this.#content();
-        this.#placeholderVisible.set(false);
-        const placeHolder = this.#content()!.viewContainerRef.detach();
-        if (this.cacheEnabled() && placeHolder) {
-          this.#viewCache!.storePlaceholder(this, placeHolder);
-        } else if (!this.cacheEnabled() && placeHolder) {
-          placeHolder.destroy();
-        }
-        const viewContainerRef = this.#content()!.viewContainerRef;
-        const cachedContent = this.#viewCache!.getContent(this) as
-          | EmbeddedViewRef<unknown>
-          | undefined;
-        if (cachedContent) {
-          viewContainerRef.insert(cachedContent);
-        }
-        // Created through the container, so Angular still claims server DOM
-        // that is left in it for this template.
-        const contentTpl =
-          cachedContent ??
-          viewContainerRef.createEmbeddedView(this.#content()!.templateRef);
-        placeHolder?.detectChanges();
-        this.#markServerContent();
-        this.visibilityChanged.emit({ content: true, placeholder: false });
-        return contentTpl;
-      },
-      { scope: this, strategy: this.contentStrategy() },
-    );
+    return this.#schedule(() => {
+      this.#contentIsShown = true;
+      this.#renderedContent = this.#content();
+      this.#placeholderVisible.set(false);
+      const placeHolder = this.#content()!.viewContainerRef.detach();
+      if (this.cacheEnabled() && placeHolder) {
+        this.#viewCache!.storePlaceholder(this, placeHolder);
+      } else if (!this.cacheEnabled() && placeHolder) {
+        placeHolder.destroy();
+      }
+      const viewContainerRef = this.#content()!.viewContainerRef;
+      const cachedContent = this.#viewCache!.getContent(this) as
+        | EmbeddedViewRef<unknown>
+        | undefined;
+      if (cachedContent) {
+        viewContainerRef.insert(cachedContent);
+      }
+      // Created through the container, so Angular still claims server DOM
+      // that is left in it for this template.
+      const contentTpl =
+        cachedContent ??
+        viewContainerRef.createEmbeddedView(this.#content()!.templateRef);
+      placeHolder?.detectChanges();
+      this.#markServerContent();
+      this.visibilityChanged.emit({ content: true, placeholder: false });
+      return contentTpl;
+    }, this.contentStrategy());
   }
 
   /**
@@ -547,10 +579,10 @@ export class RxVirtualView
    * @private
    */
   private showPlaceholder$() {
-    return this.#strategyProvider.schedule(() => this.renderPlaceholder(), {
-      scope: this,
-      strategy: this.placeholderStrategy(),
-    });
+    return this.#schedule(
+      () => this.renderPlaceholder(),
+      this.placeholderStrategy(),
+    );
   }
 
   /**
