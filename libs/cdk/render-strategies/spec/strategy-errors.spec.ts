@@ -69,4 +69,37 @@ describe('strategy error handling', () => {
       await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(1));
     });
   });
+
+  describe.each(Object.entries(RX_CONCURRENT_STRATEGIES))(
+    '%s',
+    (_, strategy) => {
+      afterEach(() => vi.restoreAllMocks());
+
+      it('should keep coalescing a render that the error callback schedules on the same scope', async () => {
+        const scope = {};
+        const recover = vi.fn();
+        const add = vi.spyOn(coalescingManager, 'add');
+        const remove = vi.spyOn(coalescingManager, 'remove');
+
+        onStrategy(
+          1,
+          strategy,
+          () => {
+            throw new Error('render error');
+          },
+          { scope },
+        ).subscribe({
+          // runs before the failed render is torn down
+          error: () => onStrategy(2, strategy, recover, { scope }).subscribe(),
+        });
+
+        await vi.waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
+        // Each render releases the scope once. A second release by the failed
+        // render would have dropped the scope while the recovery was pending.
+        expect(add).toHaveBeenCalledTimes(2);
+        expect(remove).toHaveBeenCalledTimes(2);
+        expect(coalescingManager.isCoalescing(scope)).toBe(false);
+      });
+    },
+  );
 });

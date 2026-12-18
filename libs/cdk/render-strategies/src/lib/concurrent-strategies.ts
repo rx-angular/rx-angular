@@ -108,6 +108,17 @@ function scheduleOnQueue<T>(
       switchMap((v) =>
         new Observable<T>((subscriber) => {
           coalescingManager.add(scope);
+          // Release the scope once per task. The work releases it, and so does
+          // the teardown that follows: a second release would undo the `add`
+          // of a render that an error or next callback scheduled on the same
+          // scope in between, and that render would no longer coalesce.
+          let released = false;
+          const release = () => {
+            if (!released) {
+              released = true;
+              coalescingManager.remove(scope);
+            }
+          };
           const task = scheduleCallback(
             options.priority,
             () => {
@@ -123,7 +134,7 @@ function scheduleOnQueue<T>(
                 failed = true;
                 error = e;
               } finally {
-                coalescingManager.remove(scope);
+                release();
               }
               if (failed) {
                 subscriber.error(error);
@@ -134,7 +145,7 @@ function scheduleOnQueue<T>(
             { delay: options.delay, ngZone: options.ngZone },
           );
           return () => {
-            coalescingManager.remove(scope);
+            release();
             cancelCallback(task);
           };
         }).pipe(mapTo(v)),

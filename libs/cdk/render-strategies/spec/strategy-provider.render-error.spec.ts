@@ -11,6 +11,7 @@ import { provideRxRenderStrategies } from '../src/lib/config';
 import { RxStrategyProvider } from '../src/lib/strategy-provider.service';
 
 const renderError = new Error('render error');
+const renderErrorText = 'render error as text';
 
 @Component({
   selector: 'rx-schedule-cd-render-error',
@@ -27,9 +28,17 @@ class RenderErrorComponent {
     this.strategyProvider.scheduleCD(this.cdRef, { strategy: 'normal' });
   }
 
+  setWithoutOptions(value: string): void {
+    this.value = value;
+    this.strategyProvider.scheduleCD(this.cdRef);
+  }
+
   label(value: string): string {
     if (value === 'b') {
       throw renderError;
+    }
+    if (value === 'text') {
+      throw renderErrorText;
     }
     return `${value}$`;
   }
@@ -72,6 +81,29 @@ describe('RxStrategyProvider#scheduleCD render errors', () => {
     await vi.waitFor(() => expect(text()).toBe('c$'));
 
     expect(handleError).toHaveBeenCalledTimes(1);
+    expect(unhandledErrors).toEqual([]);
+  });
+
+  it('should work without options', async () => {
+    const text = () => fixture.nativeElement.textContent;
+    fixture.detectChanges();
+
+    fixture.componentInstance.setWithoutOptions('c');
+    await vi.waitFor(() => expect(text()).toBe('c$'));
+
+    fixture.componentInstance.setWithoutOptions('b');
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+    expect(handleError).toHaveBeenCalledWith(renderError);
+    expect(unhandledErrors).toEqual([]);
+  });
+
+  it('should report a thrown value that is not an Error as it was thrown', async () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.set('text');
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+
+    expect(handleError).toHaveBeenCalledWith(renderErrorText);
     expect(unhandledErrors).toEqual([]);
   });
 });

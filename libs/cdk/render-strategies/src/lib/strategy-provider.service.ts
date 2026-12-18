@@ -266,13 +266,11 @@ export class RxStrategyProvider<T extends string = string> {
       .pipe(takeUntil(fromEvent(abC.signal, 'abort')))
       .subscribe({
         // Nobody else subscribes to this stream: report a failed change
-        // detection like the template directives do, with the original error
-        // instead of the `[error, value]` tuple of `onStrategy`.
+        // detection like the template directives do, with what the work threw
+        // instead of the `[error, value]` tuple of `onStrategy`. Every error
+        // of this stream is such a tuple, whatever was thrown.
         error: (e) => {
-          const error =
-            Array.isArray(e) && e.length === 2 && e[0] instanceof Error
-              ? e[0]
-              : e;
+          const error = Array.isArray(e) && e.length === 2 ? e[0] : e;
           const errorHandler = this.injector?.get(ErrorHandler, null);
           if (errorHandler) {
             errorHandler.handleError(error);
