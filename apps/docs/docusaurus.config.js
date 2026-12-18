@@ -180,7 +180,7 @@ module.exports = {
           alt: 'RxAngular',
           src: 'img/logo.svg',
         },
-        // Docs, Learn, Concepts, Blog and Demos live in the sidebar (see
+        // Docs, Learn, Concepts and Demos live in the sidebar (see
         // plugins/site-navigation.js), so every page is one click away.
         items: [
           {

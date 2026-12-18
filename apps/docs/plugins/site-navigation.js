@@ -42,8 +42,9 @@ const currentSidebar = (content, sidebarId) => {
 };
 
 /**
- * One sidebar for the whole site: Start here, Learn, Concepts, every package
- * with its full tree, then Blog and Demos. Each package's own sidebar is a
+ * One sidebar for the whole site: Start here, Learn, Concepts, Demos, then
+ * every package with its full tree. The blog is linked from the footer only.
+ * Each package's own sidebar is a
  * separate docs instance, so this plugin joins them after all content is
  * loaded and hands the tree to the theme as global data. The theme swaps in the
  * sidebar of the version being read for the package being read (see
@@ -79,10 +80,6 @@ module.exports = function siteNavigationPlugin() {
           ...currentSidebar(general, 'startHere'),
           ...currentSidebar(general, 'learn'),
           ...currentSidebar(general, 'concepts'),
-          sectionTitle('Packages'),
-          ...packages,
-          sectionTitle('More'),
-          { type: 'link', label: 'Blog', href: '/blog' },
           {
             // `pathname://` links to the Angular demos app (served from the
             // same Pages deployment at /demos/) as a full-page navigation.
@@ -90,6 +87,8 @@ module.exports = function siteNavigationPlugin() {
             label: 'Demos',
             href: 'pathname:///demos/',
           },
+          sectionTitle('Packages'),
+          ...packages,
         ],
       });
     },

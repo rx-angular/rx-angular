@@ -8,8 +8,8 @@ import { useSiteSidebar } from '@site/src/components/SiteNavigation/useSiteSideb
 type Props = WrapperProps<typeof DocSidebarType>;
 
 /**
- * Shows the whole site in the sidebar (every package, Learn, Concepts, Blog,
- * Demos) instead of only the sidebar of the section being read. The package
+ * Shows the whole site in the sidebar (every package, Learn, Concepts, Demos)
+ * instead of only the sidebar of the section being read. The package
  * being read keeps the sidebar of the version being read.
  */
 export default function DocSidebarWrapper(props: Props): React.ReactNode {
