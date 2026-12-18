@@ -246,6 +246,8 @@ export function describeSourceError(
       cy.then(() => items$.error(sourceError));
       expectReportedOnce(sourceError);
       cy.then(() => expect(counter.subscriptions).to.eq(1));
+      // the items that were rendered before the error stay
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
     });
 
     it('passes a synchronous source error to the ErrorHandler once and subscribes to the source once', () => {

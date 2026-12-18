@@ -620,8 +620,12 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback?: Subject<U>;
 
-  /** @internal Emits when render() has stopped. */
-  private readonly _renderStopped$ = new Subject<void>();
+  /**
+   * @internal
+   * Emits when render() has stopped. It replays that, so a subscription to the
+   * source that only starts afterwards ends right away as well.
+   */
+  private readonly _renderStopped$ = new ReplaySubject<void>(1);
 
   /**
    * @internal
