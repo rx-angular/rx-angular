@@ -104,3 +104,10 @@ img[src$='img/logo.svg'] {
   padding-top: 0.75rem;
   border-top: 1px solid var(--ifm-color-emphasis-200);
 }
+
+/* Sidebar expand arrows: Infima draws the chevron at 2rem inside a 1.25rem
+   box, which looks oversized next to the labels. Fit it to the box. */
+.menu__caret::before,
+.menu__link--sublist-caret::after {
+  background-size: 1.25rem 1.25rem;
+}
