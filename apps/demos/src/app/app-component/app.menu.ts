@@ -1,30 +1,47 @@
+import { CDK_MENU } from '../features/cdk/cdk.menu';
 import { FUNDAMENTALS_MENU } from '../features/concepts/fundamentals.menu';
+import { INTEGRATIONS_MENU_ITEMS } from '../features/integrations/integrations-shell.menu';
+import { STATE_MENU } from '../features/state/state-shell.menu';
 import { TEMPLATE_MENU } from '../features/template/template-shell.menu';
 import { TUTORIALS_MENU } from '../features/tutorials/tutorials-shell.menu';
-import { INTEGRATIONS_MENU_ITEMS } from '../features/integrations/integrations-shell.menu';
-import { EXPERIMENTS_MENU as EXPERIMENTS_MENU_ITEMS } from '../features/experiments/experiments-shell.menu';
 // import { MENU_ITEMS as PERFORMANCE_MENU_ITEMS } from '../features/performance/performance-shell.menu';
 
 export const MENU_ITEMS = [
   {
-    label: '🧰 Template',
+    label: 'Template',
     link: 'template',
-    children: TEMPLATE_MENU
+    icon: { matIcon: 'dashboard' },
+    children: TEMPLATE_MENU,
   },
   {
-    label: '🏁 Concepts',
+    label: 'State',
+    link: 'state',
+    icon: { matIcon: 'hub' },
+    children: STATE_MENU,
+  },
+  {
+    label: 'CDK',
+    link: 'cdk',
+    icon: { matIcon: 'build' },
+    children: CDK_MENU,
+  },
+  {
+    label: 'Concepts',
     link: 'concepts',
-    children: FUNDAMENTALS_MENU
+    icon: { matIcon: 'school' },
+    children: FUNDAMENTALS_MENU,
   },
   {
-    label: '📋 Tutorials',
+    label: 'Tutorials',
     link: 'tutorials',
-    children: TUTORIALS_MENU
+    icon: { matIcon: 'menu_book' },
+    children: TUTORIALS_MENU,
   },
   {
-    label: '🧮 Integrations',
+    label: 'Integrations',
     link: 'integrations',
-    children: INTEGRATIONS_MENU_ITEMS
+    icon: { matIcon: 'extension' },
+    children: INTEGRATIONS_MENU_ITEMS,
   },
   /* {
      label: '🔬 Experiments',

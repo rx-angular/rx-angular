@@ -1,4 +1,12 @@
-export { RxStateSetupFn, rxState } from './lib/rx-state';
+export {
+  provideRxStateConfig,
+  RX_ACCUMULATOR_FN,
+  RX_STATE_SCHEDULER,
+  withAccumulatorFn,
+  withScheduler,
+  withSyncScheduler,
+} from './lib/provide-rx-state-config';
+export { rxState, RxStateSetupFn } from './lib/rx-state';
 export {
   ProjectStateFn,
   ProjectStateReducer,

@@ -1,7 +1,8 @@
+import { JsonPipe } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
 import {
@@ -11,7 +12,7 @@ import {
   tick,
 } from '@angular/core/testing';
 import { RxNotificationKind } from '@rx-angular/cdk/notifications';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import {
   BehaviorSubject,
@@ -46,8 +47,8 @@ import { MockChangeDetectorRef } from './fixtures';
         value === undefined
           ? 'undefined'
           : value === null
-          ? 'null'
-          : (value | json)
+            ? 'null'
+            : (value | json)
       }}</ng-container
     >
 
@@ -55,6 +56,8 @@ import { MockChangeDetectorRef } from './fixtures';
     <ng-template #error>error</ng-template>
     <ng-template #suspense>suspense</ng-template>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RxLet, JsonPipe],
 })
 class LetDirectiveAllTemplatesTestComponent {
   value$: Observable<number> = of(1);
@@ -71,28 +74,23 @@ let nativeElement: HTMLElement;
 
 const setupTestComponent = () => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveAllTemplatesTestComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveAllTemplatesTestComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'urgent',
-          customStrategies: {
-            urgent: {
-              name: 'urgent',
-              work: (cdRef) => cdRef.detectChanges(),
-              behavior:
-                ({ work }) =>
-                (o$) =>
-                  o$.pipe(tap(() => work())),
-            },
+      provideRxRenderStrategies({
+        primaryStrategy: 'urgent',
+        customStrategies: {
+          urgent: {
+            name: 'urgent',
+            work: (cdRef) => cdRef.detectChanges(),
+            behavior:
+              ({ work }) =>
+              (o$) =>
+                o$.pipe(tap(() => work())),
           },
         },
-      },
+      }),
     ],
     teardown: { destroyAfterEach: true },
   });

@@ -7,6 +7,12 @@ import {
   TemplateRef,
   TrackByFunction,
 } from '@angular/core';
+import {
+  onStrategy,
+  RxStrategyCredentials,
+  RxStrategyNames,
+  strategyHandling,
+} from '@rx-angular/cdk/render-strategies';
 import { combineLatest, MonoTypeOperatorFunction, Observable, of } from 'rxjs';
 import {
   catchError,
@@ -15,12 +21,6 @@ import {
   switchMap,
   tap,
 } from 'rxjs/operators';
-import {
-  RxStrategyCredentials,
-  onStrategy,
-  strategyHandling,
-  RxStrategyNames,
-} from '@rx-angular/cdk/render-strategies';
 import {
   RxListViewComputedContext,
   RxListViewContext,
@@ -43,7 +43,7 @@ export interface RxListManager<T> {
 
 export function createListTemplateManager<
   T,
-  C extends RxListViewContext<T>
+  C extends RxListViewContext<T>,
 >(config: {
   renderSettings: RxRenderSettings;
   templateSettings: RxListTemplateSettings<T, C, RxListViewComputedContext> & {
@@ -92,20 +92,20 @@ export function createListTemplateManager<
       strategyHandling$.next(nextConfig);
     },
     render(
-      values$: Observable<NgIterable<T>>
+      values$: Observable<NgIterable<T>>,
     ): Observable<NgIterable<T> | null> {
       return values$.pipe(render());
     },
   };
 
-  function handleError() {
+  function handleError(keepPartiallyFinished: () => boolean = () => false) {
     return (o$) =>
       o$.pipe(
         catchError((err: Error) => {
-          partiallyFinished = false;
+          partiallyFinished = keepPartiallyFinished();
           errorHandler.handleError(err);
           return of(null);
-        })
+        }),
       );
   }
 
@@ -116,24 +116,30 @@ export function createListTemplateManager<
         strategyHandling$.strategy$.pipe(distinctUntilChanged()),
       ]).pipe(
         map(([iterable, strategy]) => {
-          const differ = getDiffer(iterable);
-          let changes: IterableChanges<T>;
-          if (differ) {
-            if (partiallyFinished) {
-              const currentIterable = [];
-              for (let i = 0, ilen = viewContainerRef.length; i < ilen; i++) {
-                const viewRef = <EmbeddedViewRef<C>>viewContainerRef.get(i);
-                currentIterable[i] = viewRef.context.$implicit;
+          try {
+            const differ = getDiffer(iterable);
+            let changes: IterableChanges<T>;
+            if (differ) {
+              if (partiallyFinished) {
+                const currentIterable = [];
+                for (let i = 0, ilen = viewContainerRef.length; i < ilen; i++) {
+                  const viewRef = <EmbeddedViewRef<C>>viewContainerRef.get(i);
+                  currentIterable[i] = viewRef.context.$implicit;
+                }
+                differ.diff(currentIterable);
               }
-              differ.diff(currentIterable);
+              changes = differ.diff(iterable);
             }
-            changes = differ.diff(iterable);
+            return {
+              changes,
+              iterable,
+              strategy,
+            };
+          } catch {
+            throw new Error(
+              `Error trying to diff '${iterable}'. Only arrays and iterables are allowed`,
+            );
           }
-          return {
-            changes,
-            iterable,
-            strategy,
-          };
         }),
         // Cancel old renders
         switchMap(({ changes, iterable, strategy }) => {
@@ -146,28 +152,31 @@ export function createListTemplateManager<
           const listChanges = listViewHandler.getListChanges(changes, items);
           changesArr = listChanges[0];
           const insertedOrRemoved = listChanges[1];
+          let changeFailed = false;
           const applyChanges$ = getObservablesFromChangesArray(
             changesArr,
             strategy,
-            items.length
+            items.length,
+            () => (changeFailed = true),
           );
           partiallyFinished = true;
           notifyParent = insertedOrRemoved && parent;
           return combineLatest(
-            applyChanges$.length > 0 ? applyChanges$ : [of(null)]
+            applyChanges$.length > 0 ? applyChanges$ : [of(null)],
           ).pipe(
-            tap(() => (partiallyFinished = false)),
+            // after a failed change, the next diff starts from the rendered views
+            tap(() => (partiallyFinished = changeFailed)),
             notifyAllParentsIfNeeded(
               injectingViewCdRef,
               strategy,
               () => notifyParent,
-              ngZone
+              ngZone,
             ),
-            handleError(),
-            map(() => iterable)
+            handleError(() => changeFailed),
+            map(() => iterable),
           );
         }),
-        handleError()
+        handleError(),
       );
   }
 
@@ -185,8 +194,9 @@ export function createListTemplateManager<
   function getObservablesFromChangesArray(
     changes: RxListTemplateChange<T>[],
     strategy: RxStrategyCredentials,
-    count: number
-  ): Observable<RxListTemplateChangeType>[] {
+    count: number,
+    onChangeError: () => void,
+  ): Observable<RxListTemplateChangeType | null>[] {
     return changes.length > 0
       ? changes.map((change) => {
           const payload = change[1];
@@ -203,7 +213,7 @@ export function createListTemplateManager<
                     payload[2],
                     payload[0],
                     payload[1],
-                    count
+                    count,
                   );
                   break;
                 case RxListTemplateChangeType.remove:
@@ -216,12 +226,18 @@ export function createListTemplateManager<
                   listViewHandler.updateUnchangedContext(
                     payload[0],
                     payload[1],
-                    count
+                    count,
                   );
                   break;
               }
             },
-            { ngZone }
+            { ngZone },
+          ).pipe(
+            catchError((err) => {
+              onChangeError();
+              errorHandler.handleError(err);
+              return of(null);
+            }),
           );
         })
       : [of(null)];

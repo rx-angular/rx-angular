@@ -5,12 +5,14 @@ import {
   EmbeddedViewRef,
   ErrorHandler,
   inject,
+  Injector,
   Input,
-  IterableDiffers,
+  isSignal,
   NgIterable,
   NgZone,
   OnDestroy,
   OnInit,
+  Signal,
   TemplateRef,
   TrackByFunction,
   ViewContainerRef,
@@ -19,16 +21,12 @@ import {
   coerceDistinctWith,
   coerceObservableWith,
 } from '@rx-angular/cdk/coercing';
+import { toObservableMicrotaskInternal } from '@rx-angular/cdk/internals/core';
 import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import {
-  createListTemplateManager,
-  RxListManager,
-  RxListViewComputedContext,
-} from '@rx-angular/cdk/template';
-
+import { RxListViewComputedContext } from '@rx-angular/cdk/template';
 import {
   isObservable,
   Observable,
@@ -36,8 +34,9 @@ import {
   Subject,
   Subscription,
 } from 'rxjs';
-import { shareReplay, switchAll } from 'rxjs/operators';
+import { switchAll, tap } from 'rxjs/operators';
 import { RxForViewContext } from './for-view-context';
+import { injectReconciler } from './inject-reconciler';
 
 /**
  * @description Will be provided through Terser global definitions by Angular CLI
@@ -60,7 +59,7 @@ declare const ngDevMode: boolean;
  * This technique enables non-blocking rendering of lists and can be referred to as `concurrent mode`.
  *
  * Read more about this in the [strategies
- * section](https://www.rx-angular.io/docs/template/api/rx-for-directive#rxfor-with-concurrent-strategies).
+ * section](https://www.rx-angular.io/docs/template/rx-for-directive#rxfor-with-concurrent-strategies).
  *
  * Furthermore, `RxFor` provides hooks to react to rendered items in form of a `renderCallback: Subject`.
  *
@@ -68,7 +67,7 @@ declare const ngDevMode: boolean;
  * and transparent for the developer.
  * Each instance of `RxFor` can be configured to render with different settings.
  *
- * Read more in the [official docs](https://www.rx-angular.io/docs/template/api/rx-for-directive)
+ * Read more in the [official docs](https://www.rx-angular.io/docs/template/rx-for-directive)
  *
  * @docsCategory RxFor
  * @docsPage RxFor
@@ -78,19 +77,15 @@ declare const ngDevMode: boolean;
   selector: '[rxFor][rxForOf]',
   standalone: true,
 })
-// eslint-disable-next-line @angular-eslint/directive-class-suffix
 export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   implements OnInit, DoCheck, OnDestroy
 {
-  /** @internal */
-  private iterableDiffers = inject(IterableDiffers);
   /** @internal */
   private cdRef = inject(ChangeDetectorRef);
   /** @internal */
   private ngZone = inject(NgZone);
   /** @internal */
-  private templateRef =
-    inject<TemplateRef<RxForViewContext<T, U>>>(TemplateRef);
+  private injector = inject(Injector);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
@@ -113,25 +108,35 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * </ng-container>
    *
    * @param { Observable<(U & NgIterable<T>) | undefined | null>
+   *       | Signal<(U & NgIterable<T>) | undefined | null>
    *       | (U & NgIterable<T>)
    *       | null
-   *       | undefined } potentialObservable
+   *       | undefined } potentialSignalOrObservable
    */
   @Input()
   set rxForOf(
-    potentialObservable:
+    potentialSignalOrObservable:
       | Observable<(U & NgIterable<T>) | undefined | null>
+      | Signal<(U & NgIterable<T>) | undefined | null>
       | (U & NgIterable<T>)
       | null
-      | undefined
+      | undefined,
   ) {
-    if (!isObservable(potentialObservable)) {
-      this.staticValue = potentialObservable;
+    if (isSignal(potentialSignalOrObservable)) {
+      this.staticValue = undefined;
+      this.renderStatic = false;
+      this.observables$.next(
+        toObservableMicrotaskInternal(potentialSignalOrObservable, {
+          injector: this.injector,
+        }),
+      );
+    } else if (!isObservable(potentialSignalOrObservable)) {
+      this.staticValue = potentialSignalOrObservable;
       this.renderStatic = true;
     } else {
       this.staticValue = undefined;
       this.renderStatic = false;
-      this.observables$.next(potentialObservable);
+      this.observables$.next(potentialSignalOrObservable);
     }
   }
 
@@ -151,13 +156,14 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * @description
    *
    * You can change the used `RenderStrategy` by using the `strategy` input of the `*rxFor`. It accepts
-   * an `Observable<RxStrategyNames>` or [`RxStrategyNames`](https://github.com/rx-angular/rx-angular/blob/b0630f69017cc1871d093e976006066d5f2005b9/libs/cdk/render-strategies/src/lib/model.ts#L52).
+   * an `Observable<RxStrategyNames>` or
+   *   [`RxStrategyNames`](https://github.com/rx-angular/rx-angular/blob/b0630f69017cc1871d093e976006066d5f2005b9/libs/cdk/render-strategies/src/lib/model.ts#L52).
    *
    * The default value for strategy is
    * [`normal`](https://www.rx-angular.io/docs/template/cdk/render-strategies/strategies/concurrent-strategies).
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/rx-for-directive#use-render-strategies-strategy).
+   * [official docs](https://www.rx-angular.io/docs/template/rx-for-directive#use-render-strategies-strategy).
    *
    * @example
    *
@@ -183,7 +189,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    */
   @Input()
   set rxForStrategy(
-    strategyName: RxStrategyNames | Observable<RxStrategyNames> | undefined
+    strategyName: RxStrategyNames | Observable<RxStrategyNames> | undefined,
   ) {
     this.strategyInput$.next(strategyName);
   }
@@ -204,7 +210,13 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * - `@ContentChildren`
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/rx-for-directive#local-strategies-and-view-content-queries-parent).
+   * [official
+   *   docs](https://www.rx-angular.io/docs/packages/template/how-to/tune-rendering-with-strategies).
+   *
+   * The resolved default is `false` (from `RX_RENDER_STRATEGIES_DEFAULTS.parent`);
+   * set `parent: true` only when you need parent change detection for view/content queries.
+   *
+   * @default false
    *
    * @example
    * \@Component({
@@ -228,6 +240,9 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * }
    *
    * @param {boolean} renderParent
+   *
+   * @deprecated this flag will be dropped soon, as it is no longer required when using signal based view & content
+   *   queries
    */
   @Input('rxForParent') renderParent = this.strategyProvider.config.parent;
 
@@ -235,12 +250,13 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * @description
    *
    * A flag to control whether *rxFor templates are created within `NgZone` or not.
-   * The default value is `true, `*rxFor` will create it's `EmbeddedViews` inside `NgZone`.
+   * The default value is `true`, so `*rxFor` will create its `EmbeddedViews` inside `NgZone`.
    *
    * Event listeners normally trigger zone. Especially high frequently events cause performance issues.
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/rx-for-directive#working-with-event-listeners-patchzone).
+   * [official
+   *   docs](https://www.rx-angular.io/docs/template/rx-for-directive#working-with-event-listeners-patchzone).
    *
    * @example
    * \@Component({
@@ -266,6 +282,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
    * @param {boolean} patchZone
    */
   @Input('rxForPatchZone') patchZone = this.strategyProvider.config.patchZone;
+
+  private defaultTrackBy: TrackByFunction<unknown> = (i, item) => item;
 
   /**
    * @description
@@ -334,12 +352,12 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
     ) {
       console.warn(
         `trackBy must be a function, but received ${JSON.stringify(
-          trackByFnOrKey
-        )}.`
+          trackByFnOrKey,
+        )}.`,
       );
     }
     if (trackByFnOrKey == null) {
-      this._trackBy = null;
+      this._trackBy = this.defaultTrackBy;
     } else {
       this._trackBy =
         typeof trackByFnOrKey !== 'function'
@@ -410,11 +428,14 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback: Subject<any>;
 
-  /** @internal */
+  /**
+   * @internal
+   * Not shared: the reconciler is its only subscriber.
+   */
   private readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    shareReplay({ refCount: true, bufferSize: 1 })
+    tap((values) => (this.values = values)),
   );
 
   /** @internal */
@@ -424,49 +445,43 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   private readonly strategy$ = this.strategyInput$.pipe(coerceDistinctWith());
 
   /** @internal */
-  private listManager: RxListManager<T>;
-
-  /** @internal */
   private _subscription = new Subscription();
 
   /** @internal */
-  _trackBy: TrackByFunction<T>;
+  _trackBy: TrackByFunction<T> = this.defaultTrackBy;
   /** @internal */
   _distinctBy = (a: T, b: T) => a === b;
 
+  private reconciler = injectReconciler();
+
+  constructor(
+    private readonly templateRef: TemplateRef<RxForViewContext<T, U>>,
+  ) {}
+
   /** @internal */
   ngOnInit() {
-    this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
-    this.listManager = createListTemplateManager<T, RxForViewContext<T>>({
-      iterableDiffers: this.iterableDiffers,
-      renderSettings: {
-        cdRef: this.cdRef,
-        strategies: this.strategyProvider.strategies as any, // TODO: move strategyProvider
-        defaultStrategyName: this.strategyProvider.primaryStrategy,
-        parent: !!this.renderParent,
-        patchZone: this.patchZone ? this.ngZone : false,
-        errorHandler: this.errorHandler,
-      },
-      templateSettings: {
+    this._subscription.add(
+      this.reconciler({
+        values$: this.values$,
+        strategy$: this.strategy$,
         viewContainerRef: this.viewContainerRef,
-        templateRef: this.template,
+        template: this.template,
+        strategyProvider: this.strategyProvider,
+        errorHandler: this.errorHandler,
+        cdRef: this.cdRef,
+        trackBy: this._trackBy,
         createViewContext: this.createViewContext.bind(this),
         updateViewContext: this.updateViewContext.bind(this),
-      },
-      trackBy: this._trackBy,
-    });
-    this.listManager.nextStrategy(this.strategy$);
-    this._subscription.add(
-      this.listManager
-        .render(this.values$)
-        .subscribe((v) => this._renderCallback?.next(v))
+        parent: !!this.renderParent,
+        patchZone: this.patchZone ? this.ngZone : undefined,
+      }).subscribe((values) => this._renderCallback?.next(values)),
     );
   }
 
   /** @internal */
   createViewContext(
     item: T,
-    computedContext: RxListViewComputedContext
+    computedContext: RxListViewComputedContext,
   ): RxForViewContext<T, U> {
     return new RxForViewContext<T, U>(item, this.values, computedContext);
   }
@@ -475,7 +490,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   updateViewContext(
     item: T,
     view: EmbeddedViewRef<RxForViewContext<T>>,
-    computedContext: RxListViewComputedContext
+    computedContext: RxListViewComputedContext,
   ): void {
     view.context.updateContext(computedContext);
     view.context.rxForOf = this.values;
@@ -496,11 +511,10 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   }
 
   /** @internal */
-  // eslint-disable-next-line @typescript-eslint/member-ordering
   static ngTemplateContextGuard<
     T,
     U extends NgIterable<T> = NgIterable<T>,
-    K = keyof T
+    K = keyof T,
   >(dir: RxFor<T, U>, ctx: any): ctx is RxForViewContext<T, U, K> {
     return true;
   }

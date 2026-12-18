@@ -1,18 +1,18 @@
-export {
-  CacheHandler,
+export type {
+  CacheData,
   CacheISRConfig,
   CacheISRConfig as ISROptions,
-  CacheData,
   RenderVariant,
   VariantRebuildItem,
 } from './cache-handler';
-
-export {
-  ISRHandlerConfig,
+export { CacheHandler } from './cache-handler';
+export type {
+  CacheKeyGeneratorFn,
   InvalidateConfig,
+  ISRHandlerConfig,
+  ModifyHtmlCallbackFn,
   RenderConfig,
-  ServeFromCacheConfig,
   RouteISRConfig,
+  ServeFromCacheConfig,
 } from './isr-handler-config';
-
-export { IsrServiceInterface, IsrState } from './isr-service.interface';
+export type { IsrServiceInterface, IsrState } from './isr-service.interface';

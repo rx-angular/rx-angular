@@ -1,6 +1,6 @@
-import 'jest-preset-angular/setup-jest'; // TODO: move this into test-setup when zone-config.spec is in its own lib
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   ElementRef,
@@ -13,20 +13,23 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
-import {
-  createListTemplateManager,
-  RxDefaultListViewContext,
-  RxListManager,
-  RxListViewComputedContext,
-  RxListViewContext,
-} from '@rx-angular/cdk/template';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { ReplaySubject } from 'rxjs';
+import {
+  createListTemplateManager,
+  RxListManager,
+} from '../src/lib/list-template-manager';
+import {
+  RxDefaultListViewContext,
+  RxListViewComputedContext,
+  RxListViewContext,
+} from '../src/lib/list-view-context';
 
 @Component({
   selector: 'rx-angular-error-test',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `{{ value }}`,
 })
 class ErrorTestComponent {
@@ -50,6 +53,8 @@ class ErrorTestComponent {
     </ng-template>
     <span #host></span>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [ErrorTestComponent],
 })
 class ListTemplateManagerSpecComponent implements AfterViewInit {
   @ViewChild('tmpl', { read: TemplateRef })
@@ -70,7 +75,7 @@ class ListTemplateManagerSpecComponent implements AfterViewInit {
     private eRef: ElementRef,
     private vcRef: ViewContainerRef,
     private strategyProvider: RxStrategyProvider,
-    public errorHandler: ErrorHandler
+    public errorHandler: ErrorHandler,
   ) {}
 
   ngAfterViewInit() {
@@ -104,7 +109,7 @@ class ListTemplateManagerSpecComponent implements AfterViewInit {
 /** @internal */
 const createViewContext = (
   item: any,
-  computedContext: RxListViewComputedContext
+  computedContext: RxListViewComputedContext,
 ): RxDefaultListViewContext<number> => {
   return new RxDefaultListViewContext<number>(item, computedContext);
 };
@@ -113,14 +118,14 @@ const createViewContext = (
 const updateViewContext = (
   item: number,
   view: EmbeddedViewRef<RxListViewContext<number>>,
-  computedContext: RxListViewComputedContext
+  computedContext: RxListViewComputedContext,
 ): void => {
   view.context.updateContext(computedContext);
   view.context.$implicit = item;
 };
 
 const customErrorHandler: ErrorHandler = {
-  handleError: jest.fn(),
+  handleError: vi.fn(),
 };
 
 let fixtureComponent: any;
@@ -134,16 +139,11 @@ let componentInstance: {
 let componentNativeElement: any;
 const setupListManagerComponent = (): void => {
   TestBed.configureTestingModule({
-    declarations: [ListTemplateManagerSpecComponent, ErrorTestComponent],
+    imports: [ListTemplateManagerSpecComponent],
     providers: [
       { provide: ErrorHandler, useValue: customErrorHandler },
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });
@@ -198,11 +198,8 @@ describe('list-manager', () => {
       fixtureComponent.detectChanges();
       const items = [2];
       componentInstance.values$.next(items);
-      try {
-        fixtureComponent.detectChanges();
-      } catch (e) {
-        expect(componentInstance.latestRenderedValue).toEqual(items);
-      }
+      fixtureComponent.detectChanges();
+      expect(componentInstance.latestRenderedValue).toEqual(items);
       expect(customErrorHandler.handleError).toHaveBeenCalled();
     });
 

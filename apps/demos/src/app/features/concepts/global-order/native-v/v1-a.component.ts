@@ -1,4 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';import { DataService } from '../shared/data.service';
+import { AsyncPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { VisualizerComponent } from '../../../../shared/debug-helper/visualizer/visualizer/visualizer.component';
+import { DataService } from '../shared/data.service';
+import { V1BComponent } from './v1-b.component';
 
 @Component({
   selector: 'rxa-v1-a',
@@ -6,23 +10,24 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';import { Data
     <rxa-visualizer>
       <div visualizerHeader>
         <h1>A<small>v1</small></h1>
-        <span>count: {{data.count$ | async}}</span>
+        <span>count: {{ data.count$ | async }}</span>
       </div>
       <div class="row w-100">
         <div class="col">
-          <rxa-v1-b [value]="data.count$" (valueChange)="data.increment($event)">
+          <rxa-v1-b
+            [value]="data.count$"
+            (valueChange)="data.increment($event)"
+          >
           </rxa-v1-b>
         </div>
-        <div class="col">
-        </div>
+        <div class="col"></div>
       </div>
     </rxa-visualizer>
   `,
-  host: { class: 'w-100' }, changeDetection: ChangeDetectionStrategy.OnPush
+  host: { class: 'w-100' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VisualizerComponent, V1BComponent, AsyncPipe],
 })
 export class V1AComponent {
-
-  constructor(public data: DataService) {
-  }
-
+  constructor(public data: DataService) {}
 }

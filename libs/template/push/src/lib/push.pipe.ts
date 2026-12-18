@@ -1,16 +1,17 @@
 import {
   ChangeDetectorRef,
+  ErrorHandler,
+  inject,
   NgZone,
   OnDestroy,
   Pipe,
   PipeTransform,
-  inject,
   untracked,
 } from '@angular/core';
 import {
+  createTemplateNotifier,
   RxNotification,
   RxNotificationKind,
-  createTemplateNotifier,
 } from '@rx-angular/cdk/notifications';
 import {
   RxStrategyNames,
@@ -18,6 +19,7 @@ import {
   strategyHandling,
 } from '@rx-angular/cdk/render-strategies';
 import {
+  EMPTY,
   MonoTypeOperatorFunction,
   NextObserver,
   Observable,
@@ -27,6 +29,7 @@ import {
   Unsubscribable,
 } from 'rxjs';
 import {
+  catchError,
   filter,
   shareReplay,
   skip,
@@ -91,9 +94,9 @@ export class RxPush implements PipeTransform, OnDestroy {
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
-  private cdRef = inject(ChangeDetectorRef);
-  /** @internal */
   private ngZone = inject(NgZone);
+  /** @internal */
+  private errorHandler = inject(ErrorHandler);
   /**
    * @internal
    * This is typed as `any` because the type cannot be inferred
@@ -107,36 +110,38 @@ export class RxPush implements PipeTransform, OnDestroy {
   private readonly templateObserver = createTemplateNotifier<any>();
   private readonly templateValues$ = this.templateObserver.values$.pipe(
     onlyValues(),
-    shareReplay({ bufferSize: 1, refCount: true })
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
   /** @internal */
   private readonly strategyHandler = strategyHandling(
     this.strategyProvider.primaryStrategy,
-    this.strategyProvider.strategies
+    this.strategyProvider.strategies,
   );
   /** @internal */
   private patchZone: false | NgZone;
   /** @internal */
   private _renderCallback: NextObserver<any>;
 
+  constructor(private cdRef: ChangeDetectorRef) {}
+
   transform<U>(
     potentialObservable: null,
     config?: RxStrategyNames | Observable<RxStrategyNames>,
-    renderCallback?: NextObserver<U>
+    renderCallback?: NextObserver<U>,
   ): null;
   transform<U>(
     potentialObservable: undefined,
     config?: RxStrategyNames | Observable<RxStrategyNames>,
-    renderCallback?: NextObserver<U>
+    renderCallback?: NextObserver<U>,
   ): undefined;
   transform<U>(
     potentialObservable: ObservableInput<U> | U,
     config?: RxStrategyNames | Observable<RxStrategyNames>,
-    renderCallback?: NextObserver<U>
+    renderCallback?: NextObserver<U>,
   ): U;
   transform<U>(
     potentialObservable: ObservableInput<U>,
-    config?: PushInput<U>
+    config?: PushInput<U>,
   ): U;
   transform<U>(
     potentialObservable: ObservableInput<U> | U | null | undefined,
@@ -145,7 +150,7 @@ export class RxPush implements PipeTransform, OnDestroy {
       | RxStrategyNames
       | Observable<RxStrategyNames>
       | undefined,
-    renderCallback?: NextObserver<U>
+    renderCallback?: NextObserver<U>,
   ): U | null | undefined {
     this._renderCallback = renderCallback;
     if (config) {
@@ -192,7 +197,7 @@ export class RxPush implements PipeTransform, OnDestroy {
     const setRenderedValue = untracked(() =>
       this.templateValues$.subscribe(({ value }) => {
         this.renderedValue = value;
-      })
+      }),
     );
     const render = untracked(() =>
       this.hasInitialValue(this.templateValues$)
@@ -207,11 +212,11 @@ export class RxPush implements PipeTransform, OnDestroy {
               this.render(scope),
               tap((v) => {
                 this._renderCallback?.next(v);
-              })
-            )
-          )
+              }),
+            ),
+          ),
         )
-        .subscribe()
+        .subscribe(),
     );
     sub.add(setRenderedValue);
     sub.add(render);
@@ -224,18 +229,26 @@ export class RxPush implements PipeTransform, OnDestroy {
       o$.pipe(
         withLatestFrom(this.strategyHandler.strategy$),
         switchMap(([notification, strategy]) =>
-          this.strategyProvider.schedule(
-            () => {
-              strategy.work(this.cdRef, scope);
-              return notification.value;
-            },
-            {
-              scope,
-              strategy: strategy.name,
-              patchZone: this.patchZone,
-            }
-          )
-        )
+          this.strategyProvider
+            .schedule(
+              () => {
+                strategy.work(this.cdRef, scope);
+                return notification.value;
+              },
+              {
+                scope,
+                strategy: strategy.name,
+                patchZone: this.patchZone,
+              },
+            )
+            .pipe(
+              // keep the pipe alive, so the next value still renders
+              catchError((e) => {
+                this.errorHandler.handleError(thrownByWork(e));
+                return EMPTY;
+              }),
+            ),
+        ),
       );
   }
 
@@ -268,9 +281,14 @@ function onlyValues<T>(): MonoTypeOperatorFunction<RxNotification<T>> {
       filter(
         (n) =>
           n.kind === RxNotificationKind.Suspense ||
-          n.kind === RxNotificationKind.Next
-      )
+          n.kind === RxNotificationKind.Next,
+      ),
     );
+}
+
+/** A failed work is reported as `[error, value]`. */
+function thrownByWork(e: unknown): unknown {
+  return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }
 
 function isRxComponentInput<U>(value: any): value is PushInput<U> {

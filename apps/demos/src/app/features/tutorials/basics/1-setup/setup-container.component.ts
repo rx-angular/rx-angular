@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatFormField } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { SetupStart } from './setup.start.component';
 
 @Component({
   selector: 'rxa-setup-container',
@@ -22,11 +25,12 @@ import { map } from 'rxjs/operators';
     </rxa-setup-start>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatFormField, MatInput, SetupStart],
 })
 export class SetupContainerComponent {
   refreshIntervalInput$ = new Subject<Event>();
   refreshInterval$ = this.refreshIntervalInput$.pipe(
-    map((e: any) => e.target.value)
+    map((e: any) => e.target.value),
   );
   listExpandedChange$ = new Subject<boolean>();
 }

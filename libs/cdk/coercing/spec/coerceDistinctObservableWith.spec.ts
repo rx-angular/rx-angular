@@ -1,3 +1,4 @@
+import { jestMatcher } from '@test-helpers/rx-angular';
 import {
   concatAll,
   exhaustAll,
@@ -7,16 +8,13 @@ import {
   take,
 } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
-
-import { jestMatcher } from '@test-helpers/rx-angular';
-
 import { coerceDistinctWith } from '../src/lib/coerceDistinctObservableWith';
 
 function createInputStream(
   cold: typeof TestScheduler.prototype.createColdObservable,
   marble: string,
   values: Record<string, any>,
-  inputHandler: Subject<string | Observable<string>>
+  inputHandler: Subject<string | Observable<string>>,
 ) {
   cold(marble, values)
     .pipe(take(Object.keys(values).length))

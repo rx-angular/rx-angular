@@ -1,11 +1,11 @@
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
 import { RxLet } from '../let.directive';
@@ -17,6 +17,8 @@ import { MockChangeDetectorRef } from './fixtures';
       value === undefined ? 'undefined' : value === null ? 'null' : value
     }}</ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RxLet],
 })
 class LetDirectiveTestComponent {
   value$: Observable<number> = of(42);
@@ -34,23 +36,16 @@ let componentNativeElement: any;
 
 const setupLetDirectiveTestComponent = (): void => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveTestComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveTestComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });
   fixtureLetDirectiveTestComponent = TestBed.createComponent(
-    LetDirectiveTestComponent
+    LetDirectiveTestComponent,
   );
   letDirectiveTestComponent =
     fixtureLetDirectiveTestComponent.componentInstance;
@@ -67,13 +62,14 @@ describe('LetDirective renderCallback', () => {
     expect(componentNativeElement).toBeDefined();
   });
 
-  it('should emit the latest value after rendering via renderCallback', (done) => {
-    letDirectiveTestComponent.renderCallback$.subscribe((renderedValue) => {
-      expect(renderedValue).toBe(42);
-      done();
-    });
-    letDirectiveTestComponent.value$ = new BehaviorSubject(42);
-    fixtureLetDirectiveTestComponent.detectChanges();
-    expect(componentNativeElement.textContent).toBe('42');
-  });
+  it('should emit the latest value after rendering via renderCallback', () =>
+    new Promise<void>((done) => {
+      letDirectiveTestComponent.renderCallback$.subscribe((renderedValue) => {
+        expect(renderedValue).toBe(42);
+        done();
+      });
+      letDirectiveTestComponent.value$ = new BehaviorSubject(42);
+      fixtureLetDirectiveTestComponent.detectChanges();
+      expect(componentNativeElement.textContent).toBe('42');
+    }));
 });

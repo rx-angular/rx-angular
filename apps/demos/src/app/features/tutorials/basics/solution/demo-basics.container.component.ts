@@ -1,28 +1,35 @@
+import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatFormField } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { Subject } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { DemoBasicsComponent } from './demo-basics.component';
 
 @Component({
   selector: 'rxa-demo-basics4-container',
   template: `
-      <h1>Solution</h1>
-      <br/>
-      <mat-form-field>
-          <label>RefreshInterval</label>
-          <input
-                  type="number"
-                  (input)="refreshIntervalInput$.next($event)"
-                  matInput
-          />
-      </mat-form-field>
+    <h1>Solution</h1>
+    <br />
+    <mat-form-field>
+      <label>RefreshInterval</label>
+      <input
+        type="number"
+        (input)="refreshIntervalInput$.next($event)"
+        matInput
+      />
+    </mat-form-field>
 
-      <rxa-demo-basics [refreshInterval]="refreshInterval$ | async"></rxa-demo-basics>
+    <rxa-demo-basics
+      [refreshInterval]="refreshInterval$ | async"
+    ></rxa-demo-basics>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatFormField, MatInput, DemoBasicsComponent, AsyncPipe],
 })
 export class DemoBasicsContainerComponent {
   refreshIntervalInput$ = new Subject<Event>();
   refreshInterval$ = this.refreshIntervalInput$.pipe(
-    map((e: any) => e.target.value)
+    map((e: any) => e.target.value),
   );
 }

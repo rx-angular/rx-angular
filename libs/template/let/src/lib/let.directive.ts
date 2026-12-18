@@ -3,17 +3,21 @@ import {
   Directive,
   ErrorHandler,
   inject,
+  Injector,
   Input,
+  isSignal,
   NgZone,
   OnChanges,
   OnDestroy,
   OnInit,
   Output,
+  Signal,
   SimpleChanges,
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
 import { coerceAllFactory } from '@rx-angular/cdk/coercing';
+import { toObservableMicrotaskInternal } from '@rx-angular/cdk/internals/core';
 import {
   createTemplateNotifier,
   RxNotification,
@@ -29,16 +33,16 @@ import {
   RxTemplateManager,
   RxViewContext,
 } from '@rx-angular/cdk/template';
-
 import {
   defer,
   merge,
   NEVER,
-  NextObserver,
+  type NextObserver,
   Observable,
   ObservableInput,
   ReplaySubject,
   Subject,
+  Subscribable,
   Subscription,
 } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
@@ -70,7 +74,7 @@ export interface RxLetViewContext<T> extends RxViewContext<T> {
  * * it leads to too many subscriptions in the template
  * * it is cumbersome to work with values in the template
  *
- * read more about the LetDirective in the [official docs](https://www.rx-angular.io/docs/template/api/let-directive)
+ * read more about the LetDirective in the [official docs](https://www.rx-angular.io/docs/template/let-directive)
  *
  * **Conclusion - Structural directives**
  *
@@ -94,17 +98,15 @@ export interface RxLetViewContext<T> extends RxViewContext<T> {
  * @publicApi
  */
 @Directive({ selector: '[rxLet]', standalone: true })
-// eslint-disable-next-line @angular-eslint/directive-class-suffix
 export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
   private cdRef = inject(ChangeDetectorRef);
+
+  private injector = inject(Injector);
   /** @internal */
   private ngZone = inject(NgZone);
-  /** @internal */
-  private nextTemplateRef =
-    inject<TemplateRef<RxLetViewContext<U>>>(TemplateRef);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
@@ -130,7 +132,13 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
    *
    * @param { ObservableInput<U> | U | null | undefined } rxLet
    */
-  @Input() rxLet: ObservableInput<U> | U | null | undefined;
+  @Input() rxLet:
+    | ObservableInput<U>
+    | Subscribable<U>
+    | Signal<U>
+    | U
+    | null
+    | undefined;
 
   /**
    * @description
@@ -142,7 +150,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
    * [`normal`](https://www.rx-angular.io/docs/template/cdk/render-strategies/strategies/concurrent-strategies).
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/let-directive#use-render-strategies-strategy).
+   * [official docs](https://www.rx-angular.io/docs/template/let-directive#use-render-strategies-strategy).
    *
    * @example
    *
@@ -400,7 +408,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
    *   }
    * }
    *
-   * @param {Subject<U>} renderCallback
+   * @param callback
    */
   @Input('rxLetRenderCallback')
   set renderCallback(callback: NextObserver<U>) {
@@ -424,7 +432,12 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
    *
    * Read more about this in the
    * [official
-   * docs](https://www.rx-angular.io/docs/template/api/let-directive#local-strategies-and-view-content-queries-parent).
+   * docs](https://www.rx-angular.io/docs/packages/template/how-to/tune-rendering-with-strategies).
+   *
+   * The resolved default is `false` (from `RX_RENDER_STRATEGIES_DEFAULTS.parent`);
+   * set `parent: true` only when you need parent change detection for view/content queries.
+   *
+   * @default false
    *
    * @example
    * \@Component({
@@ -448,18 +461,20 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
    * }
    *
    * @param boolean
+   *
+   * @deprecated this flag will be dropped soon, as it is no longer required when using signal based view & content queries
    */
   @Input('rxLetParent') renderParent = this.strategyProvider.config.parent;
 
   /**
    * @description
    * A flag to control whether *rxLet templates are created within `NgZone` or not.
-   * The default value is `true, `*rxLet` will create it's `EmbeddedViews` inside `NgZone`.
+   * The default value is `true`, so `*rxLet` will create its `EmbeddedViews` inside `NgZone`.
    *
    * Event listeners normally trigger zone. Especially high frequently events cause performance issues.
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/let-directive#working-with-event-listeners-patchzone).
+   * [official docs](https://www.rx-angular.io/docs/template/let-directive#working-with-event-listeners-patchzone).
    *
    * @example
    * \@Component({
@@ -488,7 +503,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   private observablesHandler = createTemplateNotifier<U>();
   /** @internal */
   private strategyHandler = coerceAllFactory<string>(
-    () => new ReplaySubject<RxStrategyNames>(1)
+    () => new ReplaySubject<RxStrategyNames>(1),
   );
   /** @internal */
   private triggerHandler = new ReplaySubject<RxNotificationKind>(1);
@@ -520,10 +535,12 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   /** @internal */
   static ngTemplateContextGuard<U>(
     dir: RxLet<U>,
-    ctx: unknown | null | undefined
+    ctx: unknown | null | undefined,
   ): ctx is RxLetViewContext<U> {
     return true;
   }
+
+  constructor(private templateRef: TemplateRef<RxLetViewContext<U>>) {}
 
   /** @internal */
   ngOnInit() {
@@ -533,7 +550,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);
-        })
+        }),
     );
     this.subscription.add(
       merge(
@@ -543,10 +560,10 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
           NEVER,
         this.completeTrigger?.pipe(map(() => RxNotificationKind.Complete)) ||
           NEVER,
-        this.errorTrigger?.pipe(map(() => RxNotificationKind.Error)) || NEVER
+        this.errorTrigger?.pipe(map(() => RxNotificationKind.Error)) || NEVER,
       )
         .pipe(filter((v) => !!v))
-        .subscribe((t) => this.triggerHandler.next(t))
+        .subscribe((t) => this.triggerHandler.next(t)),
     );
   }
 
@@ -559,14 +576,14 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
     if (changes.complete) {
       this.templateManager.addTemplateRef(
         RxLetTemplateNames.complete,
-        this.complete
+        this.complete,
       );
     }
 
     if (changes.suspense) {
       this.templateManager.addTemplateRef(
         RxLetTemplateNames.suspense,
-        this.suspense
+        this.suspense,
       );
       this.observablesHandler.withInitialSuspense(!!this.suspense);
     }
@@ -576,7 +593,15 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
     }
 
     if (changes.rxLet) {
-      this.observablesHandler.next(this.rxLet);
+      if (isSignal(this.rxLet)) {
+        this.observablesHandler.next(
+          toObservableMicrotaskInternal(this.rxLet, {
+            injector: this.injector,
+          }),
+        );
+      } else {
+        this.observablesHandler.next(this.rxLet);
+      }
     }
   }
 
@@ -618,7 +643,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
 
     this.templateManager.addTemplateRef(
       RxLetTemplateNames.next,
-      this.nextTemplateRef
+      this.templateRef,
     );
     this.templateManager.nextStrategy(this.strategyHandler.values$);
   }

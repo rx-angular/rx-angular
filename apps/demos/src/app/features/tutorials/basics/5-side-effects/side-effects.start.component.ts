@@ -1,4 +1,22 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Input,
+  OnDestroy,
+  OnInit,
+  Output,
+} from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatCard } from '@angular/material/card';
+import {
+  MatExpansionPanel,
+  MatExpansionPanelDescription,
+  MatExpansionPanelHeader,
+  MatExpansionPanelTitle,
+} from '@angular/material/expansion';
+import { MatList, MatListItem } from '@angular/material/list';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { RxState } from '@rx-angular/state';
 import { interval, Subject, Subscription } from 'rxjs';
 import { distinctUntilKeyChanged, map, startWith, tap } from 'rxjs/operators';
@@ -18,58 +36,72 @@ interface ComponentState {
 const initComponentState = {
   refreshInterval: 10000,
   listExpanded: false,
-  list: []
+  list: [],
 };
 
 @Component({
   selector: 'rxa-side-effects-start',
   template: `
-    <h3>
-      Side Effects
-    </h3>
-    <mat-expansion-panel
-      *ngIf='model$ | async as vm'
-      (expandedChange)='listExpandedChanges.next($event)'
-      [expanded]='vm.listExpanded'
-    >
-      <mat-expansion-panel-header class='list'>
-        <mat-progress-bar *ngIf='false' [mode]="'query'"></mat-progress-bar>
-        <mat-panel-title>
-          List
-        </mat-panel-title>
-        <mat-panel-description>
-          <span
-          >{{ vm.list.length }} Repositories Updated every:
-            {{ vm.refreshInterval }} ms
-          </span>
-        </mat-panel-description>
-      </mat-expansion-panel-header>
-      <!--👇 Change the refresh button -->
-      <button
-        mat-raised-button
-        color='primary'
-        (click)='onRefreshClicks($event)'
+    <h3>Side Effects</h3>
+    @if (model$ | async; as vm) {
+      <mat-expansion-panel
+        (expandedChange)="listExpandedChanges.next($event)"
+        [expanded]="vm.listExpanded"
       >
-        Refresh List
-      </button>
-
-      <div *ngIf='vm.list?.length; else noList'>
-        <mat-list>
-          <mat-list-item *ngFor='let item of vm.list'>
-            {{ item.name }}
-          </mat-list-item>
-        </mat-list>
-      </div>
-
-      <ng-template #noList>
-        <mat-card>No list given!</mat-card>
-      </ng-template>
-    </mat-expansion-panel>
+        <mat-expansion-panel-header class="list">
+          @if (false) {
+            <mat-progress-bar [mode]="'query'"></mat-progress-bar>
+          }
+          <mat-panel-title> List </mat-panel-title>
+          <mat-panel-description>
+            <span
+              >{{ vm.list.length }} Repositories Updated every:
+              {{ vm.refreshInterval }} ms
+            </span>
+          </mat-panel-description>
+        </mat-expansion-panel-header>
+        <!--👇 Change the refresh button -->
+        <button
+          mat-raised-button
+          color="primary"
+          (click)="onRefreshClicks($event)"
+        >
+          Refresh List
+        </button>
+        @if (vm.list?.length) {
+          <div>
+            <mat-list>
+              @for (item of vm.list; track item) {
+                <mat-list-item>
+                  {{ item.name }}
+                </mat-list-item>
+              }
+            </mat-list>
+          </div>
+        } @else {
+          <mat-card>No list given!</mat-card>
+        }
+      </mat-expansion-panel>
+    }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    MatExpansionPanel,
+    MatExpansionPanelHeader,
+    MatProgressBar,
+    MatExpansionPanelTitle,
+    MatExpansionPanelDescription,
+    MatButton,
+    MatList,
+    MatListItem,
+    MatCard,
+    AsyncPipe,
+  ],
 })
-export class SideEffectsStart extends RxState<ComponentState>
-  implements OnInit, OnDestroy {
+export class SideEffectsStart
+  extends RxState<ComponentState>
+  implements OnInit, OnDestroy
+{
   //👇 Create a new Subject
 
   model$ = this.select();
@@ -78,7 +110,7 @@ export class SideEffectsStart extends RxState<ComponentState>
   listExpandedChanges = new Subject<boolean>();
   storeList$ = this.listService.list$.pipe(
     map(this.parseListItems),
-    startWith(initComponentState.list)
+    startWith(initComponentState.list),
   );
 
   //👇 Set the refresh interval
@@ -92,7 +124,10 @@ export class SideEffectsStart extends RxState<ComponentState>
 
   listExpanded: boolean = initComponentState.listExpanded;
   @Output()
-  listExpandedChange = this.$.pipe(distinctUntilKeyChanged('listExpanded'), map(s => s.listExpanded));
+  listExpandedChange = this.$.pipe(
+    distinctUntilKeyChanged('listExpanded'),
+    map((s) => s.listExpanded),
+  );
 
   constructor(private listService: ListService) {
     super();

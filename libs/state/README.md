@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fstate.svg)](https://www.npmjs.com/package/%40rx-angular%2Fstate)
 [![npm](https://img.shields.io/npm/dt/%40rx-angular%2Fstate.svg)](https://www.npmjs.com/package/%40rx-angular%2Fstate)
-![rx-angular CI](https://github.com/rx-angular/rx-angular/workflows/rx-angular%20CI/badge.svg?branch=main)
+![rx-angular CI](https://github.com/rx-angular/rx-angular/actions/workflows/build-and-test.yml/badge.svg?branch=main)
 [![codecov](https://codecov.io/gh/rx-angular/rx-angular/branch/main/graph/badge.svg?token=Jxy4xLJSs1&flag=state)](https://codecov.io/gh/rx-angular/rx-angular)
 
 ![state logo](https://raw.githubusercontent.com/rx-angular/rx-angular/main/libs/state/docs/images/state_logo.png)
@@ -54,14 +54,16 @@ export class MovieListComponent {
     connect('movies', this.movieResource.fetchMovies());
   });
 
-  // select a property for the template to consume
+  // select a property for the template to consume as an observable
   movies$ = this.state.select('movies');
+  // select a property for the template to consume as a signal
+  movies = this.state.signal('movies');
 }
 ```
 
 The functional approach will be the new default approach for newer versions.
 
-Read the [Migration Guide](https://rx-angular.io/docs/state/setup#migrate-to-new-functional-api) for a migration guide explaining how to upgrade your codebase to the new API.
+Read the [Migration Guide](https://rx-angular.io/docs/state/getting-started#migrate-to-new-functional-api) for a migration guide explaining how to upgrade your codebase to the new API.
 
 ### Class Based
 
@@ -145,13 +147,19 @@ Optimize state selections and data transfer, ensure only the necessary data is t
 
 | RxAngular | Angular    |
 | --------- | ---------- |
-| `^1.0.0`  | `>=12.0.0` |
-| `^2.0.0`  | `>=13.0.0` |
-| `^14.0.0` | `^14.0.0`  |
-| `^15.0.0` | `^15.0.0`  |
+| `^22.0.0` | `>=22.0.0` |
+| `^21.0.0` | `^21.0.0`  |
+| `^20.0.0` | `^20.0.0`  |
+| `^19.0.0` | `^19.0.0`  |
+| `^18.0.0` | `^18.0.0`  |
+| `^17.0.0` | `^17.0.0`  |
 | `^16.0.0` | `^16.0.0`  |
+| `^15.0.0` | `^15.0.0`  |
+| `^14.0.0` | `^14.0.0`  |
+| `^2.0.0`  | `>=13.0.0` |
+| `^1.0.0`  | `>=12.0.0` |
 
-Regarding the compatibility with RxJS, we generally stick to the compatibilities of the Angular framework itself, for more information about the compatibilities of Angular itself see the [official guide](https://angular.io/guide/versions).
+Regarding the compatibility with RxJS, we generally stick to the compatibilities of the Angular framework itself, for more information about the compatibilities of Angular itself see the [official guide](https://angular.dev/reference/versions).
 
 ## Contribution
 

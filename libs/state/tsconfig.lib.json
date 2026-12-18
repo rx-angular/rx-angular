@@ -1,14 +1,12 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "target": "es2020",
-    "module": "es2015",
     "inlineSources": true,
     "declaration": true,
     "declarationMap": true,
     "strictNullChecks": true,
     "noImplicitAny": true,
-    "lib": ["dom", "es2018"]
+    "moduleResolution": "bundler"
   },
   "angularCompilerOptions": {
     "enableIvy": true,
@@ -16,12 +14,9 @@
     "annotateForClosureCompiler": true,
     "skipTemplateCodegen": true,
     "strictMetadataEmit": true,
-    "enableResourceInlining": true
+    "enableResourceInlining": true,
+    "strictTemplates": false
   },
-  "exclude": [
-    "./test-setup.ts",
-    "**/*.spec.ts",
-    "**/*.test.ts",
-    "jest.config.ts"
-  ]
+  "include": ["**/*.ts"],
+  "exclude": ["**/*.spec.ts", "**/*.test.ts"]
 }

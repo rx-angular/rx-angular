@@ -1,6 +1,55 @@
+## 3.1.0 (2026-11-02)
+
+### 🚀 Features
+
+- support typescript-eslint 8 ([570197b3](https://github.com/rx-angular/rx-angular/commit/570197b3))
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
+## 3.0.1 (2026-07-21)
+
+This was a version bump only for eslint-plugin to align it with other projects, there were no code changes.
+
+# 3.0.0 (2026-03-05)
+
+### 🚀 Features
+
+- upgrade nx & ng dependencies ([2e484880](https://github.com/rx-angular/rx-angular/commit/2e484880))
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
 # Changelog
 
 This file was generated using [@jscutlery/semver](https://github.com/jscutlery/semver).
+
+# [2.1.0](https://github.com/rx-angular/rx-angular/compare/eslint-plugin@2.0.0...eslint-plugin@2.1.0) (2024-05-22)
+
+
+### Features
+
+* **eslint:** update dependencies to be compatible to nx 18 ([f6b59eb](https://github.com/rx-angular/rx-angular/commit/f6b59eb687d307e1fc958f00b31487e4994a1ab1))
+
+
+
+# [2.0.0](https://github.com/rx-angular/rx-angular/compare/eslint-plugin@1.0.0...eslint-plugin@2.0.0) (2023-11-17)
+
+
+### Features
+
+* **eslint:** migrate to `@typescript-eslint/*` v6 ([52eb431](https://github.com/rx-angular/rx-angular/commit/52eb4310e52388db74bc91a714f4feda05413b23))
+* upgrade to Angular v13 ([76ac5d3](https://github.com/rx-angular/rx-angular/commit/76ac5d3e9dbfaa2de368d7128f4c9aacb094c085))
+
+
+### BREAKING CHANGES
+
+* **eslint:** Minimum `@typescript-eslint/parser` dependency version is now set to `^6.10.0`
+* The required Angular version is now `>=13.0.0`.
+
+
 
 # 1.0.0 (2022-09-13)
 

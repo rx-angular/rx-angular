@@ -1,44 +1,49 @@
 import {
   ChangeDetectorRef,
   Directive,
+  ErrorHandler,
+  inject,
+  Injector,
   Input,
+  isSignal,
   NgZone,
   OnChanges,
   OnDestroy,
   OnInit,
+  Signal,
   SimpleChanges,
   TemplateRef,
   ViewContainerRef,
-  inject,
 } from '@angular/core';
 import { coerceAllFactory } from '@rx-angular/cdk/coercing';
+import { toObservableMicrotaskInternal } from '@rx-angular/cdk/internals/core';
 import {
-  RxNotificationKind,
   createTemplateNotifier,
+  RxNotificationKind,
 } from '@rx-angular/cdk/notifications';
 import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import {
-  RxTemplateManager,
   createTemplateManager,
+  RxTemplateManager,
 } from '@rx-angular/cdk/template';
 import {
+  merge,
   NEVER,
-  NextObserver,
+  type NextObserver,
   Observable,
   ObservableInput,
   ReplaySubject,
   Subject,
   Subscription,
-  merge,
 } from 'rxjs';
 import { filter, map, mergeAll } from 'rxjs/operators';
 import {
   RxIfTemplateNames,
-  RxIfViewContext,
   rxIfTemplateNames,
+  RxIfViewContext,
 } from './model/index';
 
 /**
@@ -53,7 +58,7 @@ import {
  * or triggering global change detection.
  *
  * Read more about the RxIf directive in the [official
- *   docs](https://www.rx-angular.io/docs/template/api/rx-if-directive).
+ *   docs](https://www.rx-angular.io/docs/template/rx-if-directive).
  *
  * @example
  * <app-item *rxIf="show$"></app-item>
@@ -66,7 +71,6 @@ import {
   selector: '[rxIf]',
   standalone: true,
 })
-// eslint-disable-next-line @angular-eslint/directive-class-suffix
 export class RxIf<T = unknown>
   implements OnInit, OnChanges, OnDestroy, OnChanges
 {
@@ -77,10 +81,11 @@ export class RxIf<T = unknown>
   /** @internal */
   private ngZone = inject(NgZone);
   /** @internal */
-  private templateRef = inject<TemplateRef<RxIfViewContext<T>>>(TemplateRef);
-  /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
-
+  /** @internal */
+  private injector = inject(Injector);
+  /** @internal */
+  private errorHandler = inject(ErrorHandler);
   /** @internal */
   private subscription = new Subscription();
   /** @internal */
@@ -110,7 +115,7 @@ export class RxIf<T = unknown>
    *
    * @param { ObservableInput<T> | T } rxIf
    */
-  @Input() rxIf: ObservableInput<T> | T;
+  @Input() rxIf: ObservableInput<T> | Signal<T> | T;
 
   /**
    * @description
@@ -123,7 +128,7 @@ export class RxIf<T = unknown>
    * [`normal`](https://www.rx-angular.io/docs/template/cdk/render-strategies/strategies/concurrent-strategies).
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/rx-if-directive#use-render-strategies-strategy).
+   * [official docs](https://www.rx-angular.io/docs/template/rx-if-directive#use-render-strategies-strategy).
    *
    * @example
    *
@@ -368,7 +373,12 @@ export class RxIf<T = unknown>
    *
    * Read more about this in the
    * [official
-   *   docs](https://www.rx-angular.io/docs/template/api/rx-if-directive#local-strategies-and-view-content-queries-parent).
+   *   docs](https://www.rx-angular.io/docs/packages/template/how-to/tune-rendering-with-strategies).
+   *
+   * The resolved default is `false` (from `RX_RENDER_STRATEGIES_DEFAULTS.parent`);
+   * set `parent: true` only when you need parent change detection for view/content queries.
+   *
+   * @default false
    *
    * @example
    * \@Component({
@@ -390,19 +400,21 @@ export class RxIf<T = unknown>
    * }
    *
    * @param {boolean} renderParent
+   *
+   * @deprecated this flag will be dropped soon, as it is no longer required when using signal based view & content queries
    */
   @Input('rxIfParent') renderParent = this.strategyProvider.config.parent;
 
   /**
    * @description
    * A flag to control whether `*rxIf` templates are created within `NgZone` or not.
-   * The default value is `true, `*rxIf` will create its `EmbeddedView` inside `NgZone`.
+   * The default value is `true`, so `*rxIf` will create its `EmbeddedView` inside `NgZone`.
    *
    * Event listeners normally trigger zone.
    * Especially high frequency events can cause performance issues.
    *
    * Read more about this in the
-   * [official docs](https://www.rx-angular.io/docs/template/api/let-directive#working-with-event-listeners-patchzone).
+   * [official docs](https://www.rx-angular.io/docs/template/let-directive#working-with-event-listeners-patchzone).
    *
    * @example
    * \@Component({
@@ -480,7 +492,7 @@ export class RxIf<T = unknown>
   /** @internal */
   private readonly strategyHandler = coerceAllFactory<RxStrategyNames>(
     () => new ReplaySubject<RxStrategyNames | Observable<RxStrategyNames>>(1),
-    mergeAll()
+    mergeAll(),
   );
   /** @internal */
   private readonly rendered$ = new Subject<void>();
@@ -488,6 +500,8 @@ export class RxIf<T = unknown>
   private get thenTemplate(): TemplateRef<RxIfViewContext<T>> {
     return this.then ? this.then : this.templateRef;
   }
+
+  constructor(private readonly templateRef: TemplateRef<RxIfViewContext<T>>) {}
 
   /** @internal */
   ngOnInit() {
@@ -499,10 +513,10 @@ export class RxIf<T = unknown>
           NEVER,
         this.completeTrigger?.pipe(map(() => RxNotificationKind.Complete)) ||
           NEVER,
-        this.errorTrigger?.pipe(map(() => RxNotificationKind.Error)) || NEVER
+        this.errorTrigger?.pipe(map(() => RxNotificationKind.Error)) || NEVER,
       )
         .pipe(filter((v) => !!v))
-        .subscribe((t) => this.triggerHandler.next(t))
+        .subscribe((t) => this.triggerHandler.next(t)),
     );
     this.subscription.add(
       this.templateManager
@@ -510,7 +524,7 @@ export class RxIf<T = unknown>
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);
-        })
+        }),
     );
   }
 
@@ -523,7 +537,7 @@ export class RxIf<T = unknown>
     if (changes.then && !changes.then.firstChange) {
       this.templateManager.addTemplateRef(
         RxIfTemplateNames.then,
-        this.thenTemplate
+        this.thenTemplate,
       );
     }
 
@@ -534,14 +548,14 @@ export class RxIf<T = unknown>
     if (changes.complete) {
       this.templateManager.addTemplateRef(
         RxIfTemplateNames.complete,
-        this.complete
+        this.complete,
       );
     }
 
     if (changes.suspense) {
       this.templateManager.addTemplateRef(
         RxIfTemplateNames.suspense,
-        this.suspense
+        this.suspense,
       );
       this.templateNotifier.withInitialSuspense(!!this.suspense);
     }
@@ -550,7 +564,13 @@ export class RxIf<T = unknown>
       this.templateManager.addTemplateRef(RxIfTemplateNames.error, this.error);
     }
     if (changes.rxIf) {
-      this.templateNotifier.next(this.rxIf);
+      if (isSignal(this.rxIf)) {
+        this.templateNotifier.next(
+          toObservableMicrotaskInternal(this.rxIf, { injector: this.injector }),
+        );
+      } else {
+        this.templateNotifier.next(this.rxIf);
+      }
     }
   }
 
@@ -565,8 +585,8 @@ export class RxIf<T = unknown>
       return value
         ? RxIfTemplateNames.then
         : this.else
-        ? RxIfTemplateNames.else
-        : undefined;
+          ? RxIfTemplateNames.else
+          : undefined;
     };
     this.templateManager = createTemplateManager<
       T,
@@ -583,6 +603,7 @@ export class RxIf<T = unknown>
         patchZone: this.patchZone ? this.ngZone : false,
         defaultStrategyName: this.strategyProvider.primaryStrategy,
         strategies: this.strategyProvider.strategies,
+        errorHandler: this.errorHandler,
       },
       notificationToTemplateName: {
         [RxNotificationKind.Suspense]: (value) =>
@@ -597,13 +618,12 @@ export class RxIf<T = unknown>
     });
     this.templateManager.addTemplateRef(
       RxIfTemplateNames.then,
-      this.thenTemplate
+      this.thenTemplate,
     );
     this.templateManager.nextStrategy(this.strategyHandler.values$);
   }
 
   /** @internal */
-  // eslint-disable-next-line @typescript-eslint/member-ordering
   public static rxIfUseIfTypeGuard: void;
 
   /**
@@ -614,7 +634,6 @@ export class RxIf<T = unknown>
    * to `ngIf` should be narrowed in some way. For `NgIf`, the binding expression itself is used to
    * narrow its type, which allows the strictNullChecks feature of TypeScript to work with `NgIf`.
    */
-  // eslint-disable-next-line @typescript-eslint/member-ordering
   static ngTemplateGuard_rxIf: 'binding';
 
   /**
@@ -623,10 +642,9 @@ export class RxIf<T = unknown>
    * The presence of this method is a signal to the Ivy template type-check compiler that the
    * `NgIf` structural directive renders its template with a specific context type.
    */
-  // eslint-disable-next-line @typescript-eslint/member-ordering
   static ngTemplateContextGuard<T>(
     dir: RxIf<T>,
-    ctx: any
+    ctx: any,
   ): ctx is RxIfViewContext<Exclude<T, false | 0 | '' | null | undefined>> {
     return true;
   }

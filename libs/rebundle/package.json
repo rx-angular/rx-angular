@@ -1,0 +1,71 @@
+{
+  "name": "@rx-angular/rebundle",
+  "version": "1.0.2",
+  "description": "@rx-angular/rebundle is an esbuild bundler plugin for Angular, optimized for reducing the amount of bundles.",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Michael Hladky <michael.hladky@push-based.io>",
+  "homepage": "https://rx-angular.io/",
+  "keywords": [
+    "esbuild",
+    "plugin",
+    "angular",
+    "bundler",
+    "rolldown",
+    "nx"
+  ],
+  "contributors": [
+    {
+      "name": "Michael Hladky",
+      "email": "michael.hladky@push-based.io"
+    },
+    {
+      "name": "Christopher Holder",
+      "email": "christopher.holder@push-based.io"
+    },
+    {
+      "name": "Julian Jandl",
+      "email": "julian.jandl@push-based.io"
+    }
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rx-angular/rx-angular.git",
+    "directory": "libs/rebundle"
+  },
+  "dependencies": {
+    "rolldown": "^1.1.4",
+    "tslib": "^2.4.1"
+  },
+  "peerDependencies": {
+    "@nx/devkit": ">=22.3.3",
+    "esbuild": ">=0.25.11"
+  },
+  "peerDependenciesMeta": {
+    "@nx/devkit": {
+      "optional": true
+    },
+    "esbuild": {
+      "optional": true
+    }
+  },
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./src/index.d.mts",
+        "default": "./src/index.mjs"
+      },
+      "require": {
+        "types": "./src/index.d.ts",
+        "default": "./src/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "generators": "./generators.json",
+  "executors": "./executors.json"
+}

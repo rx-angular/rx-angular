@@ -1,18 +1,22 @@
 export const MENU_ITEMS = [
   {
-    label: 'List Actions',
-    link: 'list-actions'
+    label: 'Essentials',
+    link: 'essentials',
   },
   {
-    label: 'Nested Lists',
-    link: 'nested-lists'
+    label: 'List actions',
+    link: 'list-actions',
+  },
+  {
+    label: 'Nested lists',
+    link: 'nested-lists',
   },
   {
     label: 'Error handling',
-    link: 'error-handling'
+    link: 'error-handling',
   },
   {
-    label: 'Route Change',
-    link: 'route-change'
-  }
+    label: 'Route change',
+    link: 'route-change',
+  },
 ];

@@ -426,14 +426,12 @@ describe('cdk migration 1.0.0-beta.1', () => {
   function setupTestFile(fileInput: string, filePath = './app.module.ts') {
     const runner = new SchematicTestRunner(
       '@rx-angular/cdk',
-      path.join(__dirname, '../../../migration.json')
+      path.resolve('libs/cdk/schematics/migration.json'),
     );
     const tree = new UnitTestTree(Tree.empty());
 
     tree.create(filePath, fileInput);
 
-    return runner
-      .runSchematicAsync(`update-1.0.0-beta.1`, {}, tree)
-      .toPromise();
+    return runner.runSchematic(`update-1.0.0-beta.1`, {}, tree);
   }
 });

@@ -5,19 +5,14 @@
   "sourceRoot": "apps/docs/src",
   "targets": {
     "build": {
-      "executor": "@nx-plus/docusaurus:browser",
+      "executor": "@nx-extend/docusaurus:browser",
       "options": {
         "outputPath": "dist/apps/docs"
       },
-      "outputs": ["{options.outputPath}"],
-      "dependsOn": [
-        {
-          "target": "check-links"
-        }
-      ]
+      "outputs": ["{options.outputPath}"]
     },
     "serve": {
-      "executor": "@nx-plus/docusaurus:dev-server",
+      "executor": "@nx-extend/docusaurus:dev-server",
       "options": {
         "port": 3000
       }
@@ -36,33 +31,18 @@
     "check-links": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          {
-            "command": "find ./apps/docs/docs -name \\*.md -print0 | xargs -0 -n1 markdown-link-check -q -p -v -c markdown-link-check.config.json"
-          }
-        ]
+        "command": "find ./apps/docs/general ./apps/docs/packages ./apps/docs/blog ./CONTRIBUTING.md \\( -name \"*.md\" -o -name \"*.mdx\" \\) -print0 | xargs -0 -n1 markdown-link-check -q -c markdown-link-check.config.json"
+      }
+    },
+    "check-demos": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node apps/docs/scripts/check-demos.js"
       }
     }
   },
   "tags": [],
   "namedInputs": {
-    "projectSpecificFiles": [
-      "{workspaceRoot}/CONTRIBUTING.md",
-      "{workspaceRoot}/libs/cdk/README.md",
-      "{workspaceRoot}/libs/cdk/coalescing/README.md",
-      "{workspaceRoot}/libs/cdk/coercing/README.md",
-      "{workspaceRoot}/libs/cdk/notifications/README.md",
-      "{workspaceRoot}/libs/cdk/render-strategies/README.md",
-      "{workspaceRoot}/libs/cdk/transformations/README.md",
-      "{workspaceRoot}/libs/cdk/zone-configurations/README.md",
-      "{workspaceRoot}/libs/cdk/zone-less/README.md",
-      "{workspaceRoot}/libs/cdk/template/README.md",
-      "{workspaceRoot}/libs/eslint-plugin/README.md",
-      "{workspaceRoot}/libs/state/README.md",
-      "{workspaceRoot}/libs/state/actions/README.md",
-      "{workspaceRoot}/libs/state/effects/README.md",
-      "{workspaceRoot}/libs/state/selections/README.md",
-      "{workspaceRoot}/libs/template/README.md"
-    ]
+    "projectSpecificFiles": ["{workspaceRoot}/CONTRIBUTING.md"]
   }
 }

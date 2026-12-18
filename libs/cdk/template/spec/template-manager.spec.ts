@@ -1,20 +1,19 @@
 import { ErrorHandler, TemplateRef, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RxNotificationKind } from '@rx-angular/cdk/notifications';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
-import { RxTemplateManager } from '@rx-angular/cdk/template';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { of, ReplaySubject, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { provideRxRenderStrategies } from '../../render-strategies/src';
+import { RxTemplateManager } from '../src/lib/template-manager';
 import {
   createTestComponent,
   DEFAULT_TEMPLATE,
-  ErrorTestComponent,
   TemplateManagerSpecComponent,
 } from './fixtures';
 
 const customErrorHandler: ErrorHandler = {
-  handleError: jest.fn(),
+  handleError: vi.fn(),
 };
 
 let fixtureComponent: ComponentFixture<TemplateManagerSpecComponent>;
@@ -29,26 +28,23 @@ let componentInstance: {
 let componentNativeElement: HTMLElement;
 const setupTemplateManagerComponent = (template = DEFAULT_TEMPLATE): void => {
   TestBed.configureTestingModule({
-    declarations: [TemplateManagerSpecComponent, ErrorTestComponent],
+    imports: [TemplateManagerSpecComponent],
     providers: [
       { provide: ErrorHandler, useValue: customErrorHandler },
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'test',
-          customStrategies: {
-            test: {
-              name: 'test',
-              work: (cdRef) => cdRef.detectChanges(),
-              behavior:
-                ({ work }) =>
-                (o$) =>
-                  o$.pipe(tap(() => work())),
-            },
+      provideRxRenderStrategies({
+        primaryStrategy: 'test',
+        customStrategies: {
+          test: {
+            name: 'test',
+            work: (cdRef) => cdRef.detectChanges(),
+            behavior:
+              ({ work }) =>
+              (o$) =>
+                o$.pipe(tap(() => work())),
           },
         },
-      },
+      }),
     ],
     teardown: { destroyAfterEach: true },
   });
@@ -104,11 +100,11 @@ describe('template-manager', () => {
         fixtureComponent.detectChanges();
         const items = 2;
         componentInstance.values$.next(items);
-        try {
-          fixtureComponent.detectChanges();
-        } catch (e) {
-          expect(componentInstance.latestRenderedValue[0]).toEqual(e);
-        }
+        fixtureComponent.detectChanges();
+        expect(componentInstance.latestRenderedValue).toEqual([
+          new Error('isEven'),
+          items,
+        ]);
         expect(customErrorHandler.handleError).toHaveBeenCalled();
       });
 
@@ -136,8 +132,8 @@ describe('template-manager', () => {
         <ng-template #error let-v>error</ng-template>
         <ng-template #complete let-v>complete</ng-template>
         <span #host></span>
-      `
-      )
+      `,
+      ),
     );
 
     it('should render suspense template', () => {
@@ -204,8 +200,8 @@ describe('template-manager', () => {
           <ng-container *ngIf="complete">complete</ng-container>
 </ng-template>
         <span #host></span>
-      `
-      )
+      `,
+      ),
     );
 
     it('should not render initial suspense template', () => {

@@ -7,9 +7,9 @@ import {
   OnInit,
   Optional,
 } from '@angular/core';
-import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import { coerceObservableWith } from '@rx-angular/cdk/coercing';
 import { RxNotification } from '@rx-angular/cdk/notifications';
+import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import { RxLet } from '@rx-angular/template/let';
 import { BehaviorSubject, combineLatest, Observable, of, Subject } from 'rxjs';
 import { filter, map, mergeAll, withLatestFrom } from 'rxjs/operators';
@@ -48,11 +48,6 @@ const observerSupported = () =>
     : false;
 
 @Directive({
-  /**
-   * @todo: use camelcase for directive selector.
-   * @todo: deprecate [viewport-prio] + add camelcase support.
-   */
-  // eslint-disable-next-line @angular-eslint/directive-selector
   selector: '[viewport-prio]',
   standalone: true,
 })
@@ -67,12 +62,12 @@ export class ViewportPrioDirective implements OnInit, OnDestroy {
     this.entriesSubject.pipe(mergeAll());
 
   _viewportPrioObservables = new BehaviorSubject<Observable<string> | string>(
-    of('noop')
+    of('noop'),
   );
   _viewportPrio = this._viewportPrioObservables.pipe(
     coerceObservableWith(),
     mergeAll(),
-    map((v) => (!v ? 'noop' : v))
+    map((v) => (!v ? 'noop' : v)),
   );
   @Input('viewport-prio')
   set viewportPrio(prio: string | Observable<string>) {
@@ -86,7 +81,7 @@ export class ViewportPrioDirective implements OnInit, OnDestroy {
         },
         {
           threshold: 0,
-        }
+        },
       )
     : null;
 
@@ -97,7 +92,7 @@ export class ViewportPrioDirective implements OnInit, OnDestroy {
       } else {
         return 'invisible';
       }
-    })
+    }),
   );
 
   constructor(
@@ -105,12 +100,12 @@ export class ViewportPrioDirective implements OnInit, OnDestroy {
     private strategyProvider: RxStrategyProvider,
     @Inject(RxLet)
     @Optional()
-    private letDirective: RxLet<any> | null
+    private letDirective: RxLet<any> | null,
   ) {}
 
   ngOnInit() {
     const letStrategyName$ = this.strategyProvider.primaryStrategy$.pipe(
-      map(({ name }) => name)
+      map(({ name }) => name),
     );
 
     let lastValue = undefined;
@@ -125,15 +120,15 @@ export class ViewportPrioDirective implements OnInit, OnDestroy {
       .pipe(
         withLatestFrom(
           combineLatest(letStrategyName$, this._viewportPrio).pipe(
-            filter(([newN, oldN]) => newN !== oldN)
-          )
+            filter(([newN, oldN]) => newN !== oldN),
+          ),
         ),
         map(([visibility, strategyNames]) => {
           const [inStrategyName, outStrategyName] = strategyNames;
           return visibility === 'visible'
             ? [visibility, inStrategyName]
             : [visibility, outStrategyName];
-        })
+        }),
       )
       .subscribe(([visibility, strategyName]) => {
         if (this.letDirective !== null) {

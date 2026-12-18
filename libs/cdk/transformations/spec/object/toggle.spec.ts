@@ -1,14 +1,14 @@
-import { toggle } from '@rx-angular/cdk/transformations';
 import {
   initialPrimitiveState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
+import { toggle } from '../../src/lib/object/toggle';
 
 let primitiveState: PrimitiveState;
 
 beforeEach(() => {
   primitiveState = initialPrimitiveState;
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('toggle', () => {

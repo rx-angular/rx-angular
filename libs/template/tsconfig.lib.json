@@ -1,14 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "target": "es2020",
-    "module": "es2015",
     "inlineSources": true,
-    "importHelpers": true,
-    "lib": ["dom", "es2018"],
-    "paths": {
-      "@rx-angular/cdk/*": ["dist/libs/cdk/*"]
-    }
+    "importHelpers": true
   },
   "angularCompilerOptions": {
     "enableIvy": true,
@@ -20,11 +14,10 @@
     "strictInjectionParameters": true,
     "enableResourceInlining": true
   },
+  "include": ["**/*.ts"],
   "exclude": [
-    "src/test-setup.ts",
     "**/*.spec.ts",
     "**/*.test.ts",
-    "jest.config.ts",
     "cypress/**/*",
     "cypress.config.ts",
     "**/*.cy.ts",

@@ -1,5 +1,5 @@
-import { dictionaryToArray } from '@rx-angular/cdk/transformations';
 import { initialPrimitiveState } from '@test-helpers/rx-angular';
+import { dictionaryToArray } from '../../src/lib/object/dictionaryToArray';
 
 interface Creature {
   id: number;
@@ -9,7 +9,7 @@ interface Creature {
 }
 
 beforeEach(() => {
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('dictionaryToArray', () => {

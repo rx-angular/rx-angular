@@ -1,14 +1,14 @@
+import { JsonPipe } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { EMPTY, Observable, of } from 'rxjs';
-
 import { RxLet } from '../let.directive';
 import { MockChangeDetectorRef } from './fixtures';
 
@@ -18,10 +18,12 @@ import { MockChangeDetectorRef } from './fixtures';
       value === undefined
         ? 'undefined'
         : value === null
-        ? 'null'
-        : (value | json)
+          ? 'null'
+          : (value | json)
     }}</ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RxLet, JsonPipe],
 })
 class LetDirectiveNoCompleteTemplateTestComponent {
   value$: Observable<number> = of(1);
@@ -33,18 +35,11 @@ let nativeElement: HTMLElement;
 
 const setupTestComponent = () => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveNoCompleteTemplateTestComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveNoCompleteTemplateTestComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });
@@ -52,7 +47,7 @@ const setupTestComponent = () => {
 
 const setUpFixture = () => {
   fixture = TestBed.createComponent(
-    LetDirectiveNoCompleteTemplateTestComponent
+    LetDirectiveNoCompleteTemplateTestComponent,
   );
   component = fixture.componentInstance;
   nativeElement = fixture.nativeElement;

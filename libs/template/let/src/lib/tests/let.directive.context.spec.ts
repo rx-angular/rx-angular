@@ -1,7 +1,8 @@
+import { JsonPipe } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
 import {
@@ -10,7 +11,7 @@ import {
   TestBed,
   tick,
 } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import {
   BehaviorSubject,
@@ -27,6 +28,7 @@ import { RxLet } from '../let.directive';
 import { MockChangeDetectorRef } from './fixtures';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-container
       *rxLet="
@@ -42,8 +44,8 @@ import { MockChangeDetectorRef } from './fixtures';
           value === undefined
             ? 'undefined'
             : value === null
-            ? 'null'
-            : (value | json)
+              ? 'null'
+              : (value | json)
         }}
       </span>
       <span class="context">{{
@@ -51,8 +53,9 @@ import { MockChangeDetectorRef } from './fixtures';
       }}</span>
     </ng-container>
   `,
+  imports: [RxLet, JsonPipe],
 })
-class LetDirectiveTestComponent {
+export class LetDirectiveTestComponent {
   value$: Observable<number>;
 }
 
@@ -65,28 +68,23 @@ const contentElement = (): HTMLElement => nativeElement.querySelector('.value');
 
 const setupTestComponent = () => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveTestComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveTestComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'urgent',
-          customStrategies: {
-            urgent: {
-              name: 'urgent',
-              work: (cdRef) => cdRef.detectChanges(),
-              behavior:
-                ({ work }) =>
-                (o$) =>
-                  o$.pipe(tap(() => work())),
-            },
+      provideRxRenderStrategies({
+        primaryStrategy: 'urgent',
+        customStrategies: {
+          urgent: {
+            name: 'urgent',
+            work: (cdRef) => cdRef.detectChanges(),
+            behavior:
+              ({ work }) =>
+              (o$) =>
+                o$.pipe(tap(() => work())),
           },
         },
-      },
+      }),
     ],
   });
 };

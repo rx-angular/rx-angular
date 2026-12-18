@@ -1,4 +1,5 @@
-import { ErrorHandler, Injectable, OnDestroy, Optional } from '@angular/core';
+import { DestroyRef, ErrorHandler, inject, Injectable } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   EMPTY,
   from,
@@ -12,14 +13,14 @@ import {
 import {
   catchError,
   filter,
-  mapTo,
+  map,
   mergeAll,
   share,
   takeUntil,
   tap,
 } from 'rxjs/operators';
 import { DestroyProp, OnDestroy$ } from './model';
-import { toHook, untilDestroyed } from './utils';
+import { toHook } from './utils';
 
 /**
  * @deprecated - use rxEffects instead
@@ -65,13 +66,10 @@ import { toHook, untilDestroyed } from './utils';
  * NOTE: Avoid calling register/unregister/subscribe inside the side-effect function.
  */
 @Injectable()
-export class RxEffects implements OnDestroy, OnDestroy$ {
-  constructor(
-    @Optional()
-    private readonly errorHandler: ErrorHandler | null
-  ) {}
-
+export class RxEffects implements OnDestroy$ {
   private static nextId = 0;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly errorHandler = inject(ErrorHandler, { optional: true });
   readonly _hooks$ = new Subject<DestroyProp>();
   private readonly observables$ = new Subject<Observable<unknown>>();
   // we have to use publish here to make it hot (composition happens without subscriber)
@@ -79,6 +77,13 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
   private readonly subscription = this.effects$.subscribe();
   onDestroy$: Observable<boolean> = this._hooks$.pipe(toHook('destroy'));
   private readonly destroyers: Record<number, Subject<void>> = {};
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this._hooks$.next({ destroy: true });
+      this.subscription.unsubscribe();
+    });
+  }
 
   /**
    * Performs a side-effect whenever a source observable emits, and handles its subscription.
@@ -95,7 +100,7 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
    */
   register<T>(
     sourceObs: ObservableInput<T>,
-    sideEffectFn: (value: T) => void
+    sideEffectFn: (value: T) => void,
   ): number;
 
   /**
@@ -119,7 +124,7 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
   register<T>(
     sourceObs: ObservableInput<T>,
     // tslint:disable-next-line: unified-signatures
-    observer: PartialObserver<T>
+    observer: PartialObserver<T>,
   ): number;
 
   /**
@@ -152,7 +157,7 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
 
   register<T>(
     obsOrSub: ObservableInput<T> | Subscription,
-    fnOrObj?: ((value: T) => void) | PartialObserver<T>
+    fnOrObj?: ((value: T) => void) | PartialObserver<T>,
   ): number | void {
     if (obsOrSub instanceof Subscription) {
       this.subscription.add(obsOrSub);
@@ -160,7 +165,10 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
     }
     const effectId = RxEffects.nextId++;
     const destroy$ = (this.destroyers[effectId] = new Subject<void>());
-    const applyBehavior = pipe(mapTo(effectId), takeUntil(destroy$));
+    const applyBehavior = pipe(
+      map(() => effectId),
+      takeUntil(destroy$),
+    );
     if (fnOrObj != null) {
       this.observables$.next(
         from(obsOrSub).pipe(
@@ -170,8 +178,8 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
             this.errorHandler?.handleError(err);
             return EMPTY;
           }),
-          applyBehavior
-        )
+          applyBehavior,
+        ),
       );
     } else {
       this.observables$.next(from(obsOrSub).pipe(applyBehavior));
@@ -222,16 +230,8 @@ export class RxEffects implements OnDestroy, OnDestroy$ {
   untilEffect(effectId: number) {
     return <V>(source: Observable<V>) =>
       source.pipe(
-        untilDestroyed(this),
-        takeUntil(this.effects$.pipe(filter((eId) => eId === effectId)))
+        takeUntilDestroyed(this.destroyRef),
+        takeUntil(this.effects$.pipe(filter((eId) => eId === effectId))),
       );
-  }
-
-  /**
-   * @internal
-   */
-  ngOnDestroy(): void {
-    this._hooks$.next({ destroy: true });
-    this.subscription.unsubscribe();
   }
 }

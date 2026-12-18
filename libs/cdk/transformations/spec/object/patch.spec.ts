@@ -4,7 +4,7 @@ import {
   NestedState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
-import { patch } from '@rx-angular/cdk/transformations';
+import { patch } from '../../src/lib/object/patch';
 
 let primitiveState: PrimitiveState;
 let nestedState: NestedState;
@@ -12,7 +12,7 @@ let nestedState: NestedState;
 beforeEach(() => {
   primitiveState = initialPrimitiveState;
   nestedState = initialNestedState;
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('patch', () => {
@@ -84,10 +84,10 @@ describe('patch', () => {
 
     it('should work if at least one of objects is array', () => {
       expect(patch(primitiveState, [primitiveState] as any)).toEqual(
-        primitiveState
+        primitiveState,
       );
       expect(patch([primitiveState] as any, primitiveState)).toEqual(
-        primitiveState
+        primitiveState,
       );
       expect(patch([primitiveState] as any, [primitiveState] as any)).toEqual([
         primitiveState,

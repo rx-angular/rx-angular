@@ -1,7 +1,8 @@
+import { AsyncPipe, JsonPipe } from '@angular/common';
 import { Component, OnDestroy } from '@angular/core';
-import { environment } from '../../../../../environments/environment';
 import { Subject, Subscription } from 'rxjs';
 import { map, scan } from 'rxjs/operators';
+import { environment } from '../../../../../environments/environment';
 import { SourceService } from './source.service';
 
 interface ComponentState {
@@ -19,6 +20,7 @@ interface ComponentState {
     </div>
   `,
   changeDetection: environment.changeDetection,
+  imports: [AsyncPipe, JsonPipe],
 })
 export class RxStateParentSubscriptionLessComponent implements OnDestroy {
   subscription = new Subscription();
@@ -30,8 +32,8 @@ export class RxStateParentSubscriptionLessComponent implements OnDestroy {
         ...state,
         ...slices,
       }),
-      {}
-    )
+      {},
+    ),
   );
 
   source1$ = this.source.$.pipe(map((v) => ({ value: v })));

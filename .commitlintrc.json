@@ -1,6 +1,7 @@
 {
   "extends": ["@commitlint/config-angular"],
   "rules": {
+    "subject-exclamation-mark": [0],
     "subject-empty": [2, "never"],
     "scope-enum": [
       2,
@@ -9,12 +10,14 @@
         "cdk",
         "template",
         "state",
+        "rebundle",
         "docs",
         "demos",
         "schematics",
         "ci",
-        "eslint",
-        "isr"
+        "eslint-plugin",
+        "isr",
+        "release"
       ]
     ],
     "type-empty": [2, "never"],

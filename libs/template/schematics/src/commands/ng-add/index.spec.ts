@@ -2,12 +2,10 @@ import {
   SchematicTestRunner,
   UnitTestTree,
 } from '@angular-devkit/schematics/testing';
-import { join } from 'path';
+import { resolve } from 'path';
 import { readJsonInTree } from '../../utils/read-json-in-tree';
 
-
-
-const collectionPath = join(__dirname, '../../../collection.json');
+const collectionPath = resolve('libs/template/schematics/collection.json');
 
 const workspaceOptions = {
   name: 'workspace',
@@ -26,30 +24,28 @@ describe('ng-add schematic', () => {
   beforeEach(async () => {
     schematicRunner = new SchematicTestRunner(
       '@rx-angular/schematics',
-      collectionPath
+      collectionPath,
     );
-    appTree = await schematicRunner
-      .runExternalSchematicAsync(
-        '@schematics/angular',
-        'workspace',
-        workspaceOptions
-      )
-      .toPromise();
+    appTree = await schematicRunner.runExternalSchematic(
+      '@schematics/angular',
+      'workspace',
+      workspaceOptions,
+    );
 
-    appTree = await schematicRunner
-      .runExternalSchematicAsync(
-        '@schematics/angular',
-        'application',
-        defaultAppOptions,
-        appTree
-      )
-      .toPromise();
+    appTree = await schematicRunner.runExternalSchematic(
+      '@schematics/angular',
+      'application',
+      defaultAppOptions,
+      appTree,
+    );
   });
 
   it('should add proper package to dependencies', async () => {
-    const tree = await schematicRunner
-      .runSchematicAsync('ng-add', undefined, appTree)
-      .toPromise();
+    const tree = await schematicRunner.runSchematic(
+      'ng-add',
+      undefined,
+      appTree,
+    );
 
     const packageJson = readJsonInTree(tree, 'package.json');
 

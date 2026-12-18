@@ -1,10 +1,10 @@
-import { setProp } from '@rx-angular/cdk/transformations';
 import {
   initialNestedState,
   initialPrimitiveState,
   NestedState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
+import { setProp } from '../../src';
 
 let primitiveState: PrimitiveState;
 let nestedState: NestedState;
@@ -12,7 +12,7 @@ let nestedState: NestedState;
 beforeEach(() => {
   primitiveState = initialPrimitiveState;
   nestedState = initialNestedState;
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('setProp', () => {

@@ -1,7 +1,7 @@
 # @rx-angular/template/for
 
 [![npm](https://img.shields.io/npm/v/%40rx-angular%2Ftemplate.svg)](https://www.npmjs.com/package/%40rx-angular%2Ftemplate)
-![rx-angular CI](https://github.com/rx-angular/rx-angular/workflows/rx-angular%20CI/badge.svg?branch=master)
+![rx-angular CI](https://github.com/rx-angular/rx-angular/actions/workflows/build-and-test.yml/badge.svg?branch=main)
 
 > This package provides a quick way to create an action channel and some configuration options.
 
@@ -23,4 +23,4 @@ yarn add @rx-angular/template
 
 ## Documentation
 
-- [RxFor](https://rx-angular.io/docs/template/api/rx-for-directive)
+- [RxFor](https://rx-angular.io/docs/template/rx-for-directive)

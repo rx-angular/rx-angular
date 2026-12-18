@@ -1,12 +1,17 @@
-import { Component, Input, AfterViewInit } from '@angular/core';
-import { environment } from '../../../../../environments/environment';
+import { AfterViewInit, Component, Input } from '@angular/core';
+import { RxLet } from '@rx-angular/template/let';
+import { RxPush } from '@rx-angular/template/push';
 import { BehaviorSubject, Subject, timer } from 'rxjs';
 import { finalize, take, tap } from 'rxjs/operators';
+import { environment } from '../../../../../environments/environment';
+import { PushPipe } from '../../../../rx-angular-pocs/template/pipes/push/push.pipe';
+import { RenderingWorkComponent } from '../../../../shared/debug-helper/rendering-work/rendering-work/rendering-work.component';
 
 @Component({
   selector: 'rxa-list-toggle-test',
   templateUrl: './list-toggle-test.component.html',
   changeDetection: environment.changeDetection,
+  imports: [RenderingWorkComponent, RxLet, RxPush, PushPipe],
 })
 export class ListToggleTestComponent implements AfterViewInit {
   private letEmitted = false;
@@ -26,12 +31,12 @@ export class ListToggleTestComponent implements AfterViewInit {
       this.process$
         .pipe(
           tap(() =>
-            this.type === 'push' ? this.togglePush() : this.toggleLet()
+            this.type === 'push' ? this.togglePush() : this.toggleLet(),
           ),
           take(10),
           finalize(() => {
             this.done$.next(true);
-          })
+          }),
         )
         .subscribe();
     }

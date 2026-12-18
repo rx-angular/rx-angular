@@ -1,7 +1,7 @@
-import { TestScheduler } from 'rxjs/testing';
-import { jestMatcher } from '@test-helpers/rx-angular';
 import { coalesceWith } from '@rx-angular/cdk/coalescing';
+import { jestMatcher } from '@test-helpers/rx-angular';
 import { from, Observable, of } from 'rxjs';
+import { TestScheduler } from 'rxjs/testing';
 import { accumulateObservables } from './accumulateObservables';
 
 let testScheduler: TestScheduler;
@@ -109,7 +109,7 @@ describe('createAccumulationObservable', () => {
           prop2: cold('--a-b-', { a, b }),
           prop3: cold('----t-', { t }),
         },
-        cold('s')
+        cold('s'),
       );
       const expected = '----x-';
       expectObservable(vm$).toBe(expected, { x });
@@ -148,7 +148,7 @@ describe('createAccumulationObservable', () => {
           prop2: cold('a-a-a-b-b-b', { a, b }),
           prop3: cold('f-f-f-f-t-t', { f, t }),
         },
-        cold('s')
+        cold('s'),
       );
       const expected = 'u---v-w-x--';
       expectObservable(vm$).toBe(expected, values);
@@ -164,7 +164,7 @@ describe('createAccumulationObservable', () => {
           prop2: cold('_-a-a-_-b-_-b', { _, a, b }),
           prop3: cold('f-f-f-f-f-t-t', { f, t }),
         },
-        cold('s')
+        cold('s'),
       );
       const expected = '--u-v---w-x--';
       expectObservable(vm$).toBe(expected, values);
@@ -183,7 +183,7 @@ describe('createAccumulationObservable', () => {
           prop2: prop2$,
           prop3: prop3$,
         },
-        cold('s')
+        cold('s'),
       );
       const psubs = '^----';
       const expected = '--u--';
@@ -196,7 +196,20 @@ describe('createAccumulationObservable', () => {
   });
 
   it('should replay the last emitted value', () => {
-    testScheduler.run(({ cold, expectObservable }) => {});
+    testScheduler.run(({ cold, expectObservable }) => {
+      const values = { u, v };
+      const vm$: Observable<ViewModelTest> = accumulateObservables(
+        {
+          prop1: cold('h---i---', { h, i }),
+          prop2: cold('a-------', { a }),
+          prop3: cold('f-------', { f }),
+        },
+        cold('s'),
+      );
+      expectObservable(vm$).toBe('u---v---', values);
+      // a late subscriber immediately receives the latest composition
+      expectObservable(vm$, '------^').toBe('------v-', values);
+    });
   });
 
   it('should return observable that coalesce sync emissions caused by combineLatest (over emitting)', () => {
@@ -211,7 +224,7 @@ describe('createAccumulationObservable', () => {
           prop2: prop2$,
           prop3: prop3$,
         },
-        cold('s')
+        cold('s'),
       );
       const psubs = '^------';
       const expected = '--u--x-';
@@ -235,7 +248,7 @@ describe('createAccumulationObservable', () => {
           prop2: prop2$,
           prop3: prop3$,
         },
-        cold('s')
+        cold('s'),
       );
       const psubs = '^------';
       const expected = 'x';
@@ -259,7 +272,7 @@ describe('createAccumulationObservable', () => {
           prop2: prop2$,
           prop3: prop3$,
         },
-        cold('-----s')
+        cold('-----s'),
       );
       const psubs = '^-----';
       const expected = '-----x';

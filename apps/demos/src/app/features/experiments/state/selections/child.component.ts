@@ -1,23 +1,42 @@
+import { AsyncPipe, KeyValuePipe } from '@angular/common';
 import { Component, Input, Output } from '@angular/core';
-import { environment } from '../../../../../environments/environment';
+import {
+  FormsModule,
+  ReactiveFormsModule,
+  UntypedFormBuilder,
+  UntypedFormGroup,
+} from '@angular/forms';
+import { MatFormField } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { Observable, ReplaySubject } from 'rxjs';
 import { map, shareReplay, startWith, switchMap } from 'rxjs/operators';
-import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
+import { environment } from '../../../../../environments/environment';
 
 @Component({
   selector: 'rxa-state-child-selections',
   template: `
     <div class="case-content">
-      <form *ngIf="formGroup$ | async as formGroup" [formGroup]="formGroup">
-        <mat-form-field *ngFor="let c of formGroup.controls | keyvalue">
-          <label>{{ c.key }}</label>
-          <input matInput [formControlName]="c.key" />
-        </mat-form-field>
-      </form>
+      @if (formGroup$ | async; as formGroup) {
+        <form [formGroup]="formGroup">
+          @for (c of formGroup.controls | keyvalue; track c) {
+            <mat-form-field>
+              <label>{{ c.key }}</label>
+              <input matInput [formControlName]="c.key" />
+            </mat-form-field>
+          }
+        </form>
+      }
     </div>
   `,
   changeDetection: environment.changeDetection,
-  // providers: [SubscriptionHandlingService]
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    MatFormField,
+    MatInput,
+    AsyncPipe,
+    KeyValuePipe,
+  ],
 })
 export class RxStateChildSelectionsComponent {
   state$ = new ReplaySubject(1);
@@ -31,11 +50,11 @@ export class RxStateChildSelectionsComponent {
 
   formGroup$: Observable<UntypedFormGroup> = this.state$.pipe(
     startWith({}),
-    map((input) => this.getFormGroupFromConfig(input))
+    map((input) => this.getFormGroupFromConfig(input)),
   );
 
   @Output() formValueChange = this.formGroup$.pipe(
-    switchMap((fg: UntypedFormGroup) => fg.valueChanges)
+    switchMap((fg: UntypedFormGroup) => fg.valueChanges),
   );
 
   constructor(private fb: UntypedFormBuilder) {}
@@ -47,7 +66,7 @@ export class RxStateChildSelectionsComponent {
   getFormGroupFromConfig(modelFromInput) {
     const config = Object.entries(modelFromInput).reduce(
       (c, [name, initialValue]) => ({ ...c, [name]: [initialValue] }),
-      {}
+      {},
     );
     return this.fb.group(config);
   }

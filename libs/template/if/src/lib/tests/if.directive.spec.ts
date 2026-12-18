@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
-import { RxIf } from '../if.directive';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { createTestComponent, TestComponent } from './fixtures';
 
 describe('rxIf directive', () => {
@@ -17,16 +16,8 @@ describe('rxIf directive', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [TestComponent],
-      imports: [RxIf],
-      providers: [
-        {
-          provide: RX_RENDER_STRATEGIES_CONFIG,
-          useValue: {
-            primaryStrategy: 'native',
-          },
-        },
-      ],
+      imports: [TestComponent],
+      providers: [provideRxRenderStrategies({ primaryStrategy: 'native' })],
     });
   });
 
@@ -108,7 +99,7 @@ describe('rxIf directive', () => {
     fixture.detectChanges();
     expect(fixture.debugElement.queryAll(By.css('span')).length).toEqual(3);
     expect(fixture.nativeElement.textContent).toEqual(
-      'helloNumberhelloStringhelloFunction'
+      'helloNumberhelloStringhelloFunction',
     );
 
     getComponent().numberCondition = 0;
@@ -265,8 +256,8 @@ describe('rxIf directive', () => {
 
       fixture = createTestComponent(template);
 
-      expect(() => fixture.detectChanges()).toThrowError(
-        /rxThen must be a TemplateRef, but received/
+      expect(() => fixture.detectChanges()).toThrow(
+        /rxThen must be a TemplateRef, but received/,
       );
     }));
 
@@ -277,8 +268,8 @@ describe('rxIf directive', () => {
 
       fixture = createTestComponent(template);
 
-      expect(() => fixture.detectChanges()).toThrowError(
-        /rxElse must be a TemplateRef, but received/
+      expect(() => fixture.detectChanges()).toThrow(
+        /rxElse must be a TemplateRef, but received/,
       );
     }));
   });

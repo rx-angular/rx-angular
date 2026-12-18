@@ -1,0 +1,78 @@
+{
+  "name": "ssr-isr",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "app",
+  "sourceRoot": "apps/ssr-isr/src",
+  "tags": ["type:app"],
+  "targets": {
+    "build": {
+      "executor": "@nx/angular:application",
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/ssr-isr",
+        "index": "apps/ssr-isr/src/index.html",
+        "browser": "apps/ssr-isr/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/ssr-isr/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": ["apps/ssr-isr/src/favicon.ico", "apps/ssr-isr/src/assets"],
+        "styles": ["apps/ssr-isr/src/styles.scss"],
+        "scripts": [],
+        "server": "apps/ssr-isr/src/main.server.ts",
+        "prerender": false,
+        "ssr": {
+          "entry": "apps/ssr-isr/server.ts"
+        },
+        "outputMode": "server"
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "2kb",
+              "maximumError": "4kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "executor": "@nx/angular:dev-server",
+      "defaultConfiguration": "development",
+      "continuous": true,
+      "configurations": {
+        "production": {
+          "buildTarget": "ssr-isr:build:production"
+        },
+        "development": {
+          "buildTarget": "ssr-isr:build:development"
+        }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "options": {
+        "port": 4202
+      }
+    },
+    "extract-i18n": {
+      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "options": {
+        "buildTarget": "ssr-isr:build"
+      }
+    }
+  }
+}

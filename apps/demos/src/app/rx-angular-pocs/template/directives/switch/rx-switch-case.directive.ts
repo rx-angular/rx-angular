@@ -12,8 +12,8 @@ import {
 import {
   onStrategy,
   RxRenderWork,
-  RxStrategyProvider,
   RxStrategyNames,
+  RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { Subscription, Unsubscribable } from 'rxjs';
 import {
@@ -43,10 +43,10 @@ export class RxSwitchCase implements OnInit, OnDestroy {
 
   constructor(
     private viewContainer: ViewContainerRef,
-    public templateRef: TemplateRef<Object>,
+    public templateRef: TemplateRef<object>,
     private cdRef: ChangeDetectorRef,
     private strategyProvider: RxStrategyProvider<RxStrategyNames>,
-    @Host() private rxSwitch: RxSwitch<any>
+    @Host() private rxSwitch: RxSwitch<any>,
   ) {}
 
   ngOnInit() {
@@ -60,9 +60,9 @@ export class RxSwitchCase implements OnInit, OnDestroy {
           onStrategy(
             v,
             this.strategyProvider.strategies[strategyName],
-            this.rxSwitchCaseWorkFactory
-          )
-        )
+            this.rxSwitchCaseWorkFactory,
+          ),
+        ),
         // applyStrategy2(this.rxSwitch.strategy$, this.rxSwitchCaseWorkFactory, this._view)
       )
       .subscribe({ error: console.log });
@@ -77,7 +77,7 @@ export class RxSwitchCase implements OnInit, OnDestroy {
     this._view = this.viewContainer.createEmbeddedView(
       this.templateRef,
       { $implicit: this.caseValue },
-      0
+      0,
     );
     this.viewContainer.detach(0);
   }

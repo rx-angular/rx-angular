@@ -1,19 +1,17 @@
-import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatLegacyButtonModule as MatButtonModule } from '@angular/material/legacy-button';
-import { MatLegacyInputModule as MatInputModule } from '@angular/material/legacy-input';
-import { RxPush } from '@rx-angular/template/push';
-import { RxLet } from '@rx-angular/template/let';
-import { CounterDisplayComponent } from './counter-display.component';
-import { MatLegacyFormFieldModule as MatFormFieldModule } from '@angular/material/legacy-form-field';
+import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { UtilsModule } from '../../../../shared/utils/utils.module';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { RxLet } from '@rx-angular/template/let';
+import { RxPush } from '@rx-angular/template/push';
+import { CounterDisplayComponent } from './counter-display.component';
 
 const DECLARATIONS = [CounterDisplayComponent];
 
 @NgModule({
-  declarations: DECLARATIONS,
-  imports: [CommonModule, RxLet, RxPush, UtilsModule],
+  imports: [CommonModule, RxLet, RxPush, ...DECLARATIONS],
   exports: [
     DECLARATIONS,
     FormsModule,
@@ -23,7 +21,6 @@ const DECLARATIONS = [CounterDisplayComponent];
     MatFormFieldModule,
     RxLet,
     RxPush,
-    UtilsModule,
   ],
 })
 export class SharedModule {}

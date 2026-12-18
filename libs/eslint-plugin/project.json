@@ -3,22 +3,8 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/eslint-plugin/src",
   "projectType": "library",
+  "tags": ["type:lib"],
   "targets": {
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
-      "options": {
-        "lintFilePatterns": ["libs/eslint-plugin/**/*.ts"]
-      }
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/eslint-plugin"],
-      "options": {
-        "jestConfig": "libs/eslint-plugin/jest.config.ts",
-        "passWithNoTests": true
-      }
-    },
     "build": {
       "executor": "@nx/js:tsc",
       "outputs": ["{options.outputPath}"],
@@ -30,6 +16,5 @@
         "assets": ["libs/eslint-plugin/*.md"]
       }
     }
-  },
-  "tags": ["type:lib"]
+  }
 }

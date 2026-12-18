@@ -1,7 +1,6 @@
+import { Injector, runInInjectionContext } from '@angular/core';
 import { fakeAsync, TestBed } from '@angular/core/testing';
-import { RxState } from '../src/lib/rx-state.service';
 import { select } from '@rx-angular/state/selections';
-// eslint-disable-next-line @nx/enforce-module-boundaries
 import {
   initialNestedState,
   initialPrimitiveState,
@@ -9,13 +8,18 @@ import {
   PrimitiveState,
 } from '@test-helpers/rx-angular';
 import { of, scheduled, Subject } from 'rxjs';
-import { map, pluck, switchMap, take, takeUntil } from 'rxjs/operators';
+import { ColdObservable } from 'rxjs/internal/testing/ColdObservable';
+import { map, switchMap, take, takeUntil } from 'rxjs/operators';
 import { TestScheduler } from 'rxjs/testing';
+import { RxState } from '../src/lib/rx-state.service';
+import { ReadOnly } from '../src/lib/rx-state.service';
 import { createStateChecker } from './fixtures';
 
-function setupState<T extends object>(cfg: { initialState?: T }) {
+type ReadOnlyPrimitiveState = Pick<RxState<PrimitiveState>, ReadOnly>;
+
+function setupState<T extends object>(cfg: { initialState?: T } = {}) {
   const { initialState } = { ...cfg };
-  const state = new RxState<T>();
+  const state = TestBed.inject(RxState);
   if (initialState) {
     state.set(initialState);
   }
@@ -38,12 +42,15 @@ beforeEach(() => {
 
 describe('RxStateService', () => {
   let service: RxState<PrimitiveState>;
+  let injector: Injector;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       teardown: { destroyAfterEach: true },
+      providers: [RxState],
     });
-    service = setupState({});
+    service = setupState();
+    injector = TestBed.inject(Injector);
   });
 
   it('should be created', () => {
@@ -56,13 +63,13 @@ describe('RxStateService', () => {
 
   it('should unsubscribe on ngOnDestroy call', () => {
     stateChecker.checkSubscriptions(service, 1);
-    service.ngOnDestroy();
+    TestBed.resetTestingModule();
     stateChecker.checkSubscriptions(service, 0);
   });
 
   describe('State', () => {
     it('should create new instance', () => {
-      const state = new RxState<PrimitiveState>();
+      const state = setupState();
       expect(state).toBeDefined();
     });
   });
@@ -70,61 +77,67 @@ describe('RxStateService', () => {
   describe('$', () => {
     it('should return NO empty state after init when subscribing late', () => {
       testScheduler.run(({ expectObservable }) => {
-        const state = setupState({});
-        expectObservable(state.$).toBe('');
+        expectObservable(service.$).toBe('');
       });
     });
 
     it('should return No changes when subscribing late', () => {
       testScheduler.run(({ expectObservable }) => {
-        const state = new RxState<PrimitiveState>();
-        state.subscribe();
+        runInInjectionContext(injector, () => {
+          const state = service;
+          state.subscribe();
 
-        state.set({ num: 42 });
-        expectObservable(state.$.pipe(pluck('num'))).toBe('');
+          state.set({ num: 42 });
+          expectObservable(state.$.pipe(map((s) => s.num))).toBe('');
+        });
       });
     });
 
     it('should return new changes', () => {
-      const state = new RxState<PrimitiveState>();
-      state.subscribe();
+      const state = service;
       state.set({ num: 42 });
       const slice$ = state.$.pipe(select('num'));
-      let i = -1;
-      const valuesInOrder = ['', { num: 777 }];
-      slice$.subscribe((next) => expect(next).toBe(valuesInOrder[++i]));
+
+      // `$` does not replay, so only changes after subscribing arrive
+      const received: number[] = [];
+      slice$.subscribe((next) => received.push(next));
       state.set({ num: 777 });
+
+      expect(received).toEqual([777]);
     });
   });
 
   describe('stateful with select', () => {
     it('should return empty state after init when subscribing late', () => {
       testScheduler.run(({ expectObservable }) => {
-        const state = setupState({});
-        expectObservable(state.select()).toBe('');
+        expectObservable(service.select()).toBe('');
       });
     });
 
     it('should return changes when subscribing late', () => {
       testScheduler.run(({ expectObservable }) => {
-        const state = new RxState<PrimitiveState>();
-        state.subscribe();
+        runInInjectionContext(injector, () => {
+          const state = new RxState<PrimitiveState>();
+          state.subscribe();
 
-        state.set({ num: 42 });
-        expectObservable(state.select('num')).toBe('n', { n: 42 });
+          state.set({ num: 42 });
+          expectObservable(state.select('num')).toBe('n', { n: 42 });
+        });
       });
     });
 
     it('should return new changes', () => {
       testScheduler.run(({ expectObservable }) => {
-        const state = new RxState<PrimitiveState>();
-        state.subscribe();
-        state.set({ num: 42 });
-        const slice$ = state.select('num');
-        let i = -1;
-        const valuesInOrder = [42, 777];
-        slice$.subscribe((next) => expect(next).toBe(valuesInOrder[++i]));
-        state.set({ num: 777 });
+        runInInjectionContext(injector, () => {
+          const state = new RxState<PrimitiveState>();
+          state.subscribe();
+          state.set({ num: 42 });
+          const slice$ = state.select('num');
+          let i = -1;
+          const valuesInOrder = [42, 777];
+          slice$.subscribe((next) => expect(next).toBe(valuesInOrder[++i]));
+          state.set({ num: 777 });
+        });
       });
     });
   });
@@ -133,25 +146,33 @@ describe('RxStateService', () => {
     it('should return undefined as initial value', () => {
       const state = setupState({ initialState: undefined });
       const val = state.get();
+      const readOnlyVal = state.asReadOnly().get();
       expect(val).toEqual(undefined);
+      expect(readOnlyVal).toEqual(undefined);
     });
 
     it('should return undefined for an undefined property', () => {
       const state = setupState<{ num: number }>({ initialState: undefined });
       const val = state.get('num');
+      const readOnlyVal = state.asReadOnly().get('num');
       expect(val).toEqual(undefined);
+      expect(readOnlyVal).toEqual(undefined);
     });
 
     it('should return value when keys are provided as params', () => {
       const state = setupState({ initialState: initialPrimitiveState });
       const val = state.get('num');
+      const readOnlyVal = state.asReadOnly().get('num');
       expect(val).toEqual(initialPrimitiveState.num);
+      expect(readOnlyVal).toEqual(initialPrimitiveState.num);
     });
 
     it('should return whole state object when no keys provided', () => {
       const state = setupState({ initialState: initialPrimitiveState });
       const val = state.get();
+      const readOnlyVal = state.asReadOnly().get();
       expect(val.num).toEqual(initialPrimitiveState.num);
+      expect(readOnlyVal.num).toEqual(initialPrimitiveState.num);
     });
   });
 
@@ -160,6 +181,7 @@ describe('RxStateService', () => {
       testScheduler.run(({ expectObservable }) => {
         const state = setupState({ initialState: undefined });
         expectObservable(state.select()).toBe('-');
+        expectObservable(state.asReadOnly().select()).toBe('-');
       });
     });
 
@@ -169,14 +191,18 @@ describe('RxStateService', () => {
         expectObservable(state.select()).toBe('s', {
           s: initialPrimitiveState,
         });
+        expectObservable(state.asReadOnly().select()).toBe('s', {
+          s: initialPrimitiveState,
+        });
       });
     });
 
     it('should throw with wrong params', () => {
       const state = setupState({ initialState: initialPrimitiveState });
-
-      expect(() => state.select(true as any)).toThrowError(
-        'wrong params passed to select'
+      const errorMessage = 'wrong params passed to select';
+      expect(() => state.select(true as any)).toThrow(errorMessage);
+      expect(() => state.asReadOnly().select(true as any)).toThrow(
+        errorMessage,
       );
     });
 
@@ -185,16 +211,22 @@ describe('RxStateService', () => {
         testScheduler.run(({ expectObservable }) => {
           const state = setupState({});
           expectObservable(state.select()).toBe('');
+          expectObservable(state.asReadOnly().select()).toBe('');
         });
       });
 
       it('should return initial state', () => {
         testScheduler.run(({ expectObservable }) => {
-          const state = new RxState<PrimitiveState>();
-          state.subscribe();
+          runInInjectionContext(injector, () => {
+            const state = new RxState<PrimitiveState>();
+            state.subscribe();
 
-          state.set({ num: 42 });
-          expectObservable(state.select('num')).toBe('s', { s: 42 });
+            state.set({ num: 42 });
+            expectObservable(state.select('num')).toBe('s', { s: 42 });
+            expectObservable(state.asReadOnly().select('num')).toBe('s', {
+              s: 42,
+            });
+          });
         });
       });
     });
@@ -247,9 +279,21 @@ describe('RxStateService', () => {
         testScheduler.run(({ expectObservable }) => {
           const state = setupState({ initialState: initialPrimitiveState });
           expectObservable(
-            state.select(['num', 'str'], ({ num, str }) => `${str}: ${num}`)
+            state.select(['num', 'str'], ({ num, str }) => `${str}: ${num}`),
           ).toBe('s', {
             s: `${initialPrimitiveState.str}: ${initialPrimitiveState.num}`,
+          });
+        });
+      });
+
+      it('should return mapped slice with default function if no one provided', () => {
+        testScheduler.run(({ expectObservable }) => {
+          const state = setupState({ initialState: initialPrimitiveState });
+          expectObservable(state.select(['num', 'str'])).toBe('s', {
+            s: {
+              num: 42,
+              str: 'str',
+            },
           });
         });
       });
@@ -263,8 +307,8 @@ describe('RxStateService', () => {
             state.select(
               ['num', 'obj'],
               ({ num, obj }) => `${num}: ${obj.key1.key11.key111}`,
-              { obj: (a, b) => a.key1.key11.key111 === b.key1.key11.key111 }
-            )
+              { obj: (a, b) => a.key1.key11.key111 === b.key1.key11.key111 },
+            ),
           ).toBe('s', {
             s: `${initialPrimitiveState.num}: ${initialNestedState.obj.key1.key11.key111}`,
           });
@@ -276,64 +320,89 @@ describe('RxStateService', () => {
   describe('set', () => {
     describe('with state partial', () => {
       it('should add new slices', () => {
-        const state = setupState({});
-        state.select().subscribe((s) => {
-          throw Error('should never emit');
-        });
+        const state = setupState<PrimitiveState>({});
+        const received: PrimitiveState[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([]);
+
         state.set(initialPrimitiveState);
-        state.select().subscribe((s) => expect(s).toBe(initialPrimitiveState));
+        expect(received).toEqual([initialPrimitiveState]);
       });
       it('should override previous state slices', () => {
         const state = setupState({ initialState: initialPrimitiveState });
-        state.select().subscribe((s) => {
-          throw Error('should never emit');
-        });
-        state.set(initialPrimitiveState);
-        state.select().subscribe((s) => expect(s).toBe(initialPrimitiveState));
+        const received: PrimitiveState[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([initialPrimitiveState]);
+
         state.set({ num: 1 });
-        state.select().subscribe((s) => expect(s).toBe({ num: 1 }));
+        expect(received).toEqual([
+          initialPrimitiveState,
+          { ...initialPrimitiveState, num: 1 },
+        ]);
       });
 
       it('should throw with wrong params', () => {
         const state = setupState({ initialState: initialPrimitiveState });
 
-        expect(() =>
-          state.set('wrong params passed to set' as any)
-        ).toThrowError('wrong param');
+        expect(() => state.set('wrong params passed to set' as any)).toThrow(
+          'wrong param',
+        );
       });
     });
     describe('with state project partial', () => {
       it('should add new slices', () => {
-        const state = setupState({});
-        state.select().subscribe((s) => {
-          throw Error('should never emit');
-        });
-        state.set((s) => initialPrimitiveState);
-        state.select().subscribe((s) => expect(s).toBe(initialPrimitiveState));
+        const state = setupState<PrimitiveState>({});
+        const received: PrimitiveState[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([]);
+
+        state.set(() => initialPrimitiveState);
+        expect(received).toEqual([initialPrimitiveState]);
       });
       it('should override previous state slices', () => {
         const state = setupState({ initialState: initialPrimitiveState });
-        state
-          .select()
-          .subscribe((s) => expect(state).toBe(initialPrimitiveState));
+        const received: PrimitiveState[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([initialPrimitiveState]);
+
         state.set((s) => ({ num: s.num + 1 }));
-        state.select().subscribe((s) => expect(state).toBe({ num: 43 }));
+        expect(received).toEqual([
+          initialPrimitiveState,
+          { ...initialPrimitiveState, num: 43 },
+        ]);
       });
     });
     describe('with state key and value partial', () => {
       it('should add new slices', () => {
         const state = setupState<PrimitiveState>({});
-        state.select().subscribe((s) => {
-          // throw Error('should never emit');
-        });
-        state.set('num', (s) => 1);
-        state.select().subscribe((s) => expect(s).toBe(initialPrimitiveState));
+        const received: Partial<PrimitiveState>[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([]);
+
+        state.set('num', () => 1);
+        expect(received).toEqual([{ num: 1 }]);
       });
       it('should override previous state slices', () => {
         const state = setupState({ initialState: initialPrimitiveState });
-        state.select().subscribe((s) => expect(s).toBe(initialPrimitiveState));
+        const received: PrimitiveState[] = [];
+        state.select().subscribe((s) => received.push(s));
+        expect(received).toEqual([initialPrimitiveState]);
+
         state.set('num', (s) => s.num + 1);
-        state.select().subscribe((s) => expect(s).toBe({ num: 43 }));
+        expect(received).toEqual([
+          initialPrimitiveState,
+          { ...initialPrimitiveState, num: 43 },
+        ]);
+      });
+    });
+    describe('with read only state', () => {
+      it('should throw error when trying to call set from readOnlyState', () => {
+        const readOnlyState: ReadOnlyPrimitiveState = setupState({
+          initialState: initialPrimitiveState,
+        }).asReadOnly();
+        expect((): void => {
+          readOnlyState['set']('num', (state: PrimitiveState) => state.num + 1);
+        }).toThrow('readOnlyState.set is not a function');
       });
     });
   });
@@ -349,7 +418,7 @@ describe('RxStateService', () => {
         });
 
         state.connect(
-          scheduled([{ num: 42 }, { num: 43 }, { num: 44 }], testScheduler)
+          scheduled([{ num: 42 }, { num: 43 }, { num: 44 }], testScheduler),
         );
       });
     });
@@ -367,8 +436,8 @@ describe('RxStateService', () => {
           'num',
           scheduled(
             [{ num: 42 }, { num: 43 }, { num: 44 }],
-            testScheduler
-          ).pipe(map((s) => s.num))
+            testScheduler,
+          ).pipe(map((s) => s.num)),
         );
       });
     });
@@ -384,7 +453,7 @@ describe('RxStateService', () => {
 
         state.connect(
           scheduled([{ num: 42 }, { num: 43 }, { num: 44 }], testScheduler),
-          (s, n) => ({ num: n.num })
+          (s, n) => ({ num: n.num }),
         );
       });
     });
@@ -401,7 +470,7 @@ describe('RxStateService', () => {
         state.connect(
           'num',
           scheduled([{ num: 42 }, { num: 43 }, { num: 44 }], testScheduler),
-          (s, v) => v.num
+          (s, v) => v.num,
         );
       });
     });
@@ -420,9 +489,9 @@ describe('RxStateService', () => {
         state.connect(
           scheduled(
             [{ num: undefined }, { num: 43 }, { num: undefined }],
-            testScheduler
+            testScheduler,
           ),
-          (o, n) => n
+          (o, n) => n,
         );
       });
     });
@@ -441,7 +510,7 @@ describe('RxStateService', () => {
         state.connect(
           'num',
           scheduled([undefined, 43, undefined], testScheduler),
-          (o, n) => n
+          (o, n) => n,
         );
       });
     });
@@ -459,7 +528,7 @@ describe('RxStateService', () => {
 
         state.connect(
           'num',
-          scheduled([undefined, 43, undefined], testScheduler)
+          scheduled([undefined, 43, undefined], testScheduler),
         );
       });
     });
@@ -478,9 +547,9 @@ describe('RxStateService', () => {
         state.connect(
           scheduled(
             [{ num: undefined }, { num: 43 }, { num: undefined }],
-            testScheduler
+            testScheduler,
           ),
-          (sta, newVal) => newVal
+          (sta, newVal) => newVal,
         );
       });
     });
@@ -488,8 +557,8 @@ describe('RxStateService', () => {
     it('should throw with wrong params', () => {
       const state = setupState({ initialState: initialPrimitiveState });
 
-      expect(() => state.connect('some string' as any)).toThrowError(
-        'wrong params passed to connect'
+      expect(() => state.connect('some string' as any)).toThrow(
+        'wrong params passed to connect',
       );
     });
 
@@ -499,7 +568,7 @@ describe('RxStateService', () => {
         const tick$ = hot('aaaaaaaaaaaaaaa|', { a: 1 });
         const subs = '(^!)';
         state.connect(tick$.pipe(map((num) => ({ num }))));
-        state.ngOnDestroy();
+        TestBed.resetTestingModule();
         expectObservable(state.select()).toBe('');
         expectSubscriptions(tick$.subscriptions).toBe(subs);
       });
@@ -511,7 +580,7 @@ describe('RxStateService', () => {
         const tick$ = hot('aaaaaaaaaaaaaaa|', { a: 1 });
         const subs = '(^!)';
         state.connect('num' as any, tick$);
-        state.ngOnDestroy();
+        TestBed.resetTestingModule();
         expectSubscriptions(tick$.subscriptions).toBe(subs);
         expectObservable(state.select()).toBe('');
       });
@@ -523,7 +592,7 @@ describe('RxStateService', () => {
         const tick$ = hot('aaaaaaaaaaaaaaa|', { a: 1 });
         const subs = '(^!)';
         state.connect(tick$, (s, v) => ({ num: v * 42 }));
-        state.ngOnDestroy();
+        TestBed.resetTestingModule();
         expectObservable(state.select()).toBe('');
         expectSubscriptions(tick$.subscriptions).toBe(subs);
       });
@@ -535,7 +604,7 @@ describe('RxStateService', () => {
         const tick$ = hot('aaaaaaaaaaaaaaa|', { a: 1 });
         const subs = '(^!)';
         state.connect('num', tick$, (s, v) => v * 42);
-        state.ngOnDestroy();
+        TestBed.resetTestingModule();
         expectObservable(state.select()).toBe('');
         expectSubscriptions(tick$.subscriptions).toBe(subs);
       });
@@ -551,13 +620,31 @@ describe('RxStateService', () => {
             switchMap(() =>
               interval$.pipe(
                 map((num) => ({ num })),
-                take(3)
-              )
-            )
-          )
+                take(3),
+              ),
+            ),
+          ),
         ).toBe('');
         expectSubscriptions(interval$.subscriptions).toBe(subs);
-        state.ngOnDestroy();
+        TestBed.resetTestingModule();
+      });
+    });
+
+    it('should throw error when trying to call connect from readOnlyState', () => {
+      testScheduler.run(() => {
+        const s: { num: number | undefined } = { num: 0 };
+        const readOnlyState: ReadOnlyPrimitiveState = setupState({
+          initialState: s,
+        }).asReadOnly();
+        expect((): void => {
+          readOnlyState['connect'](
+            scheduled(
+              [{ num: undefined }, { num: 43 }, { num: undefined }],
+              testScheduler,
+            ),
+            (o, n) => n,
+          );
+        }).toThrow('readOnlyState.connect is not a function');
       });
     });
   });
@@ -620,6 +707,22 @@ describe('RxStateService', () => {
       expect(numAcc1Calls).toBe(1);
       expect(numAcc2Calls).toBe(1);
     });
+    it('should throw error when trying to call setAccumulator from readOnlyState', () => {
+      let numAccCalls = 0;
+      const customAcc = <T>(s: T, sl: Partial<T>) => {
+        ++numAccCalls;
+        return {
+          ...s,
+          ...sl,
+        };
+      };
+      const readOnlyState: ReadOnlyPrimitiveState = setupState({
+        initialState: initialPrimitiveState,
+      }).asReadOnly();
+      expect((): void => {
+        readOnlyState['setAccumulator'](customAcc);
+      }).toThrow('readOnlyState.setAccumulator is not a function');
+    });
   });
 
   describe('hold', () => {
@@ -645,5 +748,22 @@ describe('RxStateService', () => {
       state.hold(of(1, 2, 3), effect);
       expect(calls).toBe(3);
     }));
+
+    it('should throw error when trying to call hold from readOnlyState', () => {
+      testScheduler.run(({ cold, expectSubscriptions }) => {
+        const readOnlyState: ReadOnlyPrimitiveState = setupState({
+          initialState: initialPrimitiveState,
+        }).asReadOnly();
+        const test$: ColdObservable<number> = cold('(abc)', {
+          a: 1,
+          b: 2,
+          c: 3,
+        });
+        const stop: Subject<void> = new Subject();
+        expect((): void => {
+          readOnlyState['hold'](test$.pipe(takeUntil(stop)));
+        }).toThrow('readOnlyState.hold is not a function');
+      });
+    });
   });
 });

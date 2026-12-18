@@ -1,16 +1,10 @@
 import { Directive } from '@angular/core';
 
-@Directive({
-  selector: '[rxaAppShellSidenavContent]',
-})
+@Directive({ selector: '[rxaAppShellSidenavContent]' })
 export class AppShellSidenavContent {}
 
-@Directive({
-  selector: '[rxaAppShellHeaderContent]',
-})
+@Directive({ selector: '[rxaAppShellHeaderContent]' })
 export class AppShellHeaderContent {}
 
-@Directive({
-  selector: '[rxaAppShellSidenavTitle]',
-})
+@Directive({ selector: '[rxaAppShellSidenavTitle]' })
 export class AppShellSidenavTitle {}

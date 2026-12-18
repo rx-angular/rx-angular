@@ -1,6 +1,10 @@
-import { Component, ErrorHandler } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ErrorHandler,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, EMPTY, Observable, throwError, map, tap } from 'rxjs';
+import { BehaviorSubject, EMPTY, map, Observable, tap, throwError } from 'rxjs';
 import { RxEffects } from './effects.service';
 
 // tslint:disable: max-classes-per-file
@@ -37,6 +41,7 @@ class Service {
 // tslint:disable-next-line: prefer-on-push-component-change-detection  use-component-selector
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [RxEffects],
 })
 class TestComponent {
@@ -55,13 +60,18 @@ class TestComponent {
 // tslint:disable-next-line: prefer-on-push-component-change-detection  use-component-selector
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [RxEffects],
 })
 class TestUntilEffectComponent {
-  constructor(store: Store, service: Service, private effects: RxEffects) {
+  constructor(
+    store: Store,
+    service: Service,
+    private effects: RxEffects,
+  ) {
     const effectId1 = effects.register(
       store.select((v) => v === 'effectTrigger'),
-      () => void 0
+      () => void 0,
     );
     store.state$
       .pipe(effects.untilEffect(effectId1))
@@ -72,10 +82,15 @@ class TestUntilEffectComponent {
 // tslint:disable-next-line: prefer-on-push-component-change-detection  use-component-selector
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [RxEffects],
 })
 class TestOnDestroyComponent {
-  constructor(store: Store, service: Service, private effects: RxEffects) {
+  constructor(
+    store: Store,
+    service: Service,
+    private effects: RxEffects,
+  ) {
     effects.registerOnDestroy(service.method1);
   }
 }
@@ -83,6 +98,7 @@ class TestOnDestroyComponent {
 // tslint:disable-next-line: prefer-on-push-component-change-detection  use-component-selector
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [RxEffects],
 })
 class TestUnregisterComponent {
@@ -92,11 +108,11 @@ class TestUnregisterComponent {
   constructor(
     store: Store,
     service: Service,
-    private readonly effects: RxEffects
+    private readonly effects: RxEffects,
   ) {
     this.effectId1 = effects.register(store.select(selector1), service.method1);
     this.effectId2 = effects.register(
-      store.select(selector2).pipe(tap(service.method2))
+      store.select(selector2).pipe(tap(service.method2)),
     );
   }
 
@@ -111,18 +127,18 @@ class TestUnregisterComponent {
 
 describe('RxEffects', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   test('should invoke callback for each value emitted', async () => {
     const service = {
-      method1: jest.fn(),
-      method2: jest.fn(),
-      method3: jest.fn(),
-      method4: jest.fn(),
+      method1: vi.fn(),
+      method2: vi.fn(),
+      method3: vi.fn(),
+      method4: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestComponent],
+      imports: [TestComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     TestBed.createComponent(TestComponent);
@@ -145,13 +161,13 @@ describe('RxEffects', () => {
 
   test('should unsubscribe when component is destroyed', async () => {
     const service = {
-      method1: jest.fn(),
-      method2: jest.fn(),
-      method3: jest.fn(),
-      method4: jest.fn(),
+      method1: vi.fn(),
+      method2: vi.fn(),
+      method3: vi.fn(),
+      method4: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestComponent],
+      imports: [TestComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TestComponent);
@@ -184,15 +200,15 @@ describe('RxEffects', () => {
       method1: () => {
         throw new Error('something went wrong');
       },
-      method2: jest.fn(),
-      method3: jest.fn(),
-      method4: jest.fn(),
+      method2: vi.fn(),
+      method3: vi.fn(),
+      method4: vi.fn(),
     };
     const customErrorHandler: ErrorHandler = {
-      handleError: jest.fn(),
+      handleError: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestComponent],
+      imports: [TestComponent],
       providers: [
         Store,
         { provide: Service, useValue: service },
@@ -208,7 +224,7 @@ describe('RxEffects', () => {
     store.state$.next('foo');
 
     expect(customErrorHandler.handleError).toHaveBeenCalledWith(
-      new Error('something went wrong')
+      new Error('something went wrong'),
     );
 
     expect(service.method2).toHaveBeenCalledWith('foo2');
@@ -222,10 +238,10 @@ describe('RxEffects', () => {
       method2: () => {},
       method3: () => {},
       method4: () => {},
-      method4OnComplete: jest.fn(),
+      method4OnComplete: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestComponent],
+      imports: [TestComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     TestBed.createComponent(TestComponent);
@@ -247,17 +263,15 @@ describe('RxEffects', () => {
       method2: () => {},
       method3: () => {},
       method4: () => {},
-      method4OnError: jest.fn(),
+      method4OnError: vi.fn(),
     };
-    jest
-      .spyOn(Store.prototype, 'select')
-      .mockImplementation((selector) =>
-        selector === selector4
-          ? throwError(new Error('something went wrong'))
-          : EMPTY
-      );
+    vi.spyOn(Store.prototype, 'select').mockImplementation((selector) =>
+      selector === selector4
+        ? throwError(new Error('something went wrong'))
+        : EMPTY,
+    );
     await TestBed.configureTestingModule({
-      declarations: [TestComponent],
+      imports: [TestComponent],
       providers: [
         Store,
         { provide: Service, useValue: service },
@@ -275,17 +289,17 @@ describe('RxEffects', () => {
     store.state$.next('foo');
 
     expect(service.method4OnError).toHaveBeenCalledWith(
-      new Error('something went wrong')
+      new Error('something went wrong'),
     );
   });
 
   test('should cancel side-effect if unregistered imperatively', async () => {
     const service = {
-      method1: jest.fn(),
-      method2: jest.fn(),
+      method1: vi.fn(),
+      method2: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestUnregisterComponent],
+      imports: [TestUnregisterComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TestUnregisterComponent);
@@ -316,10 +330,10 @@ describe('RxEffects', () => {
 
   test('should cancel side-effect if components gets destroyed when using untilEffect', async () => {
     const service = {
-      method1: jest.fn(),
+      method1: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestUntilEffectComponent],
+      imports: [TestUntilEffectComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TestUntilEffectComponent);
@@ -342,10 +356,10 @@ describe('RxEffects', () => {
 
   test('should cancel side-effect if components gets destroyed when using onDestroy', async () => {
     const service = {
-      method1: jest.fn(),
+      method1: vi.fn(),
     };
     await TestBed.configureTestingModule({
-      declarations: [TestOnDestroyComponent],
+      imports: [TestOnDestroyComponent],
       providers: [Store, { provide: Service, useValue: service }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TestOnDestroyComponent);
@@ -356,7 +370,7 @@ describe('RxEffects', () => {
 
     service.method1.mockClear();
 
-    (component as any).effects.ngOnDestroy();
+    fixture.destroy();
 
     store.state$.next('bar');
 

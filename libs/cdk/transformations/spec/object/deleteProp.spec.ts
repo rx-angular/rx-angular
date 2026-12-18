@@ -1,14 +1,14 @@
-import { deleteProp } from '@rx-angular/cdk/transformations';
 import {
   initialPrimitiveState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
+import { deleteProp } from '../../src/lib/object/deleteProp';
 
 let primitiveState: PrimitiveState;
 
 beforeEach(() => {
   primitiveState = initialPrimitiveState;
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('deleteProp', () => {

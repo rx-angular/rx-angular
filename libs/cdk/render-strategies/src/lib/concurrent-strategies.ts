@@ -1,19 +1,18 @@
 import { NgZone } from '@angular/core';
+import { coalescingManager, coalescingObj } from '@rx-angular/cdk/coalescing';
+import {
+  cancelCallback,
+  forceFrameRate,
+  PriorityLevel,
+  scheduleCallback,
+} from '@rx-angular/cdk/internals/scheduler';
 import { MonoTypeOperatorFunction, Observable } from 'rxjs';
 import { filter, mapTo, switchMap } from 'rxjs/operators';
 import {
-  cancelCallback,
-  scheduleCallback,
-  forceFrameRate,
-  PriorityLevel,
-} from '@rx-angular/cdk/internals/scheduler';
-
-import {
-  RxCustomStrategyCredentials,
   RxConcurrentStrategyNames,
+  RxCustomStrategyCredentials,
   RxStrategyCredentials,
 } from './model';
-import { coalescingManager, coalescingObj } from '@rx-angular/cdk/coalescing';
 
 // set default to 60fps
 forceFrameRate(60);
@@ -28,7 +27,7 @@ const immediateStrategy: RxStrategyCredentials = {
           ngZone,
           priority: PriorityLevel.ImmediatePriority,
           scope,
-        })
+        }),
       );
   },
 };
@@ -43,7 +42,7 @@ const userBlockingStrategy: RxStrategyCredentials = {
           ngZone,
           priority: PriorityLevel.UserBlockingPriority,
           scope,
-        })
+        }),
       );
   },
 };
@@ -58,7 +57,7 @@ const normalStrategy: RxStrategyCredentials = {
           ngZone,
           priority: PriorityLevel.NormalPriority,
           scope,
-        })
+        }),
       );
   },
 };
@@ -73,7 +72,7 @@ const lowStrategy: RxStrategyCredentials = {
           ngZone,
           priority: PriorityLevel.LowPriority,
           scope,
-        })
+        }),
       );
   },
 };
@@ -88,7 +87,7 @@ const idleStrategy: RxStrategyCredentials = {
           ngZone,
           priority: PriorityLevel.IdlePriority,
           scope,
-        })
+        }),
       );
   },
 };
@@ -100,7 +99,7 @@ function scheduleOnQueue<T>(
     scope: coalescingObj;
     delay?: number;
     ngZone: NgZone;
-  }
+  },
 ): MonoTypeOperatorFunction<T> {
   const scope = (options.scope as Record<string, unknown>) || {};
   return (o$: Observable<T>): Observable<T> =>
@@ -109,21 +108,46 @@ function scheduleOnQueue<T>(
       switchMap((v) =>
         new Observable<T>((subscriber) => {
           coalescingManager.add(scope);
+          // released once: by the work, or by the teardown if it comes first
+          let released = false;
+          const release = () => {
+            if (!released) {
+              released = true;
+              coalescingManager.remove(scope);
+            }
+          };
           const task = scheduleCallback(
             options.priority,
             () => {
-              work();
-              coalescingManager.remove(scope);
-              subscriber.next(v);
+              // runs outside of the rxjs chain: hand an error to the subscriber
+              let failed = false;
+              let error: unknown;
+              try {
+                work();
+              } catch (e) {
+                failed = true;
+                error = e;
+              } finally {
+                release();
+              }
+              if (failed) {
+                if (subscriber.closed) {
+                  // the work ended its own render: do not lose the error
+                  throw error;
+                }
+                subscriber.error(error);
+              } else {
+                subscriber.next(v);
+              }
             },
-            { delay: options.delay, ngZone: options.ngZone }
+            { delay: options.delay, ngZone: options.ngZone },
           );
           return () => {
-            coalescingManager.remove(scope);
+            release();
             cancelCallback(task);
           };
-        }).pipe(mapTo(v))
-      )
+        }).pipe(mapTo(v)),
+      ),
     );
 }
 

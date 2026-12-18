@@ -46,8 +46,8 @@ export function actionProxyHandler<T extends object, U extends object>({
     apply(_: RxActions<T, U>, __: any, props: [T]): any {
       props.forEach((slice) =>
         Object.entries(slice).forEach(([k, v]) =>
-          dispatch(v as any, k as any as KeysOfT)
-        )
+          dispatch(v as any, k as any as KeysOfT),
+        ),
       );
     },
     get(_, property: string) {
@@ -61,7 +61,7 @@ export function actionProxyHandler<T extends object, U extends object>({
             merge(
               ...props.map((k) => {
                 return getEventEmitter(k);
-              })
+              }),
             );
         }
         // the user wants to get a single EventEmitter as observable `eventEmitter.prop$`
@@ -71,10 +71,14 @@ export function actionProxyHandler<T extends object, U extends object>({
 
       // the user wants to get a single EventEmitter and trigger a side effect on event emission
       if (prop.toString().startsWith('on')) {
-        const propName = prop.toString().slice(2).toLowerCase() as KeysOfT;
+        // we need to first remove the 'on' from the the prop name
+        const slicedPropName = prop.toString().slice(2);
+        // now convert the slicedPropName to camelcase
+        const propName = (slicedPropName.charAt(0).toLowerCase() +
+          slicedPropName.slice(1)) as KeysOfT;
         return (
           behaviour: OperatorFunction<T[KeysOfT], T[KeysOfT]>,
-          sf: (v: T[KeysOfT]) => void
+          sf: (v: T[KeysOfT]) => void,
         ) => {
           const sub = getEventEmitter(propName).pipe(behaviour).subscribe(sf);
           effectMap[propName] = sub;

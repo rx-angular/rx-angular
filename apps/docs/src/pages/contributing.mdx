@@ -1,0 +1,17 @@
+---
+title: 'Contributing'
+description: 'How to contribute to RxAngular.'
+---
+
+import Contributing, { toc as contributingToc } from '@site/../../CONTRIBUTING.md';
+import Contributors from '@site/src/components/Contributors';
+
+<Contributing />
+
+## Contributors
+
+<Contributors />
+
+{/* Docusaurus builds the table of contents only from headings in this file. Re-export the imported one. See https://github.com/facebook/docusaurus/issues/3915 */}
+
+export const toc = [...contributingToc, { value: 'Contributors', id: 'contributors', level: 2 }];

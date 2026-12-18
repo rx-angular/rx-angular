@@ -4,10 +4,12 @@
   "projectType": "library",
   "sourceRoot": "libs/cdk/src",
   "prefix": "rx-angular",
+  "tags": ["type:lib", "cdk"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-lib"],
+      "outputs": ["{workspaceRoot}/dist/libs/cdk/schematics"],
       "options": {
         "commands": [
           "yarn tsc -p libs/cdk/tsconfig.schematics.json",
@@ -17,54 +19,21 @@
           "yarn cpx libs/cdk/schematics/src/**/schema.json dist/libs/cdk/schematics/src"
         ],
         "parallel": false
-      },
-      "outputs": ["{workspaceRoot}/dist/libs/cdk/schematics"]
+      }
     },
     "build-lib": {
       "executor": "@nx/angular:package",
+      "outputs": ["{workspaceRoot}/dist/libs/cdk"],
       "options": {
         "tsConfig": "libs/cdk/tsconfig.lib.json",
         "project": "libs/cdk/ng-package.json"
-      },
-      "outputs": ["{workspaceRoot}/dist/libs/cdk"]
+      }
     },
     "test": {
-      "executor": "@nx/jest:jest",
+      "executor": "@nx/angular:unit-test",
       "options": {
-        "jestConfig": "libs/cdk/jest.config.ts",
-        "passWithNoTests": true,
-        "codeCoverage": true
-      },
-      "outputs": ["{workspaceRoot}/coverage/cdk"]
-    },
-    "publish": {
-      "command": "npm publish dist/libs/cdk"
-    },
-    "version": {
-      "executor": "@jscutlery/semver:version",
-      "options": {
-        "noVerify": true,
-        "baseBranch": "main",
-        "tagPrefix": "{projectName}@",
-        "commitMessageFormat": "release({projectName}): {version}",
-        "postTargets": ["cdk:github"],
-        "push": true
-      }
-    },
-    "github": {
-      "executor": "@jscutlery/semver:github",
-      "options": {
-        "tag": "{tag}",
-        "notes": "{notes}"
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
-      "options": {
-        "lintFilePatterns": ["libs/cdk/**/*.ts"]
+        "buildTarget": "cdk:build-lib"
       }
     }
-  },
-  "tags": ["type:lib", "cdk"]
+  }
 }

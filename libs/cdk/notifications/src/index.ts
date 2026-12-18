@@ -1,17 +1,17 @@
-export {
-  RxNotificationKind,
-  RxNotification,
+export { createTemplateNotifier } from './lib/create-template-notifier';
+export type {
   RxCompleteNotification,
   RxErrorNotification,
   RxNextNotification,
+  RxNotification,
   RxNotificationValue,
   RxSuspenseNotification,
 } from './lib/model';
+export { RxNotificationKind } from './lib/model';
 export {
+  toRxCompleteNotification,
   toRxErrorNotification,
   toRxSuspenseNotification,
-  toRxCompleteNotification,
 } from './lib/notification-transforms';
-export { templateTriggerHandling } from './lib/template-trigger-handling';
 export { rxMaterialize } from './lib/rx-materialize';
-export { createTemplateNotifier } from './lib/create-template-notifier';
+export { templateTriggerHandling } from './lib/template-trigger-handling';

@@ -1,31 +1,32 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
-import { MatLegacyButtonModule as MatButtonModule } from '@angular/material/legacy-button';
-import { MatLegacyCardModule as MatCardModule } from '@angular/material/legacy-card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { MatLegacyFormFieldModule as MatFormFieldModule } from '@angular/material/legacy-form-field';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatLegacyInputModule as MatInputModule } from '@angular/material/legacy-input';
-import { MatLegacyListModule as MatListModule } from '@angular/material/legacy-list';
-import { MatLegacyProgressBarModule as MatProgressBarModule } from '@angular/material/legacy-progress-bar';
-import { MatLegacyProgressSpinnerModule as MatProgressSpinnerModule } from '@angular/material/legacy-progress-spinner';
+import { MatInputModule } from '@angular/material/input';
+import { MatListModule } from '@angular/material/list';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterModule } from '@angular/router';
-import { SetupContainerComponent } from './1-setup/setup-container.component';
+import { RxLet } from '@rx-angular/template/let';
 import { SetupSolution } from './1-setup/setup.solution.component';
 import { SetupStart } from './1-setup/setup.start.component';
-import { InputBindingsContainerComponent } from './2-input-bindings/input-bindings-container.component';
+import { SetupContainerComponent } from './1-setup/setup-container.component';
 import { InputBindingsSolution } from './2-input-bindings/input-bindings.solution.component';
 import { InputBindingsStart } from './2-input-bindings/input-bindings.start.component';
-import { OutputBindingsContainerComponent } from './3-output-bindings/output-bindings-container.component';
+import { InputBindingsContainerComponent } from './2-input-bindings/input-bindings-container.component';
 import { OutputBindingsSolution } from './3-output-bindings/output-bindings.solution.component';
 import { OutputBindingsStart } from './3-output-bindings/output-bindings.start.component';
-import { GlobalStateContainerComponent } from './4-global-state/global-state-container.component';
+import { OutputBindingsContainerComponent } from './3-output-bindings/output-bindings-container.component';
 import { GlobalStateSolution } from './4-global-state/global-state.solution.component';
 import { GlobalStateStart } from './4-global-state/global-state.start.component';
-import { SideEffectsContainerComponent } from './5-side-effects/side-effects-container.component';
+import { GlobalStateContainerComponent } from './4-global-state/global-state-container.component';
 import { SideEffectsSolution } from './5-side-effects/side-effects.solution.component';
 import { SideEffectsStart } from './5-side-effects/side-effects.start.component';
+import { SideEffectsContainerComponent } from './5-side-effects/side-effects-container.component';
 import { PresenterPatternContainerComponent } from './6-presenter-pattern/presenter-pattern.container.component';
 import { PresenterPatternSolution } from './6-presenter-pattern/presenter-pattern.solutuion.component';
 import { PresenterPatternStart } from './6-presenter-pattern/presenter-pattern.start.component';
@@ -36,6 +37,7 @@ export const ROUTES = [
   {
     path: '',
     redirectTo: 'setup',
+    pathMatch: 'full' as const,
   },
   {
     path: 'setup',
@@ -102,8 +104,13 @@ export const materialModules = [
 ];
 
 @NgModule({
-  declarations: [DECLARATIONS],
-  imports: [CommonModule, materialModules, RouterModule.forChild(ROUTES)],
+  imports: [
+    CommonModule,
+    materialModules,
+    RouterModule.forChild(ROUTES),
+    RxLet,
+    DECLARATIONS,
+  ],
   exports: [DECLARATIONS],
 })
 export class TutorialBasicsModule {}

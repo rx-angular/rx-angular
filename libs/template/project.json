@@ -4,19 +4,21 @@
   "projectType": "library",
   "sourceRoot": "libs/template/src",
   "prefix": "rx",
+  "tags": ["type:lib", "template"],
   "targets": {
     "build-lib": {
       "executor": "@nx/angular:package",
-      "options": {
-        "tsConfig": "libs/template/tsconfig.lib.json",
-        "project": "libs/template/ng-package.json"
-      },
       "dependsOn": ["^build"],
-      "outputs": ["{workspaceRoot}/dist/libs/template"]
+      "outputs": ["{workspaceRoot}/dist/libs/template"],
+      "options": {
+        "tsConfig": "libs/template/tsconfig.prod.json",
+        "project": "libs/template/ng-package.json"
+      }
     },
     "build": {
       "executor": "nx:run-commands",
       "dependsOn": ["build-lib"],
+      "outputs": ["{workspaceRoot}/dist/libs/template/schematics"],
       "options": {
         "commands": [
           "yarn tsc -p libs/template/tsconfig.schematics.json",
@@ -26,55 +28,18 @@
           "yarn cpx libs/template/schematics/src/**/schema.json dist/libs/template/schematics/src"
         ],
         "parallel": false
-      },
-      "outputs": ["{workspaceRoot}/dist/libs/template/schematics"]
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "options": {
-        "jestConfig": "libs/template/jest.config.ts",
-        "passWithNoTests": true,
-        "codeCoverage": true
-      },
-      "outputs": ["{workspaceRoot}/coverage/template"]
-    },
-    "publish": {
-      "command": "npm publish dist/libs/template"
-    },
-    "version": {
-      "executor": "@jscutlery/semver:version",
-      "options": {
-        "noVerify": true,
-        "baseBranch": "main",
-        "tagPrefix": "{projectName}@",
-        "commitMessageFormat": "release({projectName}): {version}",
-        "postTargets": ["template:github"],
-        "push": true
-      }
-    },
-    "github": {
-      "executor": "@jscutlery/semver:github",
-      "options": {
-        "tag": "{tag}",
-        "notes": "{notes}"
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"],
-      "options": {
-        "lintFilePatterns": ["libs/template/**/*.ts"]
       }
     },
     "component-test": {
-      "executor": "@nx/cypress:cypress",
       "options": {
-        "cypressConfig": "libs/template/cypress.config.ts",
-        "testingType": "component",
-        "skipServe": true,
-        "devServerTarget": "demos:build"
+        "config-file": "./cypress.config.ts"
+      }
+    },
+    "test": {
+      "executor": "@nx/angular:unit-test",
+      "options": {
+        "buildTarget": "template:build-lib"
       }
     }
-  },
-  "tags": ["type:lib", "template"]
+  }
 }

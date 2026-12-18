@@ -9,62 +9,59 @@ const defaultCacheISRConfig: CacheISRConfig = {
   buildId: null,
 };
 
-export class InMemoryCacheHandler implements CacheHandler {
+export class InMemoryCacheHandler extends CacheHandler {
   protected cache = new Map<string, CacheData>();
+  constructor() {
+    super();
+  }
 
   add(
-    url: string,
+    cacheKey: string,
     html: string,
-    config: CacheISRConfig = defaultCacheISRConfig
+    config: CacheISRConfig = defaultCacheISRConfig,
   ): Promise<void> {
-    const htmlWithMsg = html + cacheMsg(config.revalidate);
-
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const cacheData: CacheData = {
-        html: htmlWithMsg,
+        html,
         options: config,
         createdAt: Date.now(),
       };
-      this.cache.set(url, cacheData);
+      this.cache.set(cacheKey, cacheData);
       resolve();
     });
   }
 
-  get(url: string): Promise<CacheData> {
+  get(cacheKey: string): Promise<CacheData> {
     return new Promise((resolve, reject) => {
-      if (this.cache.has(url)) {
-        resolve(this.cache.get(url)!);
+      if (this.cache.has(cacheKey)) {
+        resolve(this.cache.get(cacheKey) as CacheData);
       }
       reject('This url does not exist in cache!');
     });
   }
 
   getAll(): Promise<string[]> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       resolve(Array.from(this.cache.keys()));
     });
   }
 
-  has(url: string): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-      resolve(this.cache.has(url));
+  has(cacheKey: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      resolve(this.cache.has(cacheKey));
     });
   }
 
-  delete(url: string): Promise<boolean> {
-    return new Promise((resolve, reject) => {
-      resolve(this.cache.delete(url));
+  delete(cacheKey: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      resolve(this.cache.delete(cacheKey));
+    });
+  }
+
+  override clearCache?(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.cache.clear();
+      resolve(true);
     });
   }
 }
-
-const cacheMsg = (revalidateTime?: number | null): string => {
-  const time = new Date().toISOString().replace(/T/, ' ').replace(/\..+/, '');
-
-  let msg = '<!-- ';
-  msg += `\n🚀 ISR: Served from cache! \n⌛ Last updated: ${time}. `;
-  if (revalidateTime)
-    msg += `\n⏭️ Next refresh is after ${revalidateTime} seconds. `;
-  msg += ' \n-->';
-  return msg;
-};

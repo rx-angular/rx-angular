@@ -1,14 +1,12 @@
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
-  ViewContainerRef,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { Observable, of, throwError } from 'rxjs';
-
 import { RxLet } from '../let.directive';
 import { MockChangeDetectorRef } from './fixtures';
 
@@ -18,6 +16,8 @@ import { MockChangeDetectorRef } from './fixtures';
       hasError
     }}</ng-container>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RxLet],
 })
 class LetDirectiveTestErrorComponent {
   value$: Observable<number> = of(42);
@@ -25,24 +25,16 @@ class LetDirectiveTestErrorComponent {
 
 const setupLetDirectiveTestComponentError = (): void => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveTestErrorComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveTestErrorComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
-      ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });
 
   fixtureLetDirectiveTestComponent = TestBed.createComponent(
-    LetDirectiveTestErrorComponent
+    LetDirectiveTestErrorComponent,
   );
   letDirectiveTestComponent =
     fixtureLetDirectiveTestComponent.componentInstance;

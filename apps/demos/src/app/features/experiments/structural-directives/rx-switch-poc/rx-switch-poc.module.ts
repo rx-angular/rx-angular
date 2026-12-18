@@ -1,24 +1,21 @@
-import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { ROUTES } from './rx-switch-poc.routes';
-import { VisualizerModule } from '../../../../shared/debug-helper/visualizer';
-import { RxPush } from '@rx-angular/template/push';
-import { RxLet } from '@rx-angular/template/let';
-import { RxUnpatch } from '@rx-angular/template/unpatch';
-import { MatLegacyButtonModule as MatButtonModule } from '@angular/material/legacy-button';
-import { RxSwitchPocComponent } from './rx-switch-poc.component';
-import { DirtyChecksModule } from '../../../../shared/debug-helper/dirty-checks';
-import { MatLegacyFormFieldModule as MatFormFieldModule } from '@angular/material/legacy-form-field';
-import { MatLegacySliderModule as MatSliderModule } from '@angular/material/legacy-slider';
+import { NgModule } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatLegacyInputModule as MatInputModule } from '@angular/material/legacy-input';
-import { RxSwichModule } from '../../../../rx-angular-pocs/';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSliderModule } from '@angular/material/slider';
+import { RouterModule } from '@angular/router';
 import { RxIf } from '@rx-angular/template/if';
-import { ValueProvidersModule } from '../../../../shared/debug-helper/value-provider';
+import { RxLet } from '@rx-angular/template/let';
+import { RxPush } from '@rx-angular/template/push';
+import { RxUnpatch } from '@rx-angular/template/unpatch';
+import { DirtyChecksModule } from '../../../../shared/debug-helper/dirty-checks';
+import { VisualizerModule } from '../../../../shared/debug-helper/visualizer';
+import { RxSwitchPocComponent } from './rx-switch-poc.component';
+import { ROUTES } from './rx-switch-poc.routes';
 
 @NgModule({
-  declarations: [RxSwitchPocComponent],
   imports: [
     CommonModule,
     RouterModule.forChild(ROUTES),
@@ -33,8 +30,7 @@ import { ValueProvidersModule } from '../../../../shared/debug-helper/value-prov
     MatButtonToggleModule,
     MatInputModule,
     RxIf,
-    RxSwichModule,
-    ValueProvidersModule,
+    RxSwitchPocComponent,
   ],
 })
 export class RxSwitchPocModule {}

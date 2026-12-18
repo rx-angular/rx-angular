@@ -1,27 +1,30 @@
+import { JsonPipe } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
-import { EMPTY, interval, NEVER, Observable, of } from 'rxjs';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { RxLet } from '../let.directive';
-import { take } from 'rxjs/operators';
-import { MockChangeDetectorRef } from './fixtures';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
+import { EMPTY, interval, NEVER, Observable, of } from 'rxjs';
+import { take } from 'rxjs/operators';
+import { RxLet } from '../let.directive';
+import { MockChangeDetectorRef } from './fixtures';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-container *rxLet="value$; let value">{{
       value === undefined
         ? 'undefined'
         : value === null
-        ? 'null'
-        : (value | json)
+          ? 'null'
+          : (value | json)
     }}</ng-container>
   `,
+  imports: [RxLet, JsonPipe],
 })
 class LetDirectiveTestComponent {
   value$: Observable<number> = of(42);
@@ -36,23 +39,16 @@ let componentNativeElement: any;
 
 const setupLetDirectiveTestComponent = (): void => {
   TestBed.configureTestingModule({
-    declarations: [LetDirectiveTestComponent],
-    imports: [RxLet],
+    imports: [LetDirectiveTestComponent],
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
-      TemplateRef,
       ViewContainerRef,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });
   fixtureLetDirectiveTestComponent = TestBed.createComponent(
-    LetDirectiveTestComponent
+    LetDirectiveTestComponent,
   );
   letDirectiveTestComponent =
     fixtureLetDirectiveTestComponent.componentInstance;

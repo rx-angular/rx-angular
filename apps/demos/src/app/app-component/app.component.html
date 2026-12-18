@@ -1,13 +1,41 @@
-<rxa-app-shell>
-  <rxa-side-nav [navItems]="menuItems"> </rxa-side-nav>
-  <ng-container rxaAppShellSidenavTitle>
-    <a style="color: inherit; text-decoration: none" routerLink="/"
-      >RxAngular Demos</a
-    >
-  </ng-container>
-  <ng-container rxaAppShellHeaderContent>
-    <!--<rxa-dirty-check [color]="'#3700ff1f'" radius="40"></rxa-dirty-check> -->
-    <!-- <rxa-config-panel></rxa-config-panel> -->
-  </ng-container>
-  <router-outlet></router-outlet>
-</rxa-app-shell>
+@if (embedded) {
+  <!-- Embedded in a docs page: the demo alone, no navigation chrome. -->
+  <main class="rxa-embed" cdkScrollable>
+    <router-outlet></router-outlet>
+  </main>
+} @else {
+  <rxa-app-shell>
+    <rxa-side-nav [navItems]="menuItems"> </rxa-side-nav>
+    <ng-container rxaAppShellSidenavTitle>
+      <a style="color: inherit; text-decoration: none" routerLink="/"
+        >RxAngular Demos</a
+      >
+    </ng-container>
+    <ng-container rxaAppShellHeaderContent>
+      <span class="app-shell-header-spacer"></span>
+      <button
+        type="button"
+        mat-icon-button
+        class="theme-toggle"
+        [attr.aria-label]="
+          (theme.mode$ | async) === 'dark'
+            ? 'Switch to light mode'
+            : 'Switch to dark mode'
+        "
+        [matTooltip]="
+          (theme.mode$ | async) === 'dark'
+            ? 'Switch to light mode'
+            : 'Switch to dark mode'
+        "
+        (click)="theme.toggle()"
+      >
+        <mat-icon>{{
+          (theme.mode$ | async) === 'dark' ? 'light_mode' : 'dark_mode'
+        }}</mat-icon>
+      </button>
+      <!--<rxa-dirty-check [color]="'#3700ff1f'" radius="40"></rxa-dirty-check> -->
+      <!-- <rxa-config-panel></rxa-config-panel> -->
+    </ng-container>
+    <router-outlet></router-outlet>
+  </rxa-app-shell>
+}

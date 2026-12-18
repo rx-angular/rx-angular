@@ -1,5 +1,15 @@
-import { ChangeDetectionStrategy, Component, Input, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Input,
+  Output,
+} from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { Subject } from 'rxjs';
+import { RxLet } from '../../../../rx-angular-pocs/template/directives/let/rx-let.directive';
+import { UnpatchEventsDirective } from '../../../../rx-angular-pocs/template/directives/unpatch/unpatch-events.directive';
+import { DirtyChecksComponent } from '../../../../shared/debug-helper/dirty-checks/dirty-checks.component';
+import { VisualizerComponent } from '../../../../shared/debug-helper/visualizer/visualizer/visualizer.component';
 
 @Component({
   selector: 'rxa-v3-b',
@@ -10,31 +20,36 @@ import { Subject } from 'rxjs';
       </div>
       <div class="row w-100">
         <div class="col">
-          <button [unpatch] mat-raised-button (click)="valueChange.next(1)">increment</button>
+          <button [unpatch] mat-raised-button (click)="valueChange.next(1)">
+            increment
+          </button>
           <span *rxLet="value; let v">
             <rxa-dirty-check></rxa-dirty-check>
-          count: {{v}}
+            count: {{ v }}
           </span>
         </div>
       </div>
       <div class="row w-100">
-        <div class="col">
-        </div>
+        <div class="col"></div>
       </div>
     </rxa-visualizer>
   `,
   host: { class: 'w-100' },
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    VisualizerComponent,
+    MatButton,
+    UnpatchEventsDirective,
+    RxLet,
+    DirtyChecksComponent,
+  ],
 })
 export class V3BComponent {
-
   @Input()
   value;
 
   @Output()
   valueChange = new Subject<number>();
 
-  constructor() {
-  }
-
+  constructor() {}
 }

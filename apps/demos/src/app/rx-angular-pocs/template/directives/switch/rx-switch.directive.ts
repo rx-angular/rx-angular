@@ -1,13 +1,10 @@
 import { Directive, Input } from '@angular/core';
-
+import { coerceAllFactory } from '@rx-angular/cdk/coercing';
+import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import { BehaviorSubject, Observable, ReplaySubject } from 'rxjs';
 import { distinctUntilChanged, mergeAll, switchAll } from 'rxjs/operators';
-import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
-import { coerceAllFactory } from '@rx-angular/cdk/coercing';
 
-@Directive({
-  selector: '[rxSwitch]',
-})
+@Directive({ selector: '[rxSwitch]' })
 export class RxSwitch<U> {
   @Input()
   set rxSwitch(potentialObservable: Observable<U> | null | undefined) {
@@ -16,7 +13,7 @@ export class RxSwitch<U> {
 
   private strategyHandler = coerceAllFactory<string>(
     () => new BehaviorSubject(this.strategyProvider.primaryStrategy),
-    mergeAll()
+    mergeAll(),
   );
   readonly strategies$ = this.strategyHandler.values$;
 
@@ -31,7 +28,7 @@ export class RxSwitch<U> {
   values$ = this.observables$.pipe(
     distinctUntilChanged(),
     switchAll(),
-    distinctUntilChanged()
+    distinctUntilChanged(),
   );
 
   constructor(private strategyProvider: RxStrategyProvider) {}

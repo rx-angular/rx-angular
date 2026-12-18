@@ -2,13 +2,13 @@ import {
   initialPrimitiveState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
-import { slice } from '@rx-angular/cdk/transformations';
+import { slice } from '../../src/lib/object/slice';
 
 let primitiveState: PrimitiveState;
 
 beforeEach(() => {
   primitiveState = initialPrimitiveState;
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('slice', () => {
@@ -73,7 +73,7 @@ describe('slice', () => {
       expect(slice(primitiveState, undefined as any)).toEqual(undefined);
       expect(slice(primitiveState, (() => null) as any)).toEqual(undefined);
       expect(slice(primitiveState, ['nonExisting', 1] as any)).toEqual(
-        undefined
+        undefined,
       );
     });
   });

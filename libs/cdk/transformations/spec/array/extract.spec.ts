@@ -1,4 +1,4 @@
-import { extract } from '@rx-angular/cdk/transformations';
+import { extract } from '../../src';
 
 interface Creature {
   id?: number;
@@ -32,7 +32,7 @@ beforeEach(() => {
     { id: 1, type: 'cat', name: 'Emma' },
     { id: 2, type: 'dog' },
   ];
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('extract', () => {
@@ -101,7 +101,7 @@ describe('extract', () => {
       const result = extract(partialCreatures, ['name', 'id', 'type'] as any);
       const result2 = extract(
         [{ id: 1, type: 'cat', name: 'Emma' }, 1, 'string'] as any,
-        ['id', 'name'] as any
+        ['id', 'name'] as any,
       );
 
       expect(result).toEqual(partialCreaturesWithNames);

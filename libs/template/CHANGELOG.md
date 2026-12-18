@@ -1,6 +1,355 @@
+# 22.0.0 (2026-11-02)
+
+### 🚀 Features
+
+- **template:** add DataSource support to rxVirtualFor ([#1764](https://github.com/rx-angular/rx-angular/pull/1764), [#1765](https://github.com/rx-angular/rx-angular/issues/1765))
+- **template:** add visibleRange output to rx-virtual-scroll-viewport ([#1940](https://github.com/rx-angular/rx-angular/pull/1940), [#1865](https://github.com/rx-angular/rx-angular/issues/1865))
+- ⚠️  **cdk,state,template,isr:** support angular 22 ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+
+### 🩹 Fixes
+
+- **template:** re-derive the autosize anchor after a scroll correction ([#1957](https://github.com/rx-angular/rx-angular/pull/1957), [#1953](https://github.com/rx-angular/rx-angular/issues/1953))
+- **template:** keep scroll offset when using keepScrolledIndexOnPrepend ([#1896](https://github.com/rx-angular/rx-angular/pull/1896), [#1857](https://github.com/rx-angular/rx-angular/issues/1857))
+- **template:** stabilize virtual scrolling rendering and specs under load ([#1954](https://github.com/rx-angular/rx-angular/pull/1954))
+- **template:** recalculate dynamic item sizes when the size function changes ([#1936](https://github.com/rx-angular/rx-angular/pull/1936), [#1891](https://github.com/rx-angular/rx-angular/issues/1891))
+- **template:** truncate DynamicSizeVirtualScrollStrategy virtual items when data shrinks ([#1929](https://github.com/rx-angular/rx-angular/pull/1929), [#1923](https://github.com/rx-angular/rx-angular/issues/1923))
+- **template:** keep virtual scroll state when the viewport is hidden ([#1941](https://github.com/rx-angular/rx-angular/pull/1941), [#1778](https://github.com/rx-angular/rx-angular/issues/1778))
+
+### ⚠️  Breaking Changes
+
+- **cdk,state,template,isr:** support angular 22  ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+  @rx-angular/cdk now requires @angular/core >=22.0.0.
+  * feat(state)!: support angular 22
+   BREAKING CHANGE: @rx-angular/state now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(template)!: support angular 22
+   BREAKING CHANGE: @rx-angular/template now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(isr)!: support angular 22
+   BREAKING CHANGE: @rx-angular/isr now requires @angular/common, @angular/core and @angular/ssr >=22.0.0.
+  * feat(eslint-plugin): support typescript-eslint 8
+  * fix(rebundle): allow @nx/devkit 23
+  * docs: update start-here package table for v22
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 22.0.0
+
+### ❤️ Thank You
+
+- friendlyAce @friendlyAce
+- Julian Jandl @hoebbelsB
+
+## 21.2.1 (2026-07-21)
+
+### 🩹 Fixes
+
+- **template:** add virtual-view coverage + content-swap fix ([091d6700](https://github.com/rx-angular/rx-angular/commit/091d6700))
+
+### Documentation Changes
+
+- restructure into Diátaxis and redesign the homepage ([#1913](https://github.com/rx-angular/rx-angular/pull/1913), [#1918](https://github.com/rx-angular/rx-angular/issues/1918))
+- fix broken CI status badge URLs ([a8ac8477](https://github.com/rx-angular/rx-angular/commit/a8ac8477))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.1.1
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+- Hanna Skryl @hanna-skryl
+- hanna-skryl
+- Julian Jandl @hoebbelsB
+- Kirill
+- Michael Hladky @rx-angular
+
+## 21.2.0 (2026-03-17)
+
+### 🚀 Features
+
+- **template:** add scrollMargin configuration to RxVirtualView ([ab6a5634](https://github.com/rx-angular/rx-angular/commit/ab6a5634))
+- **template:** add runtime enable/disable support for VirtualView ([ba1874df](https://github.com/rx-angular/rx-angular/commit/ba1874df))
+- **template:** add  PLATFORM and `effectOnceIf` utilities ([d892044b](https://github.com/rx-angular/rx-angular/commit/d892044b))
+- **template:** add `assertInjector` utility from ngxtension ([d614d4d9](https://github.com/rx-angular/rx-angular/commit/d614d4d9))
+
+### 🩹 Fixes
+
+- **template:** handle delayed content in VirtualView directive ([e21fe9a2](https://github.com/rx-angular/rx-angular/commit/e21fe9a2))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.1.0
+
+### ❤️ Thank You
+
+- Enea Jahollari
+
+## 21.1.0 (2026-03-05)
+
+### 🚀 Features
+
+- **template:** add visibility state tracking and new outputs to `RxVirtualView` ([0e543664](https://github.com/rx-angular/rx-angular/commit/0e543664))
+- **template:** add visibility state tracking and new outputs to `RxVirtualView` ([2410b60e](https://github.com/rx-angular/rx-angular/commit/2410b60e))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.0.1
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+
 # Changelog
 
 This file was generated using [@jscutlery/semver](https://github.com/jscutlery/semver).
+
+# [21.0.0](https://github.com/rx-angular/rx-angular/compare/template@20.1.0...template@21.0.0) (2025-12-31)
+
+
+### Features
+
+* **template:** bump peerDependencies ([ad6f291](https://github.com/rx-angular/rx-angular/commit/ad6f291f60877496fcbab30fa77401ddc53b43ec))
+* **template:** create auto migration from experimental to stable path ([f9920ae](https://github.com/rx-angular/rx-angular/commit/f9920ae17df62c211daccec7538a970acda9dd58))
+* **template:** virtual-scrolling considered stable ([878427a](https://github.com/rx-angular/rx-angular/commit/878427ab198553d4480c973affaf07a9f952c24c))
+
+
+### BREAKING CHANGES
+
+* **template:** bump angular peerDependencies to version 21
+* **template:** the virtual-scrolling package is widely considered as stable and has moved from @rx-angular/template/experimental/virtual-scrolling to @rx-angular/template/virtual-scrolling
+
+
+
+# [20.1.0](https://github.com/rx-angular/rx-angular/compare/template@20.0.0...template@20.1.0) (2025-11-12)
+
+
+### Features
+
+* **template:** make virtual views not set a height by default ([bf7fa14](https://github.com/rx-angular/rx-angular/commit/bf7fa145b9a338e84ba5cde7d2e5807af3bc15c7))
+* upgrade nx & ng dependencies ([2e48488](https://github.com/rx-angular/rx-angular/commit/2e4848804bb6efbe1ce53f061e4b2c57df161bed))
+
+
+
+# [20.0.0](https://github.com/rx-angular/rx-angular/compare/template@19.2.2...template@20.0.0) (2025-07-14)
+
+
+### Features
+
+* **template:** bump peerDependency to @angular/core ^20 ([7b6e1be](https://github.com/rx-angular/rx-angular/commit/7b6e1be76a1656c77f1c7e63a0fa0ee334606268))
+
+
+### BREAKING CHANGES
+
+* **template:** bump ng to version 20
+
+
+
+## [19.2.2](https://github.com/rx-angular/rx-angular/compare/template@19.2.1...template@19.2.2) (2025-05-15)
+
+
+### Bug Fixes
+
+* **template:** using tombstoneSize for non-cached items with 0 height ([40b5c07](https://github.com/rx-angular/rx-angular/commit/40b5c0703e5b66971f88e693a00b9215863404b0))
+
+
+
+## [19.2.1](https://github.com/rx-angular/rx-angular/compare/template@19.2.0...template@19.2.1) (2025-01-28)
+
+
+### Bug Fixes
+
+* **template:** move import in virtual scrolling to rxjs/operators ([9d61704](https://github.com/rx-angular/rx-angular/commit/9d61704d95ee83304c31c7b0f34488c6aa479dc0))
+
+
+
+# [19.2.0](https://github.com/rx-angular/rx-angular/compare/template@19.1.2...template@19.2.0) (2025-01-09)
+
+
+### Bug Fixes
+
+* properly include files in tsconfig ([7d26e82](https://github.com/rx-angular/rx-angular/commit/7d26e8200b0e11449e2f1273893c2644eee506da))
+
+
+### Features
+
+* **template:** implement new reconciliation algorithm ([01c770a](https://github.com/rx-angular/rx-angular/commit/01c770a4f87a9add6b5d2fab0b054ea982ff6599))
+
+
+
+## [19.1.2](https://github.com/rx-angular/rx-angular/compare/template@19.1.1...template@19.1.2) (2024-12-28)
+
+
+### Bug Fixes
+
+* **template:** update peerDependency to cdk ([5528b68](https://github.com/rx-angular/rx-angular/commit/5528b689688de828cccb30418af3a55ac24fcaf3))
+
+
+
+## [19.1.1](https://github.com/rx-angular/rx-angular/compare/template@19.1.0...template@19.1.1) (2024-12-24)
+
+
+### Bug Fixes
+
+* **template:** expose virtual-view config tokens ([9817f4b](https://github.com/rx-angular/rx-angular/commit/9817f4b8d9817bc98c45f5329a5a4b00f3b51633))
+
+
+
+# [19.1.0](https://github.com/rx-angular/rx-angular/compare/template@19.0.0...template@19.1.0) (2024-12-23)
+
+
+### Bug Fixes
+
+* replace toObservableMicrotask private API with proper solution ([339b2e3](https://github.com/rx-angular/rx-angular/commit/339b2e3e69e2ed49d368f33c45fa0bdaac8820f4))
+
+
+### Features
+
+* **template:** introduce virtual-view subpackage ([0bfa4fe9](https://github.com/rx-angular/rx-angular/commit/0bfa4fe9b2e395d0df7a534f8277e37134f2d5ff))
+
+
+# [19.0.0](https://github.com/rx-angular/rx-angular/compare/template@18.0.3...template@19.0.0) (2024-12-05)
+
+
+### Bug Fixes
+
+* **template:** switch to native ng-packagr executor ([2e2cd39](https://github.com/rx-angular/rx-angular/commit/2e2cd394a089a1ea62d50fdb7592d90fdb875d4e))
+
+
+### Features
+
+* **template:** upgrade to ng-19 ([01f0022](https://github.com/rx-angular/rx-angular/commit/01f00220fd9dcd0274705caa478cf6b8c3e4dc31))
+
+
+### BREAKING CHANGES
+
+* **template:** bump peerDependency to angular 19
+
+
+
+## [18.0.3](https://github.com/rx-angular/rx-angular/compare/template@18.0.2...template@18.0.3) (2024-10-03)
+
+
+### Bug Fixes
+
+* **template:** enforce absolute positioned children. fixes [#1783](https://github.com/rx-angular/rx-angular/issues/1783) ([cc26bcd](https://github.com/rx-angular/rx-angular/commit/cc26bcd3828a93959bff6110a76d570a2ffd1179))
+* **template:** properly calculate anchorItem ([04fb418](https://github.com/rx-angular/rx-angular/commit/04fb418a82abea2c382b0d06ce50783419893640))
+* **template:** wait for scroll until container is init. fixes [#1779](https://github.com/rx-angular/rx-angular/issues/1779) ([e6727bf](https://github.com/rx-angular/rx-angular/commit/e6727bfb7a0341198f07ba112c7d26b40484b96c))
+
+
+
+## [18.0.2](https://github.com/rx-angular/rx-angular/compare/template@18.0.1...template@18.0.2) (2024-09-04)
+
+
+### Bug Fixes
+
+* **template:** properly calc sizes when resizeobserver adjust viewport ([#1759](https://github.com/rx-angular/rx-angular/issues/1759)) ([b74fafc](https://github.com/rx-angular/rx-angular/commit/b74fafcb2a96bc94244c56edf5bd4ecbdf79389c)), closes [#1746](https://github.com/rx-angular/rx-angular/issues/1746)
+
+
+
+## [18.0.1](https://github.com/rx-angular/rx-angular/compare/template@18.0.0...template@18.0.1) (2024-08-01)
+
+
+### Bug Fixes
+
+* **template:** properly calculate range & anchor when values reset ([2456ecc](https://github.com/rx-angular/rx-angular/commit/2456eccc587a6061f965f801251067f02336f093)), closes [#1744](https://github.com/rx-angular/rx-angular/issues/1744)
+
+
+
+# [18.0.0](https://github.com/rx-angular/rx-angular/compare/template@17.3.0...template@18.0.0) (2024-05-31)
+
+
+### Bug Fixes
+
+* **template:** virtual-for: properly calculate stable state ([112a299](https://github.com/rx-angular/rx-angular/commit/112a299c1d9d74ac6dc72f8f8bcf6b3671761ec7))
+
+
+### Features
+
+* upgrade to ng 18 ([#1730](https://github.com/rx-angular/rx-angular/issues/1730)) ([c2b2873](https://github.com/rx-angular/rx-angular/commit/c2b2873f9f1a5bdf06a751226f65ea9149afadcf))
+
+
+### BREAKING CHANGES
+
+* bump peerDependency to @angular/core to ^18.0.0
+
+* feat: upgrade to ng 18
+
+* chore: add missing @angular/build dev dependency
+
+* chore: update CI to node 20
+
+
+
+# [17.3.0](https://github.com/rx-angular/rx-angular/compare/template@17.2.0...template@17.3.0) (2024-05-23)
+
+
+### Bug Fixes
+
+* **template:** virtual-for: wait for strategy to stabilize ([32b451b](https://github.com/rx-angular/rx-angular/commit/32b451b3631d2c5d9fd58f073a76a3b35f5b6b78))
+
+
+### Features
+
+* **template:** virtual-scrolling: introduce keepScrolledIndexOnPrepend ([0cb5614](https://github.com/rx-angular/rx-angular/commit/0cb56141ed5d1c4064673c356850882b612b1fbe))
+
+
+
+# [17.2.0](https://github.com/rx-angular/rx-angular/compare/template@17.1.0...template@17.2.0) (2024-05-17)
+
+
+### Features
+
+* accept subscribable on rx-let input ([#1721](https://github.com/rx-angular/rx-angular/issues/1721)) ([897a5b0](https://github.com/rx-angular/rx-angular/commit/897a5b00e4101f1ab6463f4386aa7dff876dc840))
+* **template:** deprecate parent flag ([a4592e3](https://github.com/rx-angular/rx-angular/commit/a4592e3d26df6567ff4214bc907b245068ac9436))
+* **template:** implement signal support in template package ([35e7d18](https://github.com/rx-angular/rx-angular/commit/35e7d18139799a0c425652911e9a599252b9e646))
+
+
+
+# [17.1.0](https://github.com/rx-angular/rx-angular/compare/template@17.0.1...template@17.1.0) (2024-03-03)
+
+
+### Bug Fixes
+
+* **template:** adjust rendered range to value changes ([a9df89a](https://github.com/rx-angular/rx-angular/commit/a9df89a2e2996d2dda6b307c72e01f1fc06ce9f0))
+* **template:** properly calculate diff on update ([ce31fc5](https://github.com/rx-angular/rx-angular/commit/ce31fc520f1bb63aedc0ad52290cc82f0e74d696))
+* **template:** properly size the virtual viewport container ([13282c5](https://github.com/rx-angular/rx-angular/commit/13282c5c89974d013b883208cd2aae507fe52b1f))
+* **template:** use constructor injection for templateRef. fixes [#1616](https://github.com/rx-angular/rx-angular/issues/1616) ([25eed84](https://github.com/rx-angular/rx-angular/commit/25eed84f9252b88b732cf7f99277fdf3c46d2822))
+
+
+### Features
+
+* **template:** add a flag to disable the resizeObserver on autosize ([8091b2b](https://github.com/rx-angular/rx-angular/commit/8091b2b1790ca29d9cbece3701c4a89c13eaea28))
+* **template:** add appendOnly mode to virtual scroll strategies ([1c087fb](https://github.com/rx-angular/rx-angular/commit/1c087fb82c80010385f2552b5c7bb1ab729f36f5))
+* **template:** implement initialScrollIndex ([a81e209](https://github.com/rx-angular/rx-angular/commit/a81e20972e7b87288579ee10a9e53f134371e812))
+
+
+
+## [17.0.1](https://github.com/rx-angular/rx-angular/compare/template@17.0.0...template@17.0.1) (2024-01-05)
+
+
+### Bug Fixes
+
+* **template:** use correct CdRef instance in RxPush. fixes [#1606](https://github.com/rx-angular/rx-angular/issues/1606) ([b53aea4](https://github.com/rx-angular/rx-angular/commit/b53aea4acf5aa972889b785eeaf5337dbe964777))
+
+
+
+# [17.0.0](https://github.com/rx-angular/rx-angular/compare/template@16.1.1...template@17.0.0) (2023-11-17)
+
+
+### Bug Fixes
+
+* bump ng-morph to v4.0.3 ([1766127](https://github.com/rx-angular/rx-angular/commit/1766127764326a471b11b4ad4c4f1b67dd12807a))
+
+
+### Features
+
+* bump Angular to v17 ([a814fb6](https://github.com/rx-angular/rx-angular/commit/a814fb66d396410e695e47a72e499a6d1cca213a))
+
+
+### BREAKING CHANGES
+
+* Minimum required `@angular/core` version is now `^17.0.0`
+
+
 
 ## [16.1.1](https://github.com/rx-angular/rx-angular/compare/template@16.1.0...template@16.1.1) (2023-10-20)
 

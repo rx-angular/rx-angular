@@ -7,26 +7,69 @@
       }
     }
   },
-  "affected": {
-    "defaultBase": "origin/main"
-  },
   "cli": {
     "analytics": false,
     "packageManager": "yarn"
   },
   "generators": {
     "@nx/angular:application": {
+      "e2eTestRunner": "cypress",
+      "linter": "none",
       "style": "scss",
-      "linter": "eslint",
-      "unitTestRunner": "jest",
-      "e2eTestRunner": "cypress"
+      "unitTestRunner": "vitest-angular"
     },
     "@nx/angular:library": {
-      "linter": "eslint",
-      "unitTestRunner": "jest"
+      "linter": "none",
+      "unitTestRunner": "vitest-angular"
     },
     "@nx/angular:component": {
-      "style": "scss"
+      "style": "scss",
+      "type": "component"
+    },
+    "@schematics/angular:component": {
+      "type": "component"
+    },
+    "@nx/angular:directive": {
+      "type": "directive"
+    },
+    "@schematics/angular:directive": {
+      "type": "directive"
+    },
+    "@nx/angular:service": {
+      "type": "service"
+    },
+    "@schematics/angular:service": {
+      "type": "service"
+    },
+    "@nx/angular:guard": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:guard": {
+      "typeSeparator": "."
+    },
+    "@nx/angular:interceptor": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:interceptor": {
+      "typeSeparator": "."
+    },
+    "@nx/angular:module": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:module": {
+      "typeSeparator": "."
+    },
+    "@nx/angular:pipe": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:pipe": {
+      "typeSeparator": "."
+    },
+    "@nx/angular:resolver": {
+      "typeSeparator": "."
+    },
+    "@schematics/angular:resolver": {
+      "typeSeparator": "."
     }
   },
   "defaultProject": "demos",
@@ -34,7 +77,6 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals", "projectSpecificFiles"],
     "sharedGlobals": [
-      "{workspaceRoot}/angular.json",
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/nx.json"
     ],
@@ -42,46 +84,214 @@
       "default",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json",
-      "!{projectRoot}/jest.config.[jt]s",
-      "!{projectRoot}/.eslintrc.json",
+      "!{projectRoot}/vitest.config.*",
+      "!{projectRoot}/.oxlintrc.json",
       "!{projectRoot}/cypress/**/*",
       "!{projectRoot}/**/*.cy.[jt]s?(x)",
       "!{projectRoot}/cypress.config.[jt]s",
       "!{projectRoot}/src/test-setup.[jt]s"
     ],
+    "cypress": [
+      "default",
+      "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
+      "!{projectRoot}/tsconfig.spec.json",
+      "!{projectRoot}/vitest.config.*",
+      "!{projectRoot}/.oxlintrc.json",
+      "!{projectRoot}/src/test-setup.[jt]s"
+    ],
     "projectSpecificFiles": []
+  },
+  "release": {
+    "projects": [
+      "cdk",
+      "template",
+      "isr",
+      "state",
+      "eslint-plugin",
+      "rebundle"
+    ],
+    "projectsRelationship": "independent",
+    "conventionalCommits": {
+      "types": {
+        "docs": {
+          "semverBump": "none",
+          "changelog": {
+            "title": "Documentation Changes"
+          }
+        },
+        "chore": {
+          "semverBump": "none",
+          "changelog": false
+        }
+      }
+    },
+    "version": {
+      "conventionalCommits": true
+    },
+    "releaseTag": {
+      "pattern": "{projectName}@{version}",
+      "requireSemver": true,
+      "strictPreid": true,
+      "checkAllBranchesWhen": "main"
+    },
+    "git": {
+      "commit": true,
+      "tag": true
+    },
+    "changelog": {
+      "projectChangelogs": {
+        "createRelease": "github"
+      },
+      "workspaceChangelog": false
+    }
   },
   "targetDefaults": {
     "build": {
       "inputs": ["production", "^production"],
       "cache": true
     },
-    "e2e": {
-      "inputs": ["default", "^production"],
-      "cache": true
+    "serve": {
+      "inputs": ["production", "^production"]
     },
-    "test": {
-      "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"],
-      "cache": true
-    },
-    "lint": {
-      "inputs": ["default", "{workspaceRoot}/.eslintrc.json"],
-      "cache": true
-    },
+    "e2e": [
+      {
+        "inputs": ["cypress", "^production"],
+        "cache": true
+      },
+      {
+        "filter": {
+          "plugin": "@nx/cypress/plugin"
+        },
+        "options": {
+          "config-file": "./cypress.config.ts"
+        }
+      }
+    ],
     "component-test": {
-      "inputs": ["default", "^production"],
-      "cache": true
-    },
-    "publish": {
-      "dependsOn": ["lint", "test", "version", "build"]
-    },
-    "build-schematics": {
+      "inputs": ["cypress", "^production"],
       "cache": true
     },
     "build-lib": {
       "cache": true
+    },
+    "nx-release-publish": {
+      "dependsOn": ["build"],
+      "executor": "@nx/js:release-publish",
+      "options": {
+        "packageRoot": "dist/{projectRoot}",
+        "registry": "https://registry.npmjs.org/"
+      }
+    },
+    "lint-templates": [
+      {
+        "filter": {
+          "plugin": "@nx/eslint/plugin"
+        },
+        "inputs": [
+          "default",
+          "{workspaceRoot}/eslint.config.mjs",
+          {
+            "externalDependencies": ["eslint"]
+          }
+        ]
+      }
+    ],
+    "@nx/angular:unit-test": {
+      "cache": true,
+      "inputs": ["default", "^production", "{workspaceRoot}/tools/vitest/**/*"],
+      "outputs": ["{workspaceRoot}/coverage/{projectName}"],
+      "options": {
+        "include": ["../**/*.spec.ts"],
+        "runnerConfig": "tools/vitest/runner.config.mts",
+        "providersFile": "tools/vitest/test-providers.ts",
+        "setupFiles": [
+          "tools/vitest/setup-zone.ts",
+          "tools/vitest/setup-schematics.ts"
+        ],
+        "coverageReporters": ["lcov"]
+      },
+      "configurations": {
+        "ci": {
+          "coverage": true
+        }
+      }
     }
   },
-  "nxCloudAccessToken": "OTg2OGFkNmMtNzA5Zi00MjBiLWFhMmQtOGYwNTQ1MjM1ZjQ3fHJlYWQtd3JpdGU=",
-  "parallel": 1
+  "parallel": 1,
+  "nxCloudId": "68cae3e68a64e3329d3ced1e",
+  "analytics": false,
+  "plugins": [
+    {
+      "plugin": "@nx/oxlint",
+      "options": {
+        "targetName": "lint"
+      },
+      "include": [
+        ".oxlintrc.json",
+        "apps/rebundle-demo/**/*",
+        "apps/ssr/**/*",
+        "apps/ssr-hydration/**/*",
+        "apps/ssr-isr/**/*",
+        "libs/cdk/**/*",
+        "libs/eslint-plugin/**/*",
+        "libs/isr/**/*",
+        "libs/rebundle/**/*",
+        "libs/state/**/*",
+        "libs/template/**/*",
+        "libs/test-helpers/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/eslint/plugin",
+      "options": {
+        "targetName": "lint-templates"
+      },
+      "include": [
+        "eslint.config.mjs",
+        "apps/rebundle-demo/**/*",
+        "apps/ssr/**/*",
+        "apps/ssr-hydration/**/*",
+        "apps/ssr-isr/**/*",
+        "libs/cdk/**/*",
+        "libs/eslint-plugin/**/*",
+        "libs/isr/**/*",
+        "libs/rebundle/**/*",
+        "libs/state/**/*",
+        "libs/template/**/*",
+        "libs/test-helpers/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/cypress/plugin",
+      "options": {
+        "targetName": "e2e",
+        "ciTargetName": "e2e-ci",
+        "componentTestingTargetName": "component-test",
+        "openTargetName": "open-cypress"
+      },
+      "include": [
+        "apps/rebundle-demo/**/*",
+        "apps/ssr/**/*",
+        "apps/ssr-hydration/**/*",
+        "apps/ssr-isr/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/cypress/plugin",
+      "options": {
+        "targetName": "component-test",
+        "ciTargetName": "e2e-ci",
+        "componentTestingTargetName": "component-test",
+        "openTargetName": "open-cypress"
+      },
+      "include": ["libs/template/**/*"]
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testTargetName": "test",
+        "testMode": "run"
+      }
+    }
+  ]
 }

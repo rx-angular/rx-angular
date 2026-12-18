@@ -1,32 +1,30 @@
-import { Subscription, takeUntil } from 'rxjs';
-import { filter, mergeAll } from 'rxjs/operators';
+import { coerceBooleanProperty } from '@angular/cdk/coercion';
 import {
   ChangeDetectorRef,
   Directive,
   ElementRef,
-  EmbeddedViewRef,
   Input,
   NgZone,
   OnInit,
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
-import { coerceBooleanProperty } from '@angular/cdk/coercion';
-import { Hooks, intersectionObserver } from '../../../cdk';
-
+import { coerceAllFactory } from '@rx-angular/cdk/coercing';
+import { RxNotificationKind } from '@rx-angular/cdk/notifications';
+import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import {
   createTemplateManager,
   RxTemplateManager,
 } from '@rx-angular/cdk/template';
-import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
-import { coerceAllFactory } from '@rx-angular/cdk/coercing';
-import { RxNotificationKind } from '@rx-angular/cdk/notifications';
+import { RxEffects } from '@rx-angular/state/effects';
+import { Subscription, takeUntil } from 'rxjs';
+import { filter, mergeAll } from 'rxjs/operators';
+import { Hooks, intersectionObserver } from '../../../cdk';
 import {
   RxIfVisibleTemplateNames,
   rxIfVisibleTemplateNames,
   RxIfVisibleViewContext,
 } from './model';
-import { RxEffects } from '@rx-angular/state/effects';
 
 @Directive({
   selector: '[ifVisible]',
@@ -56,7 +54,7 @@ export class IfVisibleDirective<U> extends Hooks implements OnInit {
     private eRef: ElementRef<Comment>,
     private ngZone: NgZone,
     private readonly viewTemplateRef: TemplateRef<any>,
-    private readonly viewContainerRef: ViewContainerRef
+    private readonly viewContainerRef: ViewContainerRef,
   ) {
     super();
   }
@@ -87,7 +85,7 @@ export class IfVisibleDirective<U> extends Hooks implements OnInit {
     });
     this.templateManager.addTemplateRef(
       RxIfVisibleTemplateNames.view,
-      this.viewTemplateRef
+      this.viewTemplateRef,
     );
     this.templateManager.nextStrategy(this.strategyHandler.values$);
     this.subscription.add(
@@ -95,13 +93,13 @@ export class IfVisibleDirective<U> extends Hooks implements OnInit {
         .render(
           this.observer.entries$.pipe(
             filter((entry) => entry.isIntersecting && !this.displayed),
-            takeUntil(this.onDestroy$)
-          )
+            takeUntil(this.onDestroy$),
+          ),
         )
         .subscribe(() => {
           this.displayed = true;
           this.observer.unobserve(this.eRef.nativeElement.parentElement);
-        })
+        }),
     );
     this.onAfterViewInit$.subscribe(() => {
       this.observer.observe(this.eRef.nativeElement.parentElement);

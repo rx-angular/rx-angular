@@ -1,5 +1,14 @@
-import { Injectable, OnDestroy } from '@angular/core';
-// eslint-disable-next-line @nx/enforce-module-boundaries
+import {
+  computed,
+  DestroyRef,
+  inject,
+  Injectable,
+  Injector,
+  isSignal,
+  Signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservableMicrotaskInternal } from '@rx-angular/cdk/internals/core';
 import {
   AccumulationFn,
   createAccumulationObservable,
@@ -11,25 +20,40 @@ import {
   select,
 } from '@rx-angular/state/selections';
 import {
+  BehaviorSubject,
   EMPTY,
   isObservable,
   Observable,
   OperatorFunction,
+  Subject,
   Subscribable,
   Subscription,
   Unsubscribable,
 } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import {
+  RX_ACCUMULATOR_FN,
+  RX_STATE_SCHEDULER,
+} from './provide-rx-state-config';
+import { createSignalStateProxy, SignalStateProxy } from './signal-state-proxy';
 
-export type ProjectStateFn<T> = (oldState: T) => Partial<T>;
-export type ProjectValueFn<T, K extends keyof T> = (oldState: T) => T[K];
+export type ProjectStateFn<Type> = (oldState: Type) => Partial<Type>;
 
-export type ProjectStateReducer<T, V> = (oldState: T, value: V) => Partial<T>;
+export type ProjectValueFn<Type, Key extends keyof Type> = (
+  oldState: Type,
+) => Type[Key];
 
-export type ProjectValueReducer<T, K extends keyof T, V> = (
-  oldState: T,
-  value: V
-) => T[K];
+export type ProjectStateReducer<Type, Value> = (
+  oldState: Type,
+  value: Value,
+) => Partial<Type>;
+
+export type ProjectValueReducer<Type, Key extends keyof Type, Value> = (
+  oldState: Type,
+  value: Value,
+) => Type[Key];
+
+export type ReadOnly = 'get' | 'select' | 'computed' | 'signal';
 
 /**
  * @description
@@ -51,31 +75,65 @@ export type ProjectValueReducer<T, K extends keyof T, V> = (
  * @docsPage RxState
  */
 @Injectable()
-export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
+export class RxState<State extends object> implements Subscribable<State> {
   private subscription = new Subscription();
 
-  private accumulator = createAccumulationObservable<T>();
-  private effectObservable = createSideEffectObservable();
+  protected scheduler = inject(RX_STATE_SCHEDULER, { optional: true });
+
+  private accumulator = createAccumulationObservable<State>(
+    new Subject<Observable<Partial<State>>>(),
+    new Subject<Partial<State>>(),
+    new BehaviorSubject(inject(RX_ACCUMULATOR_FN)),
+    this.scheduler === 'sync' ? null : this.scheduler,
+  );
+  private effectObservable = createSideEffectObservable(
+    new Subject<Observable<unknown>>(),
+    this.scheduler === 'sync' ? null : this.scheduler,
+  );
+
+  private readonly injector = inject(Injector);
+
+  private signalStoreProxy: SignalStateProxy<State>;
 
   /**
    * @description
-   * The unmodified state exposed as `Observable<T>`. It is not shared, distinct or gets replayed.
+   * The unmodified state exposed as `Observable<State>`. It is not shared, distinct or gets replayed.
    * Use the `$` property if you want to read the state without having applied {@link stateful} to it.
    */
-  readonly $: Observable<T> = this.accumulator.signal$;
+  readonly $: Observable<State> = this.accumulator.signal$;
 
   /**
    * @internal
    */
   constructor() {
     this.subscription.add(this.subscribe());
+
+    inject(DestroyRef).onDestroy(() => this.subscription.unsubscribe());
   }
 
   /**
-   * @internal
+   * @description
+   *
+   * Return RxState in ReadOnly mode exposing only methods for reading state
+   * get(), select(), computed() and signal() methods.
+   * This can be helpful when you don't want others to write in your state.
+   *
+   * @example
+   * ```typescript
+   * const readOnlyState = state.asReadOnly();
+   * const getNum = state.get('num');
+   * const selectNum$ = state.select('num');
+   * ```
+   *
+   * @return Pick<RxState<State>, ReadOnly>
    */
-  ngOnDestroy(): void {
-    this.subscription.unsubscribe();
+  asReadOnly(): Pick<RxState<State>, ReadOnly> {
+    return {
+      get: this.get.bind(this),
+      select: this.select.bind(this),
+      computed: this.computed.bind(this),
+      signal: this.signal.bind(this),
+    };
   }
 
   /**
@@ -90,6 +148,13 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    *
    * this.state.setAccumulator(myAccumulator);
    * ```
+   *
+   * @param {AccumulationFn} accumulatorFn
+   * @return void
+   *
+   * @deprecated
+   * Use `provideRxStateConfig` and provide the accumulator with the `withAccumulatorFn` provider function.
+   * Will be removed in future versions.
    */
   setAccumulator(accumulatorFn: AccumulationFn): void {
     this.accumulator.nextAccumulator(accumulatorFn);
@@ -105,9 +170,9 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    *   doStuff();
    * }
    *
-   * @return T
+   * @return State
    */
-  get(): T;
+  get(): State;
 
   /**
    * @description
@@ -116,89 +181,115 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    *
    * @example
    * // Access a single property
-   *
    * const bar = state.get('bar');
    *
    * // Access a nested property
-   *
    * const foo = state.get('bar', 'foo');
    *
-   * @return T | T[K1] | T[K1][K2]
+   * @param {KeyA} keyA
+   * @return State[KeyA]
    */
+  get<KeyA extends keyof State>(keyA: KeyA): State[KeyA];
 
-  get<K1 extends keyof T>(k1: K1): T[K1];
   /** @internal **/
-  get<K1 extends keyof T, K2 extends keyof T[K1]>(k1: K1, k2: K2): T[K1][K2];
-  /** @internal **/
-  get<K1 extends keyof T, K2 extends keyof T[K1], K3 extends keyof T[K1][K2]>(
-    k1: K1,
-    k2: K2,
-    k3: K3
-  ): T[K1][K2][K3];
+  get<KeyA extends keyof State, KeyB extends keyof State[KeyA]>(
+    keyA: KeyA,
+    keyB: KeyB,
+  ): State[KeyA][KeyB];
+
   /** @internal **/
   get<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3]
-  >(k1: K1, k2: K2, k3: K3, k4: K4): T[K1][K2][K3][K4];
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+  >(keyA: KeyA, keyB: KeyB, keyC: KeyC): State[KeyA][KeyB][KeyC];
+
   /** @internal **/
   get<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3],
-    K5 extends keyof T[K1][K2][K3][K4]
-  >(k1: K1, k2: K2, k3: K3, k4: K4, k5: K5): T[K1][K2][K3][K4][K5];
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+  >(
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+  ): State[KeyA][KeyB][KeyC][KeyD];
+
   /** @internal **/
   get<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3],
-    K5 extends keyof T[K1][K2][K3][K4],
-    K6 extends keyof T[K1][K2][K3][K4][K5]
-  >(k1: K1, k2: K2, k3: K3, k4: K4, k5: K5, k6: K6): T[K1][K2][K3][K4][K5][K6];
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+    KeyE extends keyof State[KeyA][KeyB][KeyC][KeyD],
+  >(
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+    keyE: KeyE,
+  ): State[KeyA][KeyB][KeyC][KeyD][KeyE];
+
   /** @internal **/
   get<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3],
-    K5 extends keyof T[K1][K2][K3][K4],
-    K6 extends keyof T[K1][K2][K3][K4][K5]
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+    KeyE extends keyof State[KeyA][KeyB][KeyC][KeyD],
+    KeyF extends keyof State[KeyA][KeyB][KeyC][KeyD][KeyE],
+  >(
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+    keyE: KeyE,
+    keyF: KeyF,
+  ): State[KeyA][KeyB][KeyC][KeyD][KeyE][KeyF];
+
+  /** @internal **/
+  get<
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+    KeyE extends keyof State[KeyA][KeyB][KeyC][KeyD],
+    KeyF extends keyof State[KeyA][KeyB][KeyC][KeyD][KeyE],
   >(
     ...keys:
-      | [K1]
-      | [K1, K2]
-      | [K1, K2, K3]
-      | [K1, K2, K3, K4]
-      | [K1, K2, K3, K4, K5]
-      | [K1, K2, K3, K4, K5, K6]
+      | [KeyA]
+      | [KeyA, KeyB]
+      | [KeyA, KeyB, KeyC]
+      | [KeyA, KeyB, KeyC, KeyD]
+      | [KeyA, KeyB, KeyC, KeyD, KeyE]
+      | [KeyA, KeyB, KeyC, KeyD, KeyE, KeyF]
   ):
-    | T
-    | T[K1]
-    | T[K1][K2]
-    | T[K1][K2][K3]
-    | T[K1][K2][K3][K4]
-    | T[K1][K2][K3][K4][K5]
-    | T[K1][K2][K3][K4][K5][K6] {
+    | State
+    | State[KeyA]
+    | State[KeyA][KeyB]
+    | State[KeyA][KeyB][KeyC]
+    | State[KeyA][KeyB][KeyC][KeyD]
+    | State[KeyA][KeyB][KeyC][KeyD][KeyE]
+    | State[KeyA][KeyB][KeyC][KeyD][KeyE][KeyF] {
     const hasStateAnyKeys = Object.keys(this.accumulator.state).length > 0;
     if (!!keys && keys.length) {
       return safePluck(this.accumulator.state, keys);
     } else {
       return hasStateAnyKeys
         ? this.accumulator.state
-        : (undefined as unknown as T);
+        : (undefined as unknown as State);
     }
   }
 
   /**
    * @description
-   * Manipulate one or many properties of the state by providing a `Partial<T>` state or a `ProjectionFunction<T>`.
+   * Manipulate one or many properties of the state by providing
+   * a `Partial<State>`state or a `ProjectionFunction<State>`.
    *
    * @example
-   * // Update one or many properties of the state by providing a `Partial<T>`
+   * // Update one or many properties of the state by providing a `Partial<State>`
    *
    * const partialState = {
    *   foo: 'bar',
@@ -206,37 +297,40 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    * };
    * state.set(partialState);
    *
-   * // Update one or many properties of the state by providing a `ProjectionFunction<T>`
+   * // Update one or many properties of the state by providing a `ProjectionFunction<State>`
    *
    * const reduceFn = oldState => ({
    *   bar: oldState.bar + 5
    * });
    * state.set(reduceFn);
    *
-   * @param {Partial<T>|ProjectStateFn<T>} stateOrProjectState
+   * @param {Partial<State>|ProjectStateFn<State>} stateOrProjectState
    * @return void
    */
-  set(stateOrProjectState: Partial<T> | ProjectStateFn<T>): void;
+  set(stateOrProjectState: Partial<State> | ProjectStateFn<State>): void;
 
   /**
    * @description
-   * Manipulate a single property of the state by the property name and a `ProjectionFunction<T>`.
+   * Manipulate a single property of the state by the property name and a `ProjectionFunction<State>`.
    *
    * @example
    * const reduceFn = oldState => oldState.bar + 5;
    * state.set('bar', reduceFn);
    *
-   * @param {K} key
-   * @param {ProjectValueFn<T, K>} projectSlice
+   * @param {Key} key
+   * @param {ProjectValueFn<State, Key>} projectSlice
    * @return void
    */
-  set<K extends keyof T, O>(key: K, projectSlice: ProjectValueFn<T, K>): void;
+  set<Key extends keyof State, Object>(
+    key: Key,
+    projectSlice: ProjectValueFn<State, Key>,
+  ): void;
   /**
    * @internal
    */
-  set<K extends keyof T>(
-    keyOrStateOrProjectState: Partial<T> | ProjectStateFn<T> | K,
-    stateOrSliceProjectFn?: ProjectValueFn<T, K>
+  set<Key extends keyof State>(
+    keyOrStateOrProjectState: Partial<State> | ProjectStateFn<State> | Key,
+    stateOrSliceProjectFn?: ProjectValueFn<State, Key>,
   ): void {
     if (
       typeof keyOrStateOrProjectState === 'object' &&
@@ -251,18 +345,18 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
       stateOrSliceProjectFn === undefined
     ) {
       this.accumulator.nextSlice(
-        keyOrStateOrProjectState(this.accumulator.state)
+        keyOrStateOrProjectState(this.accumulator.state),
       );
       return;
     }
 
     if (
-      isKeyOf<T>(keyOrStateOrProjectState) &&
+      isKeyOf<State>(keyOrStateOrProjectState) &&
       typeof stateOrSliceProjectFn === 'function'
     ) {
-      const state: Partial<T> = {};
+      const state: Partial<State> = {};
       state[keyOrStateOrProjectState] = stateOrSliceProjectFn(
-        this.accumulator.state
+        this.accumulator.state,
       );
       this.accumulator.nextSlice(state);
       return;
@@ -273,7 +367,7 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
 
   /**
    * @description
-   * Connect an `Observable<Partial<T>>` to the state `T`.
+   * Connect an `Observable<Partial<State>>` to the state `State`.
    * Any change emitted by the source will get merged into the state.
    * Subscription handling is done automatically.
    *
@@ -294,45 +388,109 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    * state.connect(sliceToAdd$, (state, slice) => state.bar += slice.bar);
    * // every 250ms the properties bar and foo get updated due to the emission of sliceToAdd$. Bar will increase by
    * // 5 due to the projectionFunction
+   *
+   *  @param {Observable<Partial<State>>} inputOrSlice$
+   *  @return void
    */
-  connect(inputOrSlice$: Observable<Partial<T>>): void;
+  connect(inputOrSlice$: Observable<Partial<State>>): void;
 
   /**
    * @description
-   * Connect an `Observable<V>` to the state `T`.
-   * Any change emitted by the source will get forwarded to to project function and merged into the state.
+   * Connect a `Signal<Partial<State>>` to the state `State`.
+   * Any change emitted by the source will get merged into the state.
+   *
+   * @example
+   * const partialState = signal({ foo: 'foo', bar: 5 });
+   * state.connect(partialState);
+   *
+   *  @param {Signal<Partial<State>>} signal
+   *  @return void
+   */
+  connect(signal: Signal<Partial<State>>): void;
+
+  /**
+   * @description
+   * Connect an `Observable<Value>` to the state `State`.
+   * Any change emitted by the source will get forwarded to project function and merged into the state.
    * Subscription handling is done automatically.
    *
    * You have to provide a `projectionFunction` to access the current state object and do custom mappings.
    *
    * @example
    * const sliceToAdd$ = interval(250);
-   * state.connect(sliceToAdd$, (s, v) => ({bar: v}));
+   * state.connect(sliceToAdd$, (type, value) => ({bar: value}));
    * // every 250ms the property bar get updated due to the emission of sliceToAdd$
    *
+   * @param {Observable<Value>} inputOrSlice$
+   * @param {ProjectStateReducer<State, Value>} projectFn
+   * @return void
    */
-  connect<V>(
-    inputOrSlice$: Observable<V>,
-    projectFn: ProjectStateReducer<T, V>
+  connect<Value>(
+    inputOrSlice$: Observable<Value>,
+    projectFn: ProjectStateReducer<State, Value>,
   ): void;
+
+  /**
+   * @description
+   * Connect a `Signal<Value>` to the state `State`.
+   * Any change emitted by the source will get forwarded to the project function and merged into the state.
+   *
+   * You have to provide a `projectionFunction` to access the current state object and do custom mappings.
+   *
+   * @example
+   * const signalSlice = signal(5);
+   * state.connect(signalSlice, (type, value) => ({bar: value}));
+   *
+   * @param {Signal<Value>} signal
+   * @param {ProjectStateReducer<State, Value>} projectFn
+   * @return void
+   */
+  connect<Value>(
+    signal: Signal<Value>,
+    projectFn: ProjectStateReducer<State, Value>,
+  ): void;
+
   /**
    *
    * @description
-   * Connect an `Observable<T[K]>` source to a specific property `K` in the state `T`. Any emitted change will update
-   * this
-   * specific property in the state.
+   * Connect an `Observable<State[Key]>` source to a specific property `Key` in the state `State`.
+   * Any emitted change will update this specific property in the state.
    * Subscription handling is done automatically.
    *
    * @example
    * const myTimer$ = interval(250);
    * state.connect('timer', myTimer$);
    * // every 250ms the property timer will get updated
+   * @param {Key} key
+   * @param {Observable<State[Key]>} slice$
+   *
+   * @return void
    */
-  connect<K extends keyof T>(key: K, slice$: Observable<T[K]>): void;
+  connect<Key extends keyof State>(
+    key: Key,
+    slice$: Observable<State[Key]>,
+  ): void;
+
   /**
    *
    * @description
-   * Connect an `Observable<V>` source to a specific property in the state. Additionally you can provide a
+   * Connect a `Signal<State[Key]>` source to a specific property `Key` in the state `State`.
+   * Any emitted change will update this specific property in the state.
+   *
+   * @example
+   * const currentTime = signal(Date.now())
+   * state.connect('currentTime', currentTime);
+   *
+   * @param {Key} key
+   * @param {Signal<State[Key]>} signal
+   *
+   * @return void
+   */
+  connect<Key extends keyof State>(key: Key, signal: Signal<State[Key]>): void;
+
+  /**
+   * @description
+   * Connect an `Observable<Value>` source to a specific property in the state. Additionally, you can provide a
    * `projectionFunction` to access the current state object on every emission of your connected `Observable`.
    * Any change emitted by the source will get merged into the state.
    * Subscription handling is done automatically.
@@ -341,67 +499,163 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    * const myTimer$ = interval(250);
    * state.connect('timer', myTimer$, (state, timerChange) => state.timer += timerChange);
    * // every 250ms the property timer will get updated
+   *
+   * @param {Key} key
+   * @param {Observable<Value>} input$
+   * @param {ProjectValueReducer<State, Key, Value>} projectSliceFn
+   *
+   * @return void
    */
-  connect<K extends keyof T, V>(
-    key: K,
-    input$: Observable<V>,
-    projectSliceFn: ProjectValueReducer<T, K, V>
+  connect<Key extends keyof State, Value>(
+    key: Key,
+    input$: Observable<Value>,
+    projectSliceFn: ProjectValueReducer<State, Key, Value>,
   ): void;
+
+  /**
+   *
+   * @description
+   * Connect a `Signal<Value>` source to a specific property in the state. Additionally, you can provide a
+   * `projectionFunction` to access the current state object on every emission of your connected `Observable`.
+   * Any change emitted by the source will get merged into the state.
+   * Subscription handling is done automatically.
+   *
+   * @example
+   * const currentTime = signal(Date.now())
+   * state.connect('currentTime', currentTime, (state, currentTime) => state.currentTime = currentTime);
+   *
+   * @param {Key} key
+   * @param {Signal<Value>} signal
+   * @param {ProjectValueReducer<State, Key, Value>} projectSliceFn
+   *
+   * @return void
+   */
+  connect<Key extends keyof State, Value>(
+    key: Key,
+    signal: Signal<Value>,
+    projectSliceFn: ProjectValueReducer<State, Key, Value>,
+  ): void;
+
   /**
    * @internal
    */
-  connect<K extends keyof T, V extends Partial<T>>(
-    keyOrInputOrSlice$: K | Observable<Partial<T> | V>,
-    projectOrSlices$?: ProjectStateReducer<T, V> | Observable<T[K] | V>,
-    projectValueFn?: ProjectValueReducer<T, K, V>
+  connect<Key extends keyof State, Value extends Partial<State>>(
+    keyOrInputOrSlice$:
+      | Key
+      | Observable<Partial<State> | Value>
+      | Signal<Partial<State> | Value>,
+    projectOrSlices$?:
+      | ProjectStateReducer<State, Value>
+      | Observable<State[Key] | Value>
+      | Signal<State[Key] | Value>,
+    projectValueFn?: ProjectValueReducer<State, Key, Value>,
   ): void {
+    /**
+     * From top to bottom the overloads are handled.
+     */
     if (
-      projectValueFn === undefined &&
-      projectOrSlices$ === undefined &&
-      isObservable(keyOrInputOrSlice$)
+      isObservable(keyOrInputOrSlice$) &&
+      !projectOrSlices$ &&
+      !projectValueFn
     ) {
       this.accumulator.nextSliceObservable(keyOrInputOrSlice$);
       return;
     }
 
+    if (isSignal(keyOrInputOrSlice$) && !projectOrSlices$ && !projectValueFn) {
+      this.accumulator.nextSliceObservable(
+        toObservableMicrotaskInternal(keyOrInputOrSlice$, {
+          injector: this.injector,
+        }),
+      );
+      return;
+    }
+
     if (
-      projectValueFn === undefined &&
-      typeof projectOrSlices$ === 'function' &&
       isObservable(keyOrInputOrSlice$) &&
-      !isObservable(projectOrSlices$)
+      projectOrSlices$ &&
+      typeof projectOrSlices$ === 'function' &&
+      !projectValueFn
     ) {
-      const project = projectOrSlices$;
+      const projectionStateFn = projectOrSlices$;
       const slice$ = keyOrInputOrSlice$.pipe(
-        map((v) => project(this.get(), v as V))
+        map((v) => projectionStateFn(this.accumulator.state, v as Value)),
       );
-      this.accumulator.nextSliceObservable(slice$);
+      this.accumulator.nextSliceObservable(slice$ as Observable<Value>);
       return;
     }
 
     if (
-      projectValueFn === undefined &&
-      isKeyOf<T>(keyOrInputOrSlice$) &&
-      isObservable(projectOrSlices$)
+      isSignal(keyOrInputOrSlice$) &&
+      projectOrSlices$ &&
+      typeof projectOrSlices$ === 'function' &&
+      !projectValueFn
     ) {
-      const key = keyOrInputOrSlice$;
+      const projectionStateFn = projectOrSlices$;
+      const slice$ = toObservableMicrotaskInternal(keyOrInputOrSlice$, {
+        injector: this.injector,
+      }).pipe(
+        map((v) => projectionStateFn(this.accumulator.state, v as Value)),
+      );
+      this.accumulator.nextSliceObservable(slice$ as Observable<Value>);
+      return;
+    }
+
+    if (
+      isKeyOf<State>(keyOrInputOrSlice$) &&
+      isObservable(projectOrSlices$) &&
+      !projectValueFn
+    ) {
       const slice$ = projectOrSlices$.pipe(
-        map((value) => ({ ...{}, [key]: value }))
+        map((value) => ({ ...{}, [keyOrInputOrSlice$]: value })),
       );
       this.accumulator.nextSliceObservable(slice$);
       return;
     }
 
     if (
+      isKeyOf<State>(keyOrInputOrSlice$) &&
+      isSignal(projectOrSlices$) &&
+      !projectValueFn
+    ) {
+      const slice$ = toObservableMicrotaskInternal(projectOrSlices$, {
+        injector: this.injector,
+      }).pipe(map((value) => ({ ...{}, [keyOrInputOrSlice$]: value })));
+      this.accumulator.nextSliceObservable(slice$);
+      return;
+    }
+
+    if (
+      projectValueFn &&
       typeof projectValueFn === 'function' &&
-      isKeyOf<T>(keyOrInputOrSlice$) &&
+      isKeyOf<State>(keyOrInputOrSlice$) &&
       isObservable(projectOrSlices$)
     ) {
-      const key = keyOrInputOrSlice$;
+      const key: Key = keyOrInputOrSlice$;
       const slice$ = projectOrSlices$.pipe(
         map((value) => ({
           ...{},
-          [key]: projectValueFn(this.get(), value as V),
-        }))
+          [key]: projectValueFn(this.get(), value as Value),
+        })),
+      );
+      this.accumulator.nextSliceObservable(slice$);
+      return;
+    }
+
+    if (
+      projectValueFn &&
+      typeof projectValueFn === 'function' &&
+      isKeyOf(keyOrInputOrSlice$) &&
+      isSignal(projectOrSlices$)
+    ) {
+      const key: Key = keyOrInputOrSlice$;
+      const slice$ = toObservableMicrotaskInternal(projectOrSlices$, {
+        injector: this.injector,
+      }).pipe(
+        map((value) => ({
+          ...{},
+          [key]: projectValueFn(this.get(), value as Value),
+        })),
       );
       this.accumulator.nextSliceObservable(slice$);
       return;
@@ -412,71 +666,82 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
 
   /**
    * @description
-   * Returns the state as cached and distinct `Observable<T>`. This way you don't have to think about **late
-   * subscribers**,
-   * **multiple subscribers** or **multiple emissions** of the same value
+   * Returns the state as cached and distinct `Observable<Type>`.
+   * This way you don't have to think about
+   * **late subscribers**, **multiple subscribers** or **multiple emissions** of the same value
    *
    * @example
    * const state$ = state.select();
    * state$.subscribe(state => doStuff(state));
    *
-   * @returns Observable<T>
+   * @returns Observable<TType>
    */
-  select(): Observable<T>;
+  select(): Observable<State>;
 
   /**
    * @description
-   * Returns the state as cached and distinct `Observable<A>`. Accepts arbitrary
-   * [rxjs operators](https://rxjs-dev.firebaseapp.com/guide/operators) to enrich the selection with reactive
-   *   composition.
+   * Returns the state as cached and distinct `Observable<TypeA>`. Accepts arbitrary
+   * [rxjs operators](https://rxjs-dev.firebaseapp.com/guide/operators)
+   * to enrich the selection with reactive composition.
    *
    * @example
    * const profilePicture$ = state.select(
-   *  pluck('profilePicture'),
+   *  map((state) => state.profilePicture),
    *  switchMap(profilePicture => mapImageAsync(profilePicture))
    * );
-   * @param op { OperatorFunction<T, A> }
-   * @returns Observable<A>
+   * @param op { OperatorFunction<Type, TypeA> }
+   * @returns Observable<TypeA>
    */
-  select<A = T>(op: OperatorFunction<T, A>): Observable<A>;
+  select<TypeA = State>(op: OperatorFunction<State, TypeA>): Observable<TypeA>;
+
   /**
    * @internal
    */
-  select<A = T, B = A>(
-    op1: OperatorFunction<T, A>,
-    op2: OperatorFunction<A, B>
-  ): Observable<B>;
+  select<TypeA = State, TypeB = TypeA>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+  ): Observable<TypeB>;
+
   /**
    * @internal
    */
-  select<A = T, B = A, C = B>(
-    op1: OperatorFunction<T, A>,
-    op2: OperatorFunction<A, B>,
-    op3: OperatorFunction<B, C>
-  ): Observable<C>;
+  select<TypeA = State, TypeB = TypeA, TypeC = TypeB>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+  ): Observable<TypeC>;
+
   /**
    * @internal
    */
-  select<A = T, B = A, C = B, D = C>(
-    op1: OperatorFunction<T, A>,
-    op2: OperatorFunction<A, B>,
-    op3: OperatorFunction<B, C>,
-    op4: OperatorFunction<C, D>
-  ): Observable<D>;
+  select<TypeA = State, TypeB = TypeA, TypeC = TypeB, TypeD = TypeC>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+    op4: OperatorFunction<TypeC, TypeD>,
+  ): Observable<TypeD>;
+
   /**
    * @internal
    */
-  select<A = T, B = A, C = B, D = C, E = D>(
-    op1: OperatorFunction<T, A>,
-    op2: OperatorFunction<A, B>,
-    op3: OperatorFunction<B, C>,
-    op4: OperatorFunction<C, D>,
-    op5: OperatorFunction<D, E>
-  ): Observable<E>;
+  select<
+    TypeA = State,
+    TypeB = TypeA,
+    TypeC = TypeB,
+    TypeD = TypeC,
+    TypeE = TypeD,
+  >(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+    op4: OperatorFunction<TypeC, TypeD>,
+    op5: OperatorFunction<TypeD, TypeE>,
+  ): Observable<TypeE>;
+
   /**
    * @description
    * Transform a slice of the state by providing keys and map function.
-   * Returns result of applying function to state slice as cached and distinct `Observable<V>`.
+   * Returns result of applying function to state slice as cached and distinct `Observable<Value>`.
    *
    * @example
    * // Project state slice
@@ -485,29 +750,41 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    *   ({ query, results }) => `${results.length} results found for "${query}"`
    * );
    *
-   * @return Observable<V>
+   * @param {Key[]} keys
+   * @param {(slice: PickSlice<Type, Key>) => Value} fn
+   * @param {KeyCompareMap<Pick<Type, Key>>} keyCompareMap
+   *
+   * @return Observable<Value>
    */
-  select<K extends keyof T, V>(
-    keys: K[],
-    fn: (slice: PickSlice<T, K>) => V,
-    keyCompareMap?: KeyCompareMap<Pick<T, K>>
-  ): Observable<V>;
+  select<Key extends keyof State, Value>(
+    keys: Key[],
+    fn?: (slice: PickSlice<State, Key>) => Value,
+    keyCompareMap?: KeyCompareMap<Pick<State, Key>>,
+  ): Observable<Value>;
+
   /**
    * @description
    * Transform a single property of the state by providing a key and map function.
-   * Returns result of applying function to state property as cached and distinct `Observable<V>`.
+   * Returns result of applying function to state property as cached and distinct `Observable<Value>`.
    *
    * @example
    * // Project state based on single property
    * const foo$ = state.select('bar', bar => `bar equals ${bar}`);
    *
-   * @return Observable<V>
+   * @param {Key} key
+   * @param {(val: Type[Key]) => Value} fn
+   *
+   * @return Observable<Value>
    */
-  select<K extends keyof T, V>(k: K, fn: (val: T[K]) => V): Observable<V>;
+  select<Key extends keyof State, Value>(
+    key: Key,
+    fn: (val: State[Key]) => Value,
+  ): Observable<Value>;
+
   /**
    * @description
    * Access a single property of the state by providing keys.
-   * Returns a single property of the state as cached and distinct `Observable<T[K1]>`.
+   * Returns a single property of the state as cached and distinct `Observable<State[KeyA]>`.
    *
    * @example
    * // Access a single property
@@ -518,84 +795,200 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    *
    * const foo$ = state.select('bar', 'foo');
    *
-   * @return Observable<T[K1]>
+   * @return Observable<Type[KeyA]>
    */
-  select<K1 extends keyof T>(k1: K1): Observable<T[K1]>;
+  select<KeyA extends keyof State>(keyA: KeyA): Observable<State[KeyA]>;
+
   /**
    * @internal
    */
-  select<K1 extends keyof T, K2 extends keyof T[K1]>(
-    k1: K1,
-    k2: K2
-  ): Observable<T[K1][K2]>;
-  /**
-   * @internal
-   */
-  select<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2]
-  >(k1: K1, k2: K2, k3: K3): Observable<T[K1][K2][K3]>;
+  select<KeyA extends keyof State, KeyB extends keyof State[KeyA]>(
+    keyA: KeyA,
+    keyB: KeyB,
+  ): Observable<State[KeyA][KeyB]>;
+
   /**
    * @internal
    */
   select<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3]
-  >(k1: K1, k2: K2, k3: K3, k4: K4): Observable<T[K1][K2][K3][K4]>;
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+  >(keyA: KeyA, keyB: KeyB, keyC: KeyC): Observable<State[KeyA][KeyB][KeyC]>;
+
   /**
    * @internal
    */
   select<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3],
-    K5 extends keyof T[K1][K2][K3][K4]
-  >(k1: K1, k2: K2, k3: K3, k4: K4, k5: K5): Observable<T[K1][K2][K3][K4][K5]>;
-  /**
-   * @internal
-   */
-  select<
-    K1 extends keyof T,
-    K2 extends keyof T[K1],
-    K3 extends keyof T[K1][K2],
-    K4 extends keyof T[K1][K2][K3],
-    K5 extends keyof T[K1][K2][K3][K4],
-    K6 extends keyof T[K1][K2][K3][K4][K5]
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
   >(
-    k1: K1,
-    k2: K2,
-    k3: K3,
-    k4: K4,
-    k5: K5,
-    k6: K6
-  ): Observable<T[K1][K2][K3][K4][K5][K6]>;
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+  ): Observable<State[KeyA][KeyB][KeyC][KeyD]>;
+
   /**
    * @internal
    */
-  select<R>(
+  select<
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+    KeyE extends keyof State[KeyA][KeyB][KeyC][KeyD],
+  >(
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+    keyE: KeyE,
+  ): Observable<State[KeyA][KeyB][KeyC][KeyD][KeyE]>;
+
+  /**
+   * @internal
+   */
+  select<
+    KeyA extends keyof State,
+    KeyB extends keyof State[KeyA],
+    KeyC extends keyof State[KeyA][KeyB],
+    KeyD extends keyof State[KeyA][KeyB][KeyC],
+    KeyE extends keyof State[KeyA][KeyB][KeyC][KeyD],
+    KeyF extends keyof State[KeyA][KeyB][KeyC][KeyD][KeyE],
+  >(
+    keyA: KeyA,
+    keyB: KeyB,
+    keyC: KeyC,
+    keyD: KeyD,
+    keyE: KeyE,
+    keyF: KeyF,
+  ): Observable<State[KeyA][KeyB][KeyC][KeyD][KeyE][KeyF]>;
+
+  /**
+   * @internal
+   */
+  select<Return>(
     ...args:
-      | OperatorFunction<T, unknown>[]
+      | OperatorFunction<State, unknown>[]
       | string[]
       | [k: string, fn: (val: unknown) => unknown]
       | [
           keys: string[],
-          fn: (slice: unknown) => unknown,
-          keyCompareMap?: KeyCompareMap<T>
+          fn?: (slice: unknown) => unknown,
+          keyCompareMap?: KeyCompareMap<State>,
         ]
-  ): Observable<T | R> {
+  ): Observable<State | Return> {
     return this.accumulator.state$.pipe(
-      select(...(args as Parameters<typeof select>))
+      select(...(args as Parameters<typeof select>)),
     );
   }
 
   /**
    * @description
-   * Manages side-effects of your state. Provide an `Observable<any>` **side-effect** and an optional
-   * `sideEffectFunction`.
+   * Returns a signal of the given key. It's first value is determined by the
+   * current keys value in RxState. Whenever the key gets updated, the signal
+   * will also be updated accordingly.
+   *
+   * @example
+   * const fooSignal = state.signal('foo');
+   *
+   * @param {Key} key
+   *
+   * @return Signal<State[Key]>
+   */
+  signal<Key extends keyof State>(key: Key): Signal<State[Key]> {
+    return this.signalStoreProxy[key];
+  }
+
+  /**
+   * @description
+   * Lets you create a computed signal based off multiple keys stored in RxState.
+   *
+   * @example
+   * const computedSignal = state.computed((s) => s.foo + s.bar);
+   *
+   * @param {(slice: SignalStateProxy<Type>) => ComputedType} fn
+   * @return Signal<ComputedType>
+   */
+  computed<ComputedType>(
+    fn: (slice: SignalStateProxy<State>) => ComputedType,
+  ): Signal<ComputedType> {
+    return computed(() => {
+      return fn(this.signalStoreProxy);
+    });
+  }
+
+  /**
+   * @description
+   * Lets you create a computed signal derived from state and rxjs operators.
+   *
+   * @throws If the initial value is not provided and the signal is not sync.
+   * Use startWith() to provide an initial value.
+   *
+   * @example
+   * const computedSignal = state.computedFrom(
+   *    map(state => state.foo),
+   *    filter(foo => foo > 5)
+   *  );
+   *
+   * @param op1 { OperatorFunction<Type, TypeA> }
+   * @returns Signal<TypeA>
+   */
+  computedFrom<TypeA = State>(
+    op1: OperatorFunction<State, TypeA>,
+  ): Signal<TypeA>;
+
+  /** @internal */
+  computedFrom<TypeA = State, TypeB = TypeA>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+  ): Signal<TypeB>;
+
+  /** @internal */
+  computedFrom<TypeA = State, TypeB = TypeA, TypeC = TypeB>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+  ): Signal<TypeC>;
+
+  /** @internal */
+  computedFrom<TypeA = State, TypeB = TypeA, TypeC = TypeB, TypeD = TypeC>(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+    op4: OperatorFunction<TypeC, TypeD>,
+  ): Signal<TypeD>;
+
+  /** @internal */
+  computedFrom<
+    TypeA = State,
+    TypeB = TypeA,
+    TypeC = TypeB,
+    TypeD = TypeC,
+    TypeE = TypeD,
+  >(
+    op1: OperatorFunction<State, TypeA>,
+    op2: OperatorFunction<TypeA, TypeB>,
+    op3: OperatorFunction<TypeB, TypeC>,
+    op4: OperatorFunction<TypeC, TypeD>,
+    op5: OperatorFunction<TypeD, TypeE>,
+  ): Signal<TypeE>;
+
+  /** @internal */
+  computedFrom<Type>(...ops: OperatorFunction<State, unknown>[]): Signal<Type> {
+    return toSignal<Type>(this.select(...(ops as Parameters<typeof select>)), {
+      injector: this.injector,
+      requireSync: true,
+    });
+  }
+
+  /**
+   * @description
+   * Manages side-effects of your state. Provide an `Observable<any>`
+   * **side-effect** and an optional `sideEffectFunction`.
    * Subscription handling is done automatically.
    *
    * @example
@@ -610,17 +1003,19 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
    * const localStorageEffectFn = changes => storeChanges(changes);
    * state.hold(changes$, localStorageEffectFn);
    *
-   * @param {Observable<S>} obsOrObsWithSideEffect
+   * @param {Observable<SideEffect>} obsOrObsWithSideEffect
    * @param {function} [sideEffectFn]
+   *
+   * @return void
    */
-  hold<S>(
-    obsOrObsWithSideEffect: Observable<S>,
-    sideEffectFn?: (arg: S) => void
+  hold<SideEffect>(
+    obsOrObsWithSideEffect: Observable<SideEffect>,
+    sideEffectFn?: (arg: SideEffect) => void,
   ): void {
     const sideEffect = obsOrObsWithSideEffect.pipe(catchError((e) => EMPTY));
     if (typeof sideEffectFn === 'function') {
       this.effectObservable.nextEffectObservable(
-        sideEffect.pipe(tap(sideEffectFn))
+        sideEffect.pipe(tap(sideEffectFn)),
       );
       return;
     }
@@ -634,6 +1029,10 @@ export class RxState<T extends object> implements OnDestroy, Subscribable<T> {
     const subscription = new Subscription();
     subscription.add(this.accumulator.subscribe());
     subscription.add(this.effectObservable.subscribe());
+    this.signalStoreProxy = createSignalStateProxy<State>(
+      this.$,
+      this.get.bind(this),
+    );
     return subscription;
   }
 }

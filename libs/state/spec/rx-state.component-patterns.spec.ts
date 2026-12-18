@@ -1,18 +1,20 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AsyncPipe } from '@angular/common';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   Input,
   Output,
   ViewChild,
 } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { select } from '@rx-angular/state/selections';
 import {
   initialPrimitiveState,
   PrimitiveState,
 } from '@test-helpers/rx-angular';
 import { Observable, Subject } from 'rxjs';
 import { RxState } from '../src/lib/rx-state.service';
-import { select } from '@rx-angular/state/selections';
 
 const initialChildState = { str: 'initialChildState' };
 
@@ -23,6 +25,8 @@ const initialChildState = { str: 'initialChildState' };
       (str$ | async) == null ? 'undefined' : (str$ | async)
     }}</span>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AsyncPipe],
 })
 export class RxStateGlueComponent
   extends RxState<{ str: string }>
@@ -67,6 +71,8 @@ export class RxStateGlueComponent
     >
     </rx-angular-state-glue-test>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AsyncPipe, RxStateGlueComponent],
 })
 export class RxStateGlueContainerComponent
   extends RxState<PrimitiveState & { strWrong: string }>
@@ -97,7 +103,7 @@ describe('GlueTestComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [RxStateGlueComponent, RxStateGlueContainerComponent],
+      imports: [RxStateGlueContainerComponent],
       teardown: { destroyAfterEach: true },
     });
     parentFixture = TestBed.createComponent(RxStateGlueContainerComponent);

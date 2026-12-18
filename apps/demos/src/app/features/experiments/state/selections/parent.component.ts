@@ -1,6 +1,8 @@
+import { AsyncPipe, JsonPipe } from '@angular/common';
 import { Component } from '@angular/core';
-import { environment } from '../../../../../environments/environment';
 import { of, Subject } from 'rxjs';
+import { environment } from '../../../../../environments/environment';
+import { RxStateChildSelectionsComponent } from './child.component';
 
 @Component({
   selector: 'rxa-state-parent-selections',
@@ -15,13 +17,14 @@ import { of, Subject } from 'rxjs';
       </rxa-state-child-selections>
     </div>
   `,
-  changeDetection: environment.changeDetection
+  changeDetection: environment.changeDetection,
+  imports: [RxStateChildSelectionsComponent, AsyncPipe, JsonPipe],
 })
 export class RxStateParentSelectionsComponent {
   values$ = new Subject();
 
   formGroupModel$ = of({
     name: '',
-    age: 0
+    age: 0,
   });
 }

@@ -1,11 +1,16 @@
 import { Provider } from '@angular/core';
-import { CacheHandler, RenderVariant } from './cache-handler';
+import {
+  AngularNodeAppEngine,
+  CommonEngine,
+  CommonEngineRenderOptions,
+} from '@angular/ssr/node';
 import { Request } from 'express';
+import { CacheHandler, RenderVariant } from './cache-handler';
 
 export interface ISRHandlerConfig {
   /**
    * Path to the HTML file that should be served for any incoming HTTP request.
-   * Most of the time this will be the indexHtml file that Angular Universal has setup for you.
+   * Most of the time this will be the index HTML file that Angular SSR (`@angular/ssr`) produces.
    */
   indexHtml: string;
 
@@ -24,6 +29,42 @@ export interface ISRHandlerConfig {
    * the default `In-Memory Cache Handler` will be used.
    */
   cache?: CacheHandler;
+
+  /**
+   * An instance of a common engine. This engine is responsible for
+   * rendering the HTML of the application.
+   */
+  commonEngine?: CommonEngine;
+
+  /**
+   * An instance of an Angular App Engine. This engine is responsible for
+   * rendering the HTML of the application.
+   */
+  angularAppEngine?: AngularNodeAppEngine;
+
+  /**
+   * The bootstrap function of the application. This function is responsible for
+   * bootstrapping the application. If not provided, defaults to null.
+   */
+  bootstrap?: CommonEngineRenderOptions['bootstrap'];
+
+  /**
+   * The path to the server  dist folder. This folder contains the server bundle
+   * of the application. If not provided, defaults to null.
+   */
+  serverDistFolder?: string;
+
+  /**
+   * The path to the browser dist folder. This folder contains the browser bundle
+   * of the application. If not provided, defaults to null.
+   */
+  browserDistFolder?: string;
+
+  /**
+   * Reduce render blocking requests by inlining critical CSS.
+   * If not provided, defaults to true.
+   */
+  inlineCriticalCss?: boolean;
 
   /**
    * The build ID of the application. This value is used to generate unique cache keys.
@@ -66,6 +107,38 @@ export interface ISRHandlerConfig {
    * ],
    */
   variants?: RenderVariant[];
+
+  /**
+   * This array of query params will be allowed to be part of the cache key.
+   * If not provided, which is undefined, all query params will be part of the cache key.
+   * If provided as an empty array, no query params will be part of the cache key.
+   */
+  allowedQueryParams?: string[];
+
+  /**
+   * This callback lets you hook into the generated html and provide any modifications
+   * necessary on-the-fly.
+   * Use with caution as this may lead to a performance loss on serving the html.
+   * If null, it will use `defaultModifyGeneratedHtml` function,
+   * which only add commented text to the html to indicate when it was generated.
+   */
+  modifyGeneratedHtml?: ModifyHtmlCallbackFn;
+
+  /**
+   * If set to true, the server will not wait for storing the rendered page to the cache storage first and will return the rendered HTML as soon as possible.
+   * This can avoid client-side waiting times if the remote cache storage is down.
+   */
+  nonBlockingRender?: boolean;
+
+  /**
+   * If set to true, the server will provide the cached HTML as soon as possible and will revalidate the cache in the background.
+   */
+  backgroundRevalidation?: boolean;
+
+  /**
+   * This callback lets you use custom cache key generation logic. If not provided, it will use the default cache key generation logic.
+   */
+  cacheKeyGenerator?: CacheKeyGeneratorFn;
 }
 
 export interface ServeFromCacheConfig {
@@ -86,12 +159,27 @@ export interface InvalidateConfig {
   providers?: Provider[];
 }
 
+export type CacheKeyGeneratorFn = (
+  url: string,
+  allowedQueryParams: string[] | null | undefined,
+  variant: RenderVariant | null,
+) => string;
+
+export type ModifyHtmlCallbackFn = (
+  req: Request,
+  html: string,
+  revalidateTime?: number | null,
+) => string;
+
 export interface RenderConfig {
   providers?: Provider[];
+
+  // TODO: remove this in a major as a BREAKING CHANGE (we can provide some schematics to fix the breaking change maybe)
   /**
    * This callback lets you hook into the generated html and provide any modifications
    * necessary on-the-fly.
    * Use with caution as this may lead to a performance loss on serving the html.
+   * @deprecated
    */
   modifyGeneratedHtml?: (req: Request, html: string) => string;
 }

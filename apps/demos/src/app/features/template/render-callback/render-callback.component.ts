@@ -1,134 +1,369 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   ElementRef,
-  ViewChild
+  signal,
+  viewChild,
 } from '@angular/core';
-import { concat, defer, Subject } from 'rxjs';
-import { map, scan, shareReplay, startWith, switchMap, switchMapTo, take, tap } from 'rxjs/operators';
+import { rxEffects } from '@rx-angular/state/effects';
+import { RxLet } from '@rx-angular/template/let';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { CodeHighlightComponent } from '../../../shared/code-highlight';
+import { DocsLinkComponent } from '../../../shared/docs-link';
+
+interface Message {
+  id: number;
+  author: string;
+  text: string;
+}
+
+type ScrollMode = 'next' | 'callback';
+
+const AUTHORS = ['Ada', 'Grace', 'Linus'];
+
+const LINES = [
+  'The build is green again.',
+  'Can someone review the release notes before lunch?',
+  'I moved the list to *rxFor with the normal strategy. Scrolling feels a lot smoother now, even with two thousand rows.',
+  'Deploying to staging.',
+  'Staging looks good. The chart renders after the table now, as planned.',
+  'Who owns the flaky login test?',
+  'Me. A fix is in review: the test waited for a fixed timeout instead of the render.',
+  'Nice. Merging after CI.',
+];
+
+// Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
+const RENDER_CALLBACK_CODE = `@Component({
+  selector: 'app-chat',
+  imports: [RxLet],
+  template: \`
+    <div #thread class="thread">
+      <ul *rxLet="messages$; let messages; renderCallback: rendered$">
+        @for (message of messages; track message.id) {
+          <li>{{ message.text }}</li>
+        }
+      </ul>
+    </div>
+  \`,
+})
+export class ChatComponent {
+  readonly messages$ = new BehaviorSubject<Message[]>([]);
+  // Emits the rendered value once rxLet has updated the DOM.
+  readonly rendered$ = new Subject<Message[]>();
+  private readonly thread = viewChild.required<ElementRef>('thread');
+
+  constructor() {
+    this.rendered$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.scrollToBottom());
+  }
+
+  send(message: Message) {
+    this.messages$.next([...this.messages$.value, message]);
+    // Too early here: the render is only scheduled, so scrollHeight is still
+    // the old height and the new message stays below the fold.
+  }
+
+  private scrollToBottom() {
+    const thread = this.thread().nativeElement;
+    thread.scrollTop = thread.scrollHeight;
+  }
+}`;
 
 @Component({
   selector: 'rxa-render-callback',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RxLet, DocsLinkComponent, CodeHighlightComponent],
   template: `
-    <h1 class="mat-header">Render Callback</h1>
-    <h4 class="mat-subheader">Height calculation using rendered$ Event</h4>
-    <button mat-raised-button [unpatch] (click)="updateClick.next(undefined)">Update content</button>
-    <div class="example-results">
-      <div class="example-result">
-        <h4>Calculated after renderCallback</h4>
-        <strong>{{ (
-                     calculatedAfterRender$ | push
-                   ) + 'px' }}</strong>
+    <rxa-docs-link
+      docs="packages/template/reference/rx-let"
+      source="apps/demos/src/app/features/template/render-callback"
+    />
+
+    <h2>Render callback: scroll to the new message</h2>
+    <p class="text-muted">
+      <code>*rxLet</code> renders on a strategy, so the DOM changes a moment
+      after the Observable emits. <code>renderCallback</code> tells you when it
+      did. Send messages with each option: scrolling right after
+      <code>next()</code> uses the old height and hides the new message.
+    </p>
+
+    <div class="card p-3 mb-3">
+      <div class="controls">
+        <div class="modes" role="group" aria-label="When to scroll down">
+          <span class="modes__label">Scroll down</span>
+          <button
+            class="btn btn-sm"
+            [class.btn-secondary]="mode() === 'next'"
+            [class.btn-outline-secondary]="mode() !== 'next'"
+            [attr.aria-pressed]="mode() === 'next'"
+            (click)="mode.set('next')"
+          >
+            Right after next()
+          </button>
+          <button
+            class="btn btn-sm"
+            [class.btn-secondary]="mode() === 'callback'"
+            [class.btn-outline-secondary]="mode() !== 'callback'"
+            [attr.aria-pressed]="mode() === 'callback'"
+            (click)="mode.set('callback')"
+          >
+            In renderCallback
+          </button>
+        </div>
+        <button class="btn btn-primary" (click)="send()">Send a message</button>
       </div>
-      <div class="example-result">
-        <h4>Calculated after value changed</h4>
-        <strong>{{ (
-                     calculatedAfterValue$ | push
-                   ) + 'px' }}</strong>
+
+      <div class="stage">
+        <div
+          class="thread"
+          #thread
+          tabindex="0"
+          role="log"
+          aria-label="Chat messages"
+        >
+          <ul
+            class="messages"
+            *rxLet="messages$; let messages; renderCallback: rendered$"
+          >
+            @for (message of messages; track message.id) {
+              <li class="message">
+                <span class="avatar" aria-hidden="true">{{
+                  message.author[0]
+                }}</span>
+                <span class="bubble">
+                  <strong>{{ message.author }}</strong>
+                  {{ message.text }}
+                </span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <div class="rxa-stat-row readout" aria-live="polite">
+          <div class="rxa-stat">
+            <span class="rxa-stat-label">scrollHeight right after next()</span>
+            <span
+              class="rxa-stat-value"
+              [attr.data-verdict]="heightAfterNext() === null ? null : 'old'"
+              >{{ px(heightAfterNext()) }}</span
+            >
+          </div>
+          <div class="rxa-stat">
+            <span class="rxa-stat-label">scrollHeight in renderCallback</span>
+            <span
+              class="rxa-stat-value"
+              [attr.data-verdict]="heightInCallback() === null ? null : 'new'"
+              >{{ px(heightInCallback()) }}</span
+            >
+          </div>
+          <div class="rxa-stat">
+            <span class="rxa-stat-label">Last message visible</span>
+            <span
+              class="rxa-stat-value"
+              [attr.data-verdict]="
+                lastVisible() === null ? null : lastVisible() ? 'new' : 'old'
+              "
+              >{{
+                lastVisible() === null ? '–' : lastVisible() ? 'Yes' : 'No'
+              }}</span
+            >
+          </div>
+        </div>
       </div>
     </div>
-    <h4>Value</h4>
-    <div class="example-value p-4">
-      <ng-container *rxLet="content$; let content; renderCallback: rendered$">
-        <div #box class="example-box">
-          {{ content }}
-        </div>
-      </ng-container>
-      <!-- TEMPLATE SYNTAX:
-      <ng-template let-content
-                   [rxLet]="content$"
-                   [rxLetStrategy]="'chunk'"
-                   (rendered)="rendered$.next($event)">
-        <div id="box" class="example-box">
-          {{ content }}
-        </div>
-      </ng-template>-->
-    </div>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code title="chat.component.ts" [code]="exampleCode" />
+    </section>
   `,
   styles: [
     `
-      .example-value {
-        width: 400px;
-        max-height: 500px;
-        overflow: auto;
+      :host {
+        display: block;
       }
-
-      .example-results {
+      h2 {
+        margin-bottom: 0.25rem;
+      }
+      .controls {
         display: flex;
-        width: 100%;
-        justify-content: space-evenly;
-        margin-bottom: 3rem;
-      }
-
-      .example-result {
-        flex-grow: 1;
-      }
-
-      .example-box {
-        display: flex;
-        justify-content: center;
+        flex-wrap: wrap;
         align-items: center;
-        width: 300px;
-        outline: 1px solid red;
+        justify-content: space-between;
+        gap: 0.5rem;
       }
-    `
+      .modes {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .modes__label {
+        font-size: 0.85rem;
+        color: var(--rxa-text-muted);
+        margin-right: 0.15rem;
+      }
+      .stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+      }
+      @media (min-width: 720px) {
+        .stage {
+          grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+          align-items: start;
+        }
+      }
+      .thread {
+        height: 15rem;
+        overflow-y: auto;
+        overflow-anchor: none;
+        padding: 0.6rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
+      }
+      .thread:focus-visible {
+        outline: 2px solid var(--rxa-brand);
+        outline-offset: 2px;
+      }
+      .messages {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.5rem;
+      }
+      .message {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        min-width: 0;
+      }
+      .avatar {
+        flex: none;
+        display: inline-grid;
+        place-items: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 50%;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--rxa-brand-text);
+        background: rgba(var(--rxa-brand-rgb), 0.08);
+      }
+      .bubble {
+        min-width: 0;
+        padding: 0.35rem 0.6rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface);
+        font-size: 0.875rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+      }
+      .bubble strong {
+        display: block;
+        font-size: 0.8rem;
+      }
+      .readout .rxa-stat {
+        flex: 1 1 9rem;
+      }
+      @media (min-width: 720px) {
+        .readout {
+          flex-direction: column;
+        }
+        .readout .rxa-stat {
+          flex: none;
+        }
+      }
+      [data-verdict='old'] {
+        color: var(--rxa-warn);
+      }
+      [data-verdict='new'] {
+        color: var(--rxa-success);
+      }
+    `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class RenderCallbackComponent implements AfterViewInit {
+export class RenderCallbackComponent {
+  protected readonly exampleCode = RENDER_CALLBACK_CODE;
 
-  @ViewChild('box') box: ElementRef<HTMLElement>;
+  protected readonly mode = signal<ScrollMode>('callback');
+  protected readonly heightAfterNext = signal<number | null>(null);
+  protected readonly heightInCallback = signal<number | null>(null);
+  protected readonly lastVisible = signal<boolean | null>(null);
 
-  readonly rendered$ = new Subject<number>();
-  readonly updateClick = new Subject();
-  readonly content$ = this.updateClick.pipe(
-    startWith(false),
-    scan(a => !a, false),
-    map(b => b ? sentence() : paragraph()),
-    shareReplay({ bufferSize: 1, refCount: true })
+  protected readonly messages$ = new BehaviorSubject<Message[]>(
+    LINES.slice(0, 4).map((text, i) => ({
+      id: i,
+      author: AUTHORS[i % AUTHORS.length],
+      text,
+    })),
   );
+  protected readonly rendered$ = new Subject<Message[]>();
 
-  readonly calculatedAfterRender$ = defer(() =>
-    this.rendered$.pipe(
-      map(() => this.box.nativeElement.getBoundingClientRect().height),
-      tap(v => console.log('height', v))
-    )
-  );
+  private readonly thread =
+    viewChild.required<ElementRef<HTMLElement>>('thread');
+  private nextId = 4;
+  private pending = false;
 
-  readonly calculatedAfterValue$ = defer(() =>
-    concat(
-      this.rendered$.pipe(take(1)),
-      this.content$.pipe(
-        map(() => this.box.nativeElement.getBoundingClientRect().height)
-      )
-    )
-  );
-
-  constructor(
-    private cdRef: ChangeDetectorRef
-  ) {
+  constructor() {
+    rxEffects(({ register }) =>
+      register(this.rendered$, () => {
+        if (!this.pending) {
+          // The first render: start at the newest message, like a chat does.
+          this.scrollToBottom();
+          return;
+        }
+        this.pending = false;
+        this.heightInCallback.set(this.threadEl.scrollHeight);
+        if (this.mode() === 'callback') {
+          this.scrollToBottom();
+        }
+        this.lastVisible.set(this.isLastVisible());
+      }),
+    );
   }
 
-  reset() {
+  protected send(): void {
+    const id = this.nextId++;
+    const message: Message = {
+      id,
+      author: AUTHORS[id % AUTHORS.length],
+      text: LINES[id % LINES.length],
+    };
+    this.pending = true;
+    this.messages$.next([...this.messages$.value, message]);
+
+    // Read synchronously: the render is only scheduled at this point.
+    this.heightAfterNext.set(this.threadEl.scrollHeight);
+    this.heightInCallback.set(null);
+    this.lastVisible.set(null);
+    if (this.mode() === 'next') {
+      this.scrollToBottom();
+    }
   }
 
-  ngAfterViewInit(): void {
-    this.reset();
+  protected px(value: number | null): string {
+    return value === null ? '–' : `${value} px`;
   }
 
-}
+  private get threadEl(): HTMLElement {
+    return this.thread().nativeElement;
+  }
 
-function sentence(): string {
-  return text(3, 12);
-}
+  private scrollToBottom(): void {
+    this.threadEl.scrollTop = this.threadEl.scrollHeight;
+  }
 
-
-function paragraph(): string {
-  return text(35, 102);
-}
-
-function text(min: number, max: number): string {
-  return 'Lorem Ipsum '.repeat(Math.ceil(Math.max(min, Math.random() * max)));
+  /** True when the bottom of the last message is inside the thread box. */
+  private isLastVisible(): boolean {
+    const box = this.threadEl.getBoundingClientRect();
+    const last = this.threadEl.querySelector('.message:last-child');
+    return !!last && last.getBoundingClientRect().bottom <= box.bottom + 1;
+  }
 }

@@ -11,9 +11,12 @@
     }
   ],
   "compilerOptions": {
+    "moduleResolution": "nodenext",
+    "module": "nodenext",
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "ignoreDeprecations": "6.0"
   }
 }

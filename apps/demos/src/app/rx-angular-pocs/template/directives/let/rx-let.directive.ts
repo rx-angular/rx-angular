@@ -3,7 +3,6 @@ import {
   ChangeDetectorRef,
   Directive,
   ElementRef,
-  EmbeddedViewRef,
   ErrorHandler,
   Input,
   NgZone,
@@ -13,20 +12,19 @@ import {
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
-import {
-  RxTemplateManager,
-  createTemplateManager,
-} from '@rx-angular/cdk/template';
-import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 import { coerceAllFactory } from '@rx-angular/cdk/coercing';
 import {
+  createTemplateNotifier,
   RxNotificationKind,
   toRxCompleteNotification,
   toRxErrorNotification,
   toRxSuspenseNotification,
-  createTemplateNotifier,
 } from '@rx-angular/cdk/notifications';
-
+import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
+import {
+  createTemplateManager,
+  RxTemplateManager,
+} from '@rx-angular/cdk/template';
 import {
   defer,
   NextObserver,
@@ -240,11 +238,11 @@ export class RxLet<U> implements OnInit, OnDestroy {
    */
   @Input('rxLetCompleteTpl')
   set rxComplete(
-    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>
+    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>,
   ) {
     this.templateManager.addTemplateRef(
       RxLetTemplateNames.complete,
-      templateRef
+      templateRef,
     );
   }
 
@@ -264,7 +262,7 @@ export class RxLet<U> implements OnInit, OnDestroy {
    */
   @Input('rxLetErrorTpl')
   set rxError(
-    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>
+    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>,
   ) {
     this.templateManager.addTemplateRef(RxLetTemplateNames.error, templateRef);
   }
@@ -285,18 +283,18 @@ export class RxLet<U> implements OnInit, OnDestroy {
    */
   @Input('rxLetSuspenseTpl')
   set rxSuspense(
-    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>
+    templateRef: TemplateRef<RxLetViewContext<U | undefined | null> | null>,
   ) {
     this.templateManager.addTemplateRef(
       RxLetTemplateNames.suspense,
-      templateRef
+      templateRef,
     );
   }
 
   @Input('rxLetCompleteTrg')
   set rxCompleteTrigger(trigger$: Observable<any>) {
     this.triggerHandler.next(
-      trigger$.pipe(mapTo(toRxCompleteNotification() as any))
+      trigger$.pipe(mapTo(toRxCompleteNotification() as any)),
     );
   }
 
@@ -308,7 +306,7 @@ export class RxLet<U> implements OnInit, OnDestroy {
   @Input('rxLetSuspenseTrg')
   set rxSuspenseTrigger(trigger$: Observable<any>) {
     this.triggerHandler.next(
-      trigger$.pipe(map(toRxSuspenseNotification as any))
+      trigger$.pipe(map(toRxSuspenseNotification as any)),
     );
   }
 
@@ -328,18 +326,18 @@ export class RxLet<U> implements OnInit, OnDestroy {
     private ngZone: NgZone,
     private readonly nextTemplateRef: TemplateRef<RxLetViewContext<U>>,
     private readonly viewContainerRef: ViewContainerRef,
-    private errorHandler: ErrorHandler
+    private errorHandler: ErrorHandler,
   ) {}
 
   /** @internal */
   private observablesHandler = createTemplateNotifier<U>();
   private strategyHandler = coerceAllFactory<string>(
     () => new Subject(),
-    mergeAll()
+    mergeAll(),
   );
   private triggerHandler = coerceAllFactory<RxNotificationKind>(
     () => new Subject(),
-    mergeAll()
+    mergeAll(),
   );
 
   private _renderObserver: NextObserver<any>;
@@ -359,7 +357,7 @@ export class RxLet<U> implements OnInit, OnDestroy {
   /** @internal */
   static ngTemplateContextGuard<U>(
     dir: RxLet<U>,
-    ctx: unknown | null | undefined
+    ctx: unknown | null | undefined,
   ): ctx is RxLetViewContext<U> {
     return true;
   }
@@ -392,7 +390,7 @@ export class RxLet<U> implements OnInit, OnDestroy {
     });
     this.templateManager.addTemplateRef(
       RxLetTemplateNames.next,
-      this.nextTemplateRef
+      this.nextTemplateRef,
     );
     this.templateManager.nextStrategy(this.strategyHandler.values$);
     this.subscription.add(
@@ -401,7 +399,7 @@ export class RxLet<U> implements OnInit, OnDestroy {
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);
-        })
+        }),
     );
   }
 

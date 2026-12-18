@@ -1,34 +1,24 @@
 name: Setup
-description: Set up Node.js, cache and install dependencies
+description: Set up Node.js and install dependencies
 inputs:
-  node-version:
-    description: Node.js version
+  registry-url:
+    description: npm registry to authenticate against (only needed for publishing)
     required: false
-    default: '18.15.0' # latest working version for our CI
+    default: ''
 runs:
   using: composite
   steps:
-    # Requires git checkout with fetch depth 0
-    - name: Derive appropriate SHAs for base and head for `nx affected` commands
-      uses: nrwl/nx-set-shas@v4
-
     - name: Use Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v7
       with:
-        node-version: ${{ inputs.node-version }}
+        node-version-file: .nvmrc
         cache: 'yarn'
-
-    - name: Cypress executable cache
-      uses: actions/cache@v3
-      with:
-        path: |
-          ~/.cache/Cypress
-        key: ${{ runner.os }}-node-${{ inputs.node-version }}-yarn-${{ hashFiles('**/yarn.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-node-${{ inputs.node-version }}-
+        registry-url: ${{ inputs.registry-url }}
 
     - name: Install dependencies
       shell: bash
-      run: yarn --frozen-lockfile --no-progress --non-interactive --prefer-offline --ignore-engines
+      run: yarn --immutable
       env:
         HUSKY_SKIP_INSTALL: 'true'
+        # Cypress runs on the Nx Cloud agents, never on the GitHub runner
+        CYPRESS_INSTALL_BINARY: '0'

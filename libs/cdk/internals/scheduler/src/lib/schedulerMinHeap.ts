@@ -1,4 +1,3 @@
-import { NgZone } from '@angular/core';
 import { PriorityLevel } from './schedulerPriorities';
 
 type Heap = Array<ReactSchedulerTask>;
@@ -45,7 +44,7 @@ export function pop(heap: Heap): ReactSchedulerTask | null {
 
 function siftUp(heap, node, i) {
   let index = i;
-  // eslint-disable-next-line no-constant-condition
+
   while (true) {
     const parentIndex = (index - 1) >>> 1;
     const parent = heap[parentIndex];

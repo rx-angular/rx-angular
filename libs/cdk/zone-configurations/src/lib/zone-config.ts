@@ -1,4 +1,4 @@
-import { ɵglobal } from '@angular/core';
+import { convenienceMethods } from './convenience-methods';
 import {
   RxZoneFlagsHelperFunctions,
   zoneGlobalDisableConfigurationsKeys,
@@ -10,14 +10,13 @@ import {
 } from './model/configurations.types';
 import { RxZoneGlobalConfigurations } from './model/zone.configurations.api';
 import {
-  RxZoneConfigConfiguration,
-  RxZoneConfig,
   RxGlobalDisableConfigurationMethods,
-  RxTestDisableConfigurationMethods,
-  RxZoneGlobalEventsConfigurationsMethods,
   RxRuntimeConfigurationMethods,
+  RxTestDisableConfigurationMethods,
+  RxZoneConfig,
+  RxZoneConfigConfiguration,
+  RxZoneGlobalEventsConfigurationsMethods,
 } from './model/zone-config.types';
-import { convenienceMethods } from './convenience-methods';
 
 const zoneDisable = '__Zone_disable_';
 const zoneSymbol = '__zone_symbol__';
@@ -75,7 +74,7 @@ const reduceToObject = <T>(methodsArray: any[]): T => {
  *
  */
 function createZoneFlagsConfigurator(): RxZoneConfig {
-  const cfg = ɵglobal as unknown as RxZoneGlobalConfigurations;
+  const cfg = globalThis as unknown as RxZoneGlobalConfigurations;
   const configProps = [
     ...[
       ...zoneGlobalDisableConfigurationsKeys,
@@ -92,6 +91,7 @@ function createZoneFlagsConfigurator(): RxZoneConfig {
   // append as global method for easy debugging
   (cfg as RxZoneFlagsHelperFunctions).__rxa_zone_config__log = (): void => {
     configProps.forEach((flag) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
       cfg[flag] && console.log(flag, cfg[flag]);
     });
   };
@@ -111,12 +111,12 @@ function createZoneFlagsConfigurator(): RxZoneConfig {
     },
     events: {
       disable: reduceToObject<RxZoneGlobalEventsConfigurationsMethods>(
-        zoneGlobalEventsConfigurationsKeys.map(addArraySymbolFlag)
+        zoneGlobalEventsConfigurationsKeys.map(addArraySymbolFlag),
       ),
     },
     runtime: {
       disable: reduceToObject<RxRuntimeConfigurationMethods>(
-        zoneRuntimeConfigurationsKeys.map(addSymbolFlag)
+        zoneRuntimeConfigurationsKeys.map(addSymbolFlag),
       ),
     },
   };

@@ -1,7 +1,7 @@
 // https://github.com/facebook/react/blob/master/packages/scheduler/src/__tests__/SchedulerDOM-test.js
 import { ɵglobal } from '@angular/core';
 
-const originalPerformance = ɵglobal.performance,
+const originalPerformanceNow = ɵglobal.performance.now,
   originalSetTimeout = ɵglobal.setTimeout,
   originalClearTimeout = ɵglobal.clearTimeout,
   originalSetImmediate = ɵglobal.setImmediate,
@@ -17,14 +17,11 @@ describe('Scheduler', () => {
 
   const NormalPriority = 3;
   let scheduleCallback: typeof import('./scheduler').scheduleCallback;
-  let requestPaint: typeof import('./scheduler').requestPaint;
   let cancelCallback: typeof import('./scheduler').cancelCallback;
-  let shouldYield: typeof import('./scheduler').shouldYield;
 
-  describe.each([['Browser'], ['Node'], ['NonBrowser']])('%p', (env) => {
-    beforeEach(() => {
-      jest.resetModules();
-      jest.mock('./scheduler', () => jest.requireActual('./scheduler'));
+  describe.each([['Browser'], ['Node'], ['NonBrowser']])('%s', (env) => {
+    beforeEach(async () => {
+      vi.resetModules();
       switch (env) {
         case 'Browser':
           runtime = installMockBrowserRuntime();
@@ -40,12 +37,9 @@ describe('Scheduler', () => {
           break;
       }
       performance = ɵglobal.performance;
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const Scheduler = require('./scheduler');
+      const Scheduler = await import('./scheduler');
       scheduleCallback = Scheduler.scheduleCallback;
-      requestPaint = Scheduler.requestPaint;
       cancelCallback = Scheduler.cancelCallback;
-      shouldYield = Scheduler.shouldYield;
     });
 
     afterEach(() => {
@@ -55,7 +49,7 @@ describe('Scheduler', () => {
     });
 
     afterAll(() => {
-      ɵglobal.performance = originalPerformance;
+      ɵglobal.performance.now = originalPerformanceNow;
       ɵglobal.setTimeout = originalSetTimeout;
       ɵglobal.clearTimeout = originalClearTimeout;
       ɵglobal.setImmediate = originalSetImmediate;
@@ -74,33 +68,6 @@ describe('Scheduler', () => {
       runtime.assertLog([LogEvent.MessageEvent, LogEvent.Task]);
     });
 
-    it('task with continuation', () => {
-      let now: number;
-      scheduleCallback(NormalPriority, () => {
-        runtime.log(LogEvent.Task);
-        while (!shouldYield()) {
-          runtime.advanceTime(1);
-        }
-        now = performance.now();
-        runtime.log(`Yield at ${now}ms`);
-        return () => {
-          runtime.log(LogEvent.Continuation);
-        };
-      });
-      runtime.assertLog([schedulingMessageEvent]);
-
-      runtime.fireMessageEvent();
-      runtime.assertLog([
-        LogEvent.MessageEvent,
-        LogEvent.Task,
-        `Yield at ${now}ms`,
-        schedulingMessageEvent,
-      ]);
-
-      runtime.fireMessageEvent();
-      runtime.assertLog([LogEvent.MessageEvent, LogEvent.Continuation]);
-    });
-
     it('multiple tasks', () => {
       scheduleCallback(NormalPriority, () => {
         runtime.log('A');
@@ -111,26 +78,6 @@ describe('Scheduler', () => {
       runtime.assertLog([schedulingMessageEvent]);
       runtime.fireMessageEvent();
       runtime.assertLog([LogEvent.MessageEvent, 'A', 'B']);
-    });
-
-    it('request paint ', () => {
-      scheduleCallback(NormalPriority, () => {
-        runtime.log('A');
-        requestPaint();
-      });
-      scheduleCallback(NormalPriority, () => {
-        runtime.log('B');
-      });
-      runtime.assertLog([schedulingMessageEvent]);
-      runtime.fireMessageEvent();
-      runtime.assertLog([
-        LogEvent.MessageEvent,
-        'A',
-        // A forced paint
-        schedulingMessageEvent,
-      ]);
-      runtime.fireMessageEvent();
-      runtime.assertLog([LogEvent.MessageEvent, 'B']);
     });
 
     it('multiple tasks with a yield in between', () => {
@@ -227,7 +174,7 @@ describe('Scheduler', () => {
           () => {
             runtime.log('A');
           },
-          { ngZone }
+          { ngZone },
         );
         runtime.assertLog([schedulingMessageEvent]);
         runtime.fireMessageEvent();
@@ -243,21 +190,21 @@ describe('Scheduler', () => {
           () => {
             runtime.log('A');
           },
-          { ngZone }
+          { ngZone },
         );
         scheduleCallback(
           NormalPriority,
           () => {
             runtime.log('B');
           },
-          { ngZone: ngZone2 }
+          { ngZone: ngZone2 },
         );
         scheduleCallback(
           NormalPriority,
           () => {
             runtime.log('C');
           },
-          { ngZone: ngZone }
+          { ngZone: ngZone },
         );
         runtime.assertLog([schedulingMessageEvent]);
         runtime.fireMessageEvent();
@@ -274,7 +221,7 @@ describe('Scheduler', () => {
           () => {
             runtime.log('A');
           },
-          { ngZone }
+          { ngZone },
         );
         scheduleCallback(
           NormalPriority,
@@ -282,14 +229,14 @@ describe('Scheduler', () => {
             runtime.log('B');
             runtime.advanceTime(4000);
           },
-          { ngZone: ngZone2 }
+          { ngZone: ngZone2 },
         );
         scheduleCallback(
           NormalPriority,
           () => {
             runtime.log('C');
           },
-          { ngZone }
+          { ngZone },
         );
         runtime.assertLog([schedulingMessageEvent]);
         runtime.fireMessageEvent();
@@ -309,7 +256,7 @@ describe('Scheduler', () => {
 
       it('should execute work that was added by NgZone', () => {
         const ngZone = {
-          run: jest.fn((fn: (...args: any[]) => any) => {
+          run: vi.fn((fn: (...args: any[]) => any) => {
             const result = fn();
             scheduleCallback(NormalPriority, () => {
               runtime.log('B');
@@ -322,7 +269,7 @@ describe('Scheduler', () => {
           () => {
             runtime.log('A');
           },
-          { ngZone }
+          { ngZone },
         );
         runtime.assertLog([schedulingMessageEvent]);
         runtime.fireMessageEvent();
@@ -341,7 +288,7 @@ describe('Scheduler', () => {
   }
 
   function getMockNgZone() {
-    const run = jest.fn((fn: (...args: any[]) => any) => {
+    const run = vi.fn((fn: (...args: any[]) => any) => {
       return fn();
     });
     return { run };

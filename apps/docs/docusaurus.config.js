@@ -1,20 +1,43 @@
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
 
-const lightCodeTheme = require('prism-react-renderer/themes/github');
-const darkCodeTheme = require('prism-react-renderer/themes/dracula');
+const { themes } = require('prism-react-renderer');
+const { packageDocs, versionedDocsDirs } = require('./docs-packages');
+const redirects = require('./redirects');
+
+const lightCodeTheme = themes.github;
+const darkCodeTheme = themes.dracula;
 
 const organizationName = 'rx-angular';
 const projectName = 'rx-angular';
 const title = 'RxAngular';
+const description =
+  'RxAngular offers a comprehensive toolset for handling fully reactive Angular applications with the main focus on runtime performance and template rendering.';
 const url = 'https://rx-angular.io';
+const logo = 'https://www.rx-angular.io/img/logo.png';
 
 const googleTrackingId = 'UA-180240379-1';
+
+const editUrl = `https://github.com/${organizationName}/${projectName}/edit/main/apps/docs`;
+
+/**
+ * Where the demos app runs, for the demos the docs embed and link. The site
+ * serves it at /demos/; `docusaurus start` uses its dev server (`nx serve
+ * demos`) instead. Set DEMOS_URL to point elsewhere.
+ */
+const demosUrl =
+  process.env.DEMOS_URL ??
+  (process.env.NODE_ENV === 'production'
+    ? '/demos/'
+    : 'http://localhost:4300/');
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
   baseUrl: '/',
-  favicon: 'img/logo.png',
+  customFields: {
+    demosUrl,
+  },
+  favicon: 'img/logo.svg',
   /**
    * Even if you don't use internalization, you can use this field to set useful
    * metadata like html lang. For example, if your site is Chinese, you may want
@@ -25,25 +48,65 @@ module.exports = {
     locales: ['en'],
   },
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'throw',
+  onBrokenAnchors: 'throw',
+  markdown: {
+    hooks: {
+      onBrokenMarkdownLinks: 'throw',
+    },
+  },
   organizationName,
   projectName,
+  plugins: [
+    // Redirect shim for the Angular demos app served from /demos/. GitHub Pages
+    // only serves the site-root 404.html (this Docusaurus site) for unknown
+    // paths — never a per-folder /demos/404.html. So a deep link into the SPA
+    // (e.g. /demos/features/foo) lands here; we stash the intended path and
+    // bounce to the SPA shell (/demos/), which restores the URL before Angular
+    // boots. No legitimate Docusaurus page lives under /demos/, so this is a
+    // no-op for docs/blog routes.
+    function demosSpaRedirectPlugin() {
+      return {
+        name: 'demos-spa-redirect',
+        injectHtmlTags() {
+          return {
+            headTags: [
+              {
+                tagName: 'script',
+                innerHTML: `(function(){var p=location.pathname;if(p.indexOf('/demos/')===0){try{sessionStorage.setItem('rxaSpaRedirect',p+location.search+location.hash);}catch(e){}location.replace('/demos/');}})();`,
+              },
+            ],
+          };
+        },
+      };
+    },
+    ...packageDocs(editUrl),
+    require.resolve('./plugins/site-navigation'),
+    [
+      require.resolve('@docusaurus/plugin-client-redirects'),
+      {
+        redirects,
+      },
+    ],
+  ],
   presets: [
     [
       'classic',
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
         docs: {
+          path: 'general',
           sidebarPath: require.resolve('./sidebars.js'),
-          editUrl: `https://github.com/${organizationName}/${projectName}/edit/main/apps/docs`,
+          editUrl,
         },
         blog: {
           blogTitle: 'The RxAngular blog',
           blogDescription:
             'Announcements, releases and guides from the RxAngular team',
           postsPerPage: 'ALL',
+          // Keep the v2 behavior of rendering full posts on the blog list.
+          onUntruncatedBlogPosts: 'ignore',
           showReadingTime: true,
-          editUrl: `https://github.com/${organizationName}/${projectName}/edit/main/apps/docs`,
+          editUrl,
         },
         theme: {
           customCss: require.resolve('./src/css/custom.css'),
@@ -63,56 +126,75 @@ module.exports = {
       require.resolve('@easyops-cn/docusaurus-search-local'),
       {
         hashed: true,
+        // A change in these folders refreshes the search index readers cached.
+        docsDir: ['general', 'packages', ...versionedDocsDirs],
         indexDocs: true,
         indexPages: true,
         language: ['en'],
+        // Frozen versions are hidden from search engines but keep site search.
+        forceIgnoreNoIndex: true,
       },
     ],
   ],
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
+      metadata: [
+        {
+          name: 'description',
+          content: description,
+        },
+        {
+          property: 'og:title',
+          content: title,
+        },
+        /** @type {*} - website | profile | article | product */
+        {
+          property: 'og:type',
+          content: 'website',
+        },
+        { property: 'og:url', content: url },
+        { property: 'og:image', content: logo },
+        { property: 'og:description', content: description },
+        /** @type {*} - summary | summary_large_image | app | player */
+        {
+          name: 'twitter:card',
+          content: 'summary_large_image',
+        },
+        {
+          name: 'twitter:title',
+          content: title,
+        },
+        {
+          name: 'twitter:description',
+          content: description,
+        },
+        {
+          name: 'twitter:image',
+          content: logo,
+        },
+      ],
       navbar: {
         title: 'RxAngular',
         logo: {
           alt: 'RxAngular',
-          src: 'img/logo.png',
+          src: 'img/logo.svg',
         },
+        // The packages, Learn, Concepts and Demos live in the sidebar (see
+        // plugins/site-navigation.js), so every page is one click away.
         items: [
           {
-            docId: 'state/state',
-            label: 'State',
+            // The way into the docs from pages without that sidebar (blog,
+            // contributing, not found). The phone menu leaves out the items
+            // on the left, since it shows the sidebar on every page.
+            to: '/docs',
+            label: 'Docs',
             position: 'left',
-            type: 'doc',
           },
           {
-            docId: 'template/template',
-            label: 'Template',
-            position: 'left',
-            type: 'doc',
-          },
-          {
-            docId: 'cdk/cdk',
-            label: 'CDK',
-            position: 'left',
-            type: 'doc',
-          },
-          {
-            docId: 'isr/isr',
-            label: 'ISR',
-            position: 'left',
-            type: 'doc',
-          },
-          {
-            docId: 'eslint-plugin/eslint-plugin',
-            label: 'ESLint',
-            position: 'left',
-            type: 'doc',
-          },
-          {
-            to: 'blog',
-            label: 'Blog',
-            position: 'left',
+            // The versions of the package being read.
+            type: 'custom-packageVersionDropdown',
+            position: 'right',
           },
           {
             href: `https://github.com/${organizationName}/${projectName}`,
@@ -122,12 +204,11 @@ module.exports = {
         ],
       },
       footer: {
-        copyright: `Copyright © ${new Date().getFullYear()} RxAngular.`,
-        style: 'dark',
+        copyright: `Funded by netidee: <a href="https://netidee.at/rxangular" title="netidee.at/rxangular" target="_blank">netidee.at/rxangular</a> <br/> Copyright © ${new Date().getFullYear()} RxAngular.`,
         logo: {
           alt: title,
           href: url,
-          src: 'img/logo.png',
+          src: 'img/logo.svg',
         },
         links: [
           {
@@ -135,19 +216,27 @@ module.exports = {
             items: [
               {
                 label: '@rx-angular/state',
-                to: 'docs/state/',
+                to: 'docs/packages/state',
               },
               {
                 label: '@rx-angular/template',
-                to: 'docs/template/',
+                to: 'docs/packages/template',
               },
               {
                 label: '@rx-angular/cdk',
-                to: 'docs/cdk/',
+                to: 'docs/packages/cdk',
+              },
+              {
+                label: '@rx-angular/isr',
+                to: 'docs/packages/isr',
               },
               {
                 label: '@rx-angular/eslint-plugin',
-                to: 'docs/eslint-plugin/',
+                to: 'docs/packages/eslint-plugin',
+              },
+              {
+                label: '@rx-angular/rebundle',
+                to: 'docs/packages/rebundle',
               },
             ],
           },
@@ -156,7 +245,7 @@ module.exports = {
             items: [
               {
                 label: 'Angular Community Discord',
-                href: 'https://discord.com/invite/XWWGZsQ',
+                href: 'https://discord.gg/angular',
               },
               {
                 label: 'RxAngular Slack (existing users)',
@@ -176,6 +265,10 @@ module.exports = {
                 to: 'blog',
               },
               {
+                label: 'Contributing',
+                to: 'contributing',
+              },
+              {
                 label: 'GitHub',
                 href: `https://github.com/${organizationName}/${projectName}`,
               },
@@ -183,7 +276,7 @@ module.exports = {
           },
         ],
       },
-      image: 'img/logo.png',
+      image: 'img/logo.svg',
       colorMode: {
         respectPrefersColorScheme: true,
       },
@@ -191,6 +284,8 @@ module.exports = {
         theme: lightCodeTheme,
         darkTheme: darkCodeTheme,
         defaultLanguage: 'typescript',
+        // prism-react-renderer v2 no longer bundles these by default.
+        additionalLanguages: ['bash', 'scss'],
       },
     }),
   title,

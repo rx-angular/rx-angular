@@ -7,6 +7,9 @@
       "path": "./tsconfig.lib.json"
     },
     {
+      "path": "./tsconfig.prod.json"
+    },
+    {
       "path": "./tsconfig.spec.json"
     },
     {
@@ -14,6 +17,8 @@
     }
   ],
   "compilerOptions": {
-    "target": "es2020"
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "ignoreDeprecations": "6.0"
   }
 }

@@ -2,19 +2,21 @@
   "name": "demos",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "sourceRoot": "apps/demos/src",
+  "prefix": "rxa",
+  "tags": ["type:app"],
   "generators": {
     "@schematics/angular:component": {
       "style": "css"
     }
   },
-  "sourceRoot": "apps/demos/src",
-  "prefix": "rxa",
   "targets": {
     "build": {
-      "executor": "@angular-devkit/build-angular:browser",
+      "executor": "@angular-devkit/build-angular:browser-esbuild",
+      "defaultConfiguration": "production",
+      "outputs": ["{options.outputPath}"],
       "options": {
-        "outputPath": "dist/apps/docs/demos",
-        "baseHref": "/rx-angular/demos/",
+        "outputPath": "dist/apps/demos",
         "index": "apps/demos/src/index.html",
         "main": "apps/demos/src/main.ts",
         "polyfills": "apps/demos/src/polyfills.ts",
@@ -31,6 +33,7 @@
       },
       "configurations": {
         "production": {
+          "baseHref": "/demos/",
           "fileReplacements": [
             {
               "replace": "apps/demos/src/environments/environment.ts",
@@ -83,42 +86,49 @@
             }
           ],
           "polyfills": ""
+        },
+        "development": {
+          "sourceMap": true,
+          "optimization": false,
+          "namedChunks": true,
+          "vendorChunk": true,
+          "extractLicenses": false,
+          "buildOptimizer": false
         }
-      },
-      "outputs": ["{options.outputPath}"]
+      }
     },
     "serve": {
       "executor": "@angular-devkit/build-angular:dev-server",
+      "defaultConfiguration": "development",
+      "continuous": true,
       "options": {
-        "browserTarget": "demos:build",
-        "port": 4300
+        "port": 4300,
+        "buildTarget": "demos:build"
       },
       "configurations": {
         "production": {
-          "browserTarget": "demos:build:production"
+          "buildTarget": "demos:build:production"
         },
         "npm": {
-          "browserTarget": "demos:build:npm"
+          "buildTarget": "demos:build:npm"
         },
         "zoneless": {
-          "browserTarget": "demos:build:zoneless"
+          "buildTarget": "demos:build:zoneless"
+        },
+        "development": {
+          "buildTarget": "demos:build:development",
+          "open": true
         }
+      },
+      "readyWhen": {
+        "signal": true
       }
     },
     "extract-i18n": {
       "executor": "@angular-devkit/build-angular:extract-i18n",
       "options": {
-        "browserTarget": "demos:build"
+        "buildTarget": "demos:build"
       }
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "options": {
-        "jestConfig": "apps/demos/jest.config.ts",
-        "passWithNoTests": true
-      },
-      "outputs": ["{workspaceRoot}/coverage/apps/demos"]
     }
-  },
-  "tags": ["type:app"]
+  }
 }

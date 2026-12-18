@@ -1,3 +1,4 @@
+import { JsonPipe, NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,6 +6,9 @@ import {
   ViewChild,
 } from '@angular/core';
 import { MatRipple } from '@angular/material/core';
+import { RxEffects } from '@rx-angular/state/effects';
+import { select } from '@rx-angular/state/selections';
+import { RxPush } from '@rx-angular/template/push';
 import {
   isObservable,
   Observable,
@@ -19,10 +23,9 @@ import {
   switchMap,
   tap,
 } from 'rxjs/operators';
-import { Hooks } from '../hooks';
-import { RxEffects } from '@rx-angular/state/effects';
-import { select } from '@rx-angular/state/selections';
 import { AppConfigService } from '../../../app-config.service';
+import { PushPipe } from '../../../rx-angular-pocs/template/pipes/push/push.pipe';
+import { Hooks } from '../hooks';
 
 @Component({
   selector: 'rxa-renders',
@@ -46,6 +49,7 @@ import { AppConfigService } from '../../../app-config.service';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [RxEffects],
+  imports: [MatRipple, NgStyle, JsonPipe, RxPush, PushPipe],
 })
 export class RenderingsComponent extends Hooks {
   sub: Subscription;
@@ -58,9 +62,9 @@ export class RenderingsComponent extends Hooks {
         switchAll(),
         distinctUntilChanged(),
         scan((a) => ++a, 0),
-        tap(() => this.rippleOn && this.ripple.launch({ centered: true }))
-      )
-    )
+        tap(() => this.rippleOn && this.ripple.launch({ centered: true })),
+      ),
+    ),
   );
 
   @Input()
@@ -85,7 +89,7 @@ export class RenderingsComponent extends Hooks {
 
   constructor(
     private configService: AppConfigService,
-    private rxEf: RxEffects
+    private rxEf: RxEffects,
   ) {
     super();
     this.rxEf.register(this.configService.$.pipe(select('rippleOn')), (r) => {

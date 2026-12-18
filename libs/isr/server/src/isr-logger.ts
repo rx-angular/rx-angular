@@ -11,7 +11,8 @@ export class ISRLogger {
    * @param optionalParams Optional parameters to log
    * @internal
    */
-  log(message?: any, ...optionalParams: any[]): void {
+  log(message?: string, ...optionalParams: unknown[]): void {
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     this.showLogs && console.log(message, ...optionalParams);
   }
 }

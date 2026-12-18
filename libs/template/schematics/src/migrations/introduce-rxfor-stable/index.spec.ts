@@ -42,14 +42,12 @@ describe('Template Migration introduce-rxfor-stable', () => {
   function setupTestFile(fileInput: string, filePath = './app.module.ts') {
     const runner = new SchematicTestRunner(
       '@rx-angular/template',
-      path.join(__dirname, '../../../migration.json')
+      path.resolve('libs/template/schematics/migration.json'),
     );
     const tree = new UnitTestTree(Tree.empty());
 
     tree.create(filePath, fileInput);
 
-    return runner
-      .runSchematicAsync(`introduce-rxfor-stable`, {}, tree)
-      .toPromise();
+    return runner.runSchematic(`introduce-rxfor-stable`, {}, tree);
   }
 });

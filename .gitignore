@@ -17,8 +17,6 @@ node_modules/
 *.launch
 .settings/
 *.sublime-workspace
-apps/docs/generated
-apps/docs/generated/*
 docs/demos
 
 # IDE - VSCode
@@ -36,6 +34,8 @@ docs/demos
 /libpeerconnection.log
 npm-debug.log
 yarn-error.log
+/.yarn/cache/
+.yarn/install-state.gz
 testem.log
 /typings
 package-lock.json
@@ -51,3 +51,12 @@ Thumbs.db
 .angular
 
 .nx/cache
+.nx/workspace-data
+migrations.json
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+.claude/worktrees
+.nx/polygraph
+.nx/self-healing
+.nx/migrate-runs

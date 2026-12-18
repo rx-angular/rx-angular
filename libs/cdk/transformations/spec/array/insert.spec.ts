@@ -1,4 +1,4 @@
-import { insert } from '@rx-angular/cdk/transformations';
+import { insert } from '../../src';
 
 interface Creature {
   id: number;
@@ -14,7 +14,7 @@ beforeEach(() => {
     { id: 1, type: 'cat' },
     { id: 2, type: 'dog' },
   ];
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 describe('insert', () => {

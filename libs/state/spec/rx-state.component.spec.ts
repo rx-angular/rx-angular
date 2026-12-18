@@ -1,10 +1,18 @@
+import { AsyncPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  Input,
+  Output,
+  ViewChild,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, Input, Output, ViewChild } from '@angular/core';
+import { select } from '@rx-angular/state/selections';
 import { PrimitiveState } from '@test-helpers/rx-angular';
-import { createStateChecker } from './fixtures';
 import { Observable, Subject } from 'rxjs';
 import { RxState } from '../src/lib/rx-state.service';
-import { select } from '@rx-angular/state/selections';
+import { createStateChecker } from './fixtures';
 
 const initialChildState = { str: 'initialChildState' };
 
@@ -18,6 +26,7 @@ const stateChecker = createStateChecker((actual, expected) => {
 
 @Component({
   selector: 'rx-angular-state-inheritance-test',
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: ` <span>{{ value$ }}</span> `,
 })
 export class RxStateInheritanceComponent extends RxState<PrimitiveState> {
@@ -33,12 +42,14 @@ export class RxStateInheritanceComponent extends RxState<PrimitiveState> {
   template: `
     <span>{{ (num$ | async) == null ? 'undefined' : (num$ | async) }}</span>
   `,
+  imports: [AsyncPipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   providers: [RxState],
 })
 export class RxStateInjectionComponent {
-  num$ = this.state.select();
+  state = inject<RxState<PrimitiveState>>(RxState);
 
-  constructor(public state: RxState<PrimitiveState>) {}
+  num$ = this.state.select();
 }
 
 @Component({
@@ -48,6 +59,8 @@ export class RxStateInjectionComponent {
       (str$ | async) == null ? 'undefined' : (str$ | async)
     }}</span>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AsyncPipe],
 })
 export class RxStateGlueComponent extends RxState<{ str: string }> {
   str$ = this.select('str');
@@ -83,6 +96,8 @@ export class RxStateGlueComponent extends RxState<{ str: string }> {
     >
     </rx-angular-state-glue-test>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [AsyncPipe, RxStateGlueComponent],
 })
 export class RxStateGlueContainerComponent extends RxState<PrimitiveState> {
   strChange$ = new Subject<string>();
@@ -103,7 +118,7 @@ describe('LocalProviderTestComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [RxStateInjectionComponent],
+      imports: [RxStateInjectionComponent],
       teardown: { destroyAfterEach: true },
     });
     fixture = TestBed.createComponent(RxStateInjectionComponent);
@@ -122,7 +137,7 @@ describe('InheritanceTestComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      declarations: [RxStateInheritanceComponent],
+      imports: [RxStateInheritanceComponent],
       teardown: { destroyAfterEach: true },
     });
     fixture = TestBed.createComponent(RxStateInheritanceComponent);
@@ -132,7 +147,7 @@ describe('InheritanceTestComponent', () => {
 
   it('should create', () => {
     stateChecker.checkSubscriptions(component, 1);
-    component.ngOnDestroy();
+    fixture.destroy();
     stateChecker.checkSubscriptions(component, 0);
   });
 });

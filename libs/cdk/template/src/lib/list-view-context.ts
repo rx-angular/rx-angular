@@ -1,14 +1,16 @@
 import { NgIterable } from '@angular/core';
 import { BehaviorSubject, Observable, ReplaySubject } from 'rxjs';
-import { distinctUntilChanged, map, pluck } from 'rxjs/operators';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 
 export interface RxListViewComputedContext {
   index: number;
   count: number;
 }
 
-export interface RxListViewContext<T, U = RxListViewComputedContext>
-  extends RxListViewComputedContext {
+export interface RxListViewContext<
+  T,
+  U = RxListViewComputedContext,
+> extends RxListViewComputedContext {
   $implicit: T;
   item$: Observable<T>;
   updateContext(newProps: Partial<U>): void;
@@ -21,9 +23,8 @@ const computeEven = ({ count, index }) => index % 2 === 0;
 export class RxDefaultListViewContext<
   T,
   U extends NgIterable<T> = NgIterable<T>,
-  K = keyof T
-> implements RxListViewContext<T>
-{
+  K = keyof T,
+> implements RxListViewContext<T> {
   readonly _item = new ReplaySubject<T>(1);
   item$ = this._item.asObservable();
   private _$implicit: T;
@@ -81,11 +82,17 @@ export class RxDefaultListViewContext<
   }
 
   get index$(): Observable<number> {
-    return this._context$.pipe(pluck('index'), distinctUntilChanged());
+    return this._context$.pipe(
+      map((c) => c.index),
+      distinctUntilChanged(),
+    );
   }
 
   get count$(): Observable<number> {
-    return this._context$.pipe(pluck('count'), distinctUntilChanged());
+    return this._context$.pipe(
+      map((s) => s.count),
+      distinctUntilChanged(),
+    );
   }
 
   get first$(): Observable<boolean> {
@@ -119,6 +126,8 @@ export class RxDefaultListViewContext<
   }
 
   select = (props: K[]): Observable<any> => {
-    return this.item$.pipe(pluck(...(props as any)));
+    return this.item$.pipe(
+      map((r) => props.reduce((acc, key) => acc?.[key as any], r)),
+    );
   };
 }

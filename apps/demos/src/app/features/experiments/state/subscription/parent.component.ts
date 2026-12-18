@@ -1,7 +1,7 @@
 import { Component, OnDestroy } from '@angular/core';
-import { environment } from '../../../../../environments/environment';
 import { Subject, Subscription } from 'rxjs';
 import { takeUntil, tap } from 'rxjs/operators';
+import { environment } from '../../../../../environments/environment';
 import { SourceService } from './source.service';
 import { SubscriptionHandlingService } from './subscription.service';
 
@@ -12,7 +12,7 @@ import { SubscriptionHandlingService } from './subscription.service';
     <div class="case-content">Process running internally</div>
   `,
   changeDetection: environment.changeDetection,
-  providers: [SubscriptionHandlingService]
+  providers: [SubscriptionHandlingService],
 })
 export class RxStateParentSubscriptionComponent implements OnDestroy {
   subscription = new Subscription();
@@ -21,12 +21,12 @@ export class RxStateParentSubscriptionComponent implements OnDestroy {
   process1$ = this.source.$.pipe(
     tap((num) => {
       console.log('New value: ', num);
-    })
+    }),
   );
 
   constructor(
     private source: SourceService,
-    private subs: SubscriptionHandlingService
+    private subs: SubscriptionHandlingService,
   ) {
     this.process1$.pipe(takeUntil(this.onDestroy$)).subscribe();
   }

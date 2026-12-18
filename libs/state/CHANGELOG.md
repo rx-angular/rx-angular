@@ -1,6 +1,263 @@
+# 22.0.0 (2026-11-02)
+
+### 🚀 Features
+
+- ⚠️  **cdk,state,template,isr:** support angular 22 ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+
+### ⚠️  Breaking Changes
+
+- **cdk,state,template,isr:** support angular 22  ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+  @rx-angular/cdk now requires @angular/core >=22.0.0.
+  * feat(state)!: support angular 22
+   BREAKING CHANGE: @rx-angular/state now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(template)!: support angular 22
+   BREAKING CHANGE: @rx-angular/template now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(isr)!: support angular 22
+   BREAKING CHANGE: @rx-angular/isr now requires @angular/common, @angular/core and @angular/ssr >=22.0.0.
+  * feat(eslint-plugin): support typescript-eslint 8
+  * fix(rebundle): allow @nx/devkit 23
+  * docs: update start-here package table for v22
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 22.0.0
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
+## 21.1.2 (2026-07-21)
+
+### Documentation Changes
+
+- restructure into Diátaxis and redesign the homepage ([#1913](https://github.com/rx-angular/rx-angular/pull/1913), [#1918](https://github.com/rx-angular/rx-angular/issues/1918))
+- fix broken CI status badge URLs ([a8ac8477](https://github.com/rx-angular/rx-angular/commit/a8ac8477))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.1.1
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+- Hanna Skryl @hanna-skryl
+- hanna-skryl
+- Julian Jandl @hoebbelsB
+- Kirill
+- Michael Hladky @rx-angular
+
+## 21.1.1 (2026-03-17)
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.1.0
+
+## 21.1.0 (2026-03-05)
+
+### 🚀 Features
+
+- **state:** allow to pass injector to rxEffects ([751994e5](https://github.com/rx-angular/rx-angular/commit/751994e5))
+- **state:** allow to pass injector to rxState ([8ab41bf7](https://github.com/rx-angular/rx-angular/commit/8ab41bf7))
+
+### 🩹 Fixes
+
+- **state:** improve options check on getInjectorFromOptions ([4fb30a39](https://github.com/rx-angular/rx-angular/commit/4fb30a39))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 21.0.1
+
+### ❤️ Thank You
+
+- Michael Berger
+
 # Changelog
 
 This file was generated using [@jscutlery/semver](https://github.com/jscutlery/semver).
+
+# [21.0.0](https://github.com/rx-angular/rx-angular/compare/state@20.1.0...state@21.0.0) (2025-12-31)
+
+
+### Features
+
+* **state:** bump peerDependencies ([b8f0856](https://github.com/rx-angular/rx-angular/commit/b8f085621fc9e6bb05ac8a902a2cf53fcb2ba13b))
+
+
+### BREAKING CHANGES
+
+* **state:** bump angular peerDependencies to version 21
+
+
+
+# [20.1.0](https://github.com/rx-angular/rx-angular/compare/state@20.0.0...state@20.1.0) (2025-11-12)
+
+
+### Features
+
+* upgrade nx & ng dependencies ([2e48488](https://github.com/rx-angular/rx-angular/commit/2e4848804bb6efbe1ce53f061e4b2c57df161bed))
+
+
+
+# [20.0.0](https://github.com/rx-angular/rx-angular/compare/state@19.0.3...state@20.0.0) (2025-07-14)
+
+
+### Features
+
+* **state:** bump peerDependency to @angular/core ^20 ([c675292](https://github.com/rx-angular/rx-angular/commit/c6752920d7d61b57b53fc3def36f2c013eb92a20))
+
+
+### BREAKING CHANGES
+
+* **state:** bump ng to version 20
+
+
+
+## [19.0.3](https://github.com/rx-angular/rx-angular/compare/state@19.0.2...state@19.0.3) (2025-01-28)
+
+
+### Bug Fixes
+
+* properly include files in tsconfig ([7d26e82](https://github.com/rx-angular/rx-angular/commit/7d26e8200b0e11449e2f1273893c2644eee506da))
+
+
+
+## [19.0.2](https://github.com/rx-angular/rx-angular/compare/state@19.0.1...state@19.0.2) (2024-12-28)
+
+
+### Bug Fixes
+
+* **state:** update peerDependency to cdk ([715edad](https://github.com/rx-angular/rx-angular/commit/715edade00b12f2df12221ab717d9099373668ca))
+
+
+
+## [19.0.1](https://github.com/rx-angular/rx-angular/compare/state@19.0.0...state@19.0.1) (2024-12-23)
+
+
+### Bug Fixes
+
+* replace toObservableMicrotask private API with proper solution ([339b2e3](https://github.com/rx-angular/rx-angular/commit/339b2e3e69e2ed49d368f33c45fa0bdaac8820f4))
+
+
+
+# [19.0.0](https://github.com/rx-angular/rx-angular/compare/state@18.1.0...state@19.0.0) (2024-12-05)
+
+
+### Features
+
+* **state:** upgrade to ng-19 ([cd6941e](https://github.com/rx-angular/rx-angular/commit/cd6941e23558ebd7c0d463703f2810a8889e6c36))
+
+
+### BREAKING CHANGES
+
+* **state:** bump peerDependency to angular 19
+
+
+
+# [18.1.0](https://github.com/rx-angular/rx-angular/compare/state@18.0.0...state@18.1.0) (2024-10-03)
+
+
+### Features
+
+* **state:** expose asReadOnly() when create state instance using functional approach ([60c4aa4](https://github.com/rx-angular/rx-angular/commit/60c4aa45ddbb45c281e362db4e1493abcc7f6960)), closes [#1789](https://github.com/rx-angular/rx-angular/issues/1789)
+
+
+
+# [18.0.0](https://github.com/rx-angular/rx-angular/compare/state@17.2.0...state@18.0.0) (2024-05-31)
+
+
+### Features
+
+* upgrade to ng 18 ([#1730](https://github.com/rx-angular/rx-angular/issues/1730)) ([c2b2873](https://github.com/rx-angular/rx-angular/commit/c2b2873f9f1a5bdf06a751226f65ea9149afadcf))
+
+
+### BREAKING CHANGES
+
+* bump peerDependency to @angular/core to ^18.0.0
+
+* feat: upgrade to ng 18
+
+* chore: add missing @angular/build dev dependency
+
+* chore: update CI to node 20
+
+
+
+# [17.2.0](https://github.com/rx-angular/rx-angular/compare/state@17.1.0...state@17.2.0) (2024-05-19)
+
+
+### Features
+
+* **state:** add `provideRxStateConfig` function ([3ee6fda](https://github.com/rx-angular/rx-angular/commit/3ee6fda9db634d63e4555fdd946b9d5308c5878f))
+* **state:** add accumulator fn injection token ([6bb9d76](https://github.com/rx-angular/rx-angular/commit/6bb9d7666e277b8b599bcc9c42d3773ce9b335c9))
+* **state:** deprecate `setAccumulator` in favor of `withAccumulator` ([6497d6c](https://github.com/rx-angular/rx-angular/commit/6497d6caefc773656b627d230edee149c10ba79b))
+* **state:** introduce configurable scheduler ([a269ee3](https://github.com/rx-angular/rx-angular/commit/a269ee3d2d2722ceb12c8a6fc195da267bd42ca3))
+
+
+
+# [17.1.0](https://github.com/rx-angular/rx-angular/compare/state@17.0.1...state@17.1.0) (2024-05-17)
+
+
+### Features
+
+* **state:** add default transform function to select  ([7875319](https://github.com/rx-angular/rx-angular/commit/7875319ff84a05e7706f8f6f70dc84a2234b8ebc))
+* **state:** introduce rxState asReadOnly API ([baa678f](https://github.com/rx-angular/rx-angular/commit/baa678fe264bd675c786944a2b3b60533a6235c3))
+
+
+
+## [17.0.1](https://github.com/rx-angular/rx-angular/compare/state@17.0.0...state@17.0.1) (2024-03-03)
+
+
+### Bug Fixes
+
+* **state:** shorthand camelCase support for side effects ([c0b88e4](https://github.com/rx-angular/rx-angular/commit/c0b88e4ab51c530df887f190cc29eceee51e39f2))
+
+
+
+# [17.0.0](https://github.com/rx-angular/rx-angular/compare/state@16.3.0...state@17.0.0) (2023-11-17)
+
+
+### Bug Fixes
+
+* bump ng-morph to v4.0.3 ([1766127](https://github.com/rx-angular/rx-angular/commit/1766127764326a471b11b4ad4c4f1b67dd12807a))
+
+
+### Features
+
+* bump Angular to v17 ([a814fb6](https://github.com/rx-angular/rx-angular/commit/a814fb66d396410e695e47a72e499a6d1cca213a))
+
+
+### BREAKING CHANGES
+
+* Minimum required `@angular/core` version is now `^17.0.0`
+
+
+
+# [16.3.0](https://github.com/rx-angular/rx-angular/compare/state@16.2.0...state@16.3.0) (2023-11-01)
+
+
+### Features
+
+* expose select and get in rxState setup fn ([d04e465](https://github.com/rx-angular/rx-angular/commit/d04e4657a7e0b060895b5298cdc7a7a138474e98))
+
+
+
+# [16.2.0](https://github.com/rx-angular/rx-angular/compare/state@16.1.1...state@16.2.0) (2023-11-01)
+
+
+### Bug Fixes
+
+* build errors ([e8ff6d9](https://github.com/rx-angular/rx-angular/commit/e8ff6d913a6a1a01e9bd4f9356c2649b148664b9))
+* remove eslint comment ([c166c59](https://github.com/rx-angular/rx-angular/commit/c166c59d43fcdc0d33f2790103fc9becc2d336a9))
+
+
+### Features
+
+* added computedFrom impl ([7e80dc9](https://github.com/rx-angular/rx-angular/commit/7e80dc980bd7e9ed192ef7c1f3472f55d261a362))
+* added computedFrom impl ([8e2f578](https://github.com/rx-angular/rx-angular/commit/8e2f5784cfb6b50cd440d37fc1fe30151876541d))
+* **state:** introduce signal APIs for RxState ([d42888d](https://github.com/rx-angular/rx-angular/commit/d42888d2ffeac0808af7538f240698ac5f3bf672))
+* **state:** introduce signal APIs for RxState ([ac4b5dc](https://github.com/rx-angular/rx-angular/commit/ac4b5dc21a8e4a21fd63af63abb455ca7be9daf6))
+
+
 
 ## [16.1.1](https://github.com/rx-angular/rx-angular/compare/state@16.1.0...state@16.1.1) (2023-10-20)
 

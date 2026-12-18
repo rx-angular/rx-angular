@@ -105,12 +105,12 @@ describe('state migration update-1.4.7', () => {
   function setupTestFile(fileInput: string, filePath = './app.module.ts') {
     const runner = new SchematicTestRunner(
       '@rx-angular/state',
-      path.join(__dirname, '../../../migration.json')
+      path.resolve('libs/state/schematics/migration.json'),
     );
     const tree = new UnitTestTree(Tree.empty());
 
     tree.create(filePath, fileInput);
 
-    return runner.runSchematicAsync(`update-1.4.7`, {}, tree).toPromise();
+    return runner.runSchematic(`update-1.4.7`, {}, tree);
   }
 });

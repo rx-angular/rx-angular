@@ -1,372 +1,458 @@
 import {
-  AfterViewInit,
-  ChangeDetectorRef,
+  afterNextRender,
+  ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
-  NgZone,
-  QueryList,
-  ViewChild,
-  ViewChildren,
-  ViewEncapsulation,
+  inject,
+  signal,
+  viewChild,
 } from '@angular/core';
-import { asyncScheduler } from 'rxjs-zone-less';
+import { rxEffects } from '@rx-angular/state/effects';
+import { RxFor } from '@rx-angular/template/for';
+import { Subject } from 'rxjs';
+import { CodeHighlightComponent } from '../../../../shared/code-highlight';
+import { DocsLinkComponent } from '../../../../shared/docs-link';
 import {
-  BehaviorSubject,
-  defer,
-  merge,
-  Observable,
-  scheduled,
-  Subject,
-} from 'rxjs';
-import { environment } from '../../../../../environments/environment';
-import {
-  ArrayProviderService,
-  removeItemsImmutable,
-  shuffleItemsImmutable,
-  TestItem,
-} from '../../../../shared/debug-helper/value-provider';
-import { ArrayProviderComponent } from '../../../../shared/debug-helper/value-provider/array-provider/array-provider.component';
-import { RxState } from '@rx-angular/state';
-import { Hooks } from '../../../../shared/debug-helper/hooks';
-import { map, switchMap, switchMapTo } from 'rxjs/operators';
+  LegacyReconciliationProvider,
+  NewReconciliationProvider,
+} from '../reconciliation-provider-directives';
+import { ListOperationLog } from './list-operation-log';
+import { Task, TaskRowComponent } from './task-row.component';
 
-let itemIdx = 0;
+type Reconciler = 'legacy' | 'experimental';
 
-function getNewItem(): TestItem {
-  const _idx = itemIdx;
-  const i = { id: _idx, value: (itemIdx + 1) * 10 };
-  ++itemIdx;
-  return i;
+// Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
+const LIST_ACTIONS_CODE = `@Component({
+  imports: [RxFor, TaskRowComponent],
+  // Optional: use the reconciliation algorithm of the native @for.
+  providers: [provideExperimentalRxForReconciliation()],
+  template: \`
+    <app-task-row
+      *rxFor="
+        let task of visibleTasks;
+        trackBy: 'id';
+        renderCallback: rendered;
+        let index = index
+      "
+      [task]="task"
+      [index]="index"
+    />
+  \`,
+})
+export class BacklogComponent {
+  readonly tasks = signal<Task[]>(createTasks());
+  readonly filter = signal('');
+  readonly visibleTasks = computed(() =>
+    this.tasks().filter((t) => t.title.includes(this.filter())),
+  );
+  // Emits once rxFor has applied a change to the DOM.
+  readonly rendered = new Subject<Task[]>();
+
+  moveFirstToEnd() {
+    this.tasks.update(([first, ...rest]) => [...rest, first]);
+  }
+
+  updateOne(id: number) {
+    // Same id, new object: rxFor updates the row's view in place.
+    this.tasks.update((list) =>
+      list.map((t) => (t.id === id ? { ...t, estimate: t.estimate + 1 } : t)),
+    );
+  }
+}`;
+
+const TITLES = [
+  'Fix the login redirect',
+  'Write the release notes',
+  'Add dark mode to settings',
+  'Cache the search results',
+  'Remove the old billing page',
+  'Translate the onboarding',
+  'Upgrade to the new router',
+  'Track failed payments',
+  'Speed up the image upload',
+  'Show unread counts in the menu',
+  'Export reports as CSV',
+  'Retry failed webhooks',
+  'Add keyboard shortcuts',
+  'Archive inactive projects',
+];
+const START_COUNT = 8;
+const ESTIMATES = [1, 2, 3, 5, 8];
+
+function randomInt(max: number): number {
+  return Math.floor(Math.random() * max);
 }
 
-function getItems(num: number) {
-  return new Array(num).fill(null).map((_) => getNewItem());
+function createTask(id: number): Task {
+  return {
+    id,
+    title: TITLES[id],
+    estimate: ESTIMATES[randomInt(ESTIMATES.length)],
+  };
 }
 
-const item0 = getNewItem();
-const item1 = getNewItem();
-const item2 = getNewItem();
-const item3 = getNewItem();
-const item4 = getNewItem();
-const item5 = getNewItem();
-const item6 = getNewItem();
-const item7 = getNewItem();
-const item8 = getNewItem();
-const item9 = getNewItem();
-const item10 = getNewItem();
-const items10 = [
-  item0,
-  item1,
-  item2,
-  item3,
-  item4,
-  item5,
-  item6,
-  item7,
-  item8,
-  item9,
-  item10,
-];
-const items5 = getItems(500);
-const items5k = getItems(10);
-const firstItems5k = items5k[0];
-const lastItems5k = items5k[249];
-const items5kSwapped = [...items5k];
-items5kSwapped[0] = lastItems5k;
-items5kSwapped[249] = firstItems5k;
-
-/*const customChangeSet = [
-  [],
-  // insert 0,1,2,3,4
-  [item0, item1, item2, item3, ...items5],
-  // unchanged 0, remove 1, update 2 => 2232, move 3,2
-  [item0, item3, { ...item2, value: '2232' }, ...items5],
-  [item0, item3, { ...item2, value: '2232' }],
-  [],
-  // insert 0,1,2,3,4
-  [item0, item3, { ...item2, value: '2232' }, ...items5],
-  // unchanged 0, remove 1, update 2 => 2232, move 3,2
-  [item0, item1, item2, item3, ...items5],
-  [item0, item3, { ...item2, value: '2232' }],
-  [],
-  // insert 0,1,2,3,4
-  [item0, ...items5, item1, item2, item3],
-  // unchanged 0, remove 1, update 2 => 2232, move 3,2
-  [item0, item3, { ...item2, value: '2232' }, ...items5],
-  [item0, item3, { ...item2, value: '2232' }],
-];*/
-
-/*
- [141, 8191, 8970]
- [8191, 141, 8970]
- [8191, 8970, 141]
- [141, 8970, 8191]
- */
-// const items5k
-const items5k2 = shuffleItemsImmutable(items5k);
-const items5k3 = shuffleItemsImmutable(items5k2);
-const items5k4 = shuffleItemsImmutable(items5k3);
-const items5k5 = removeItemsImmutable(items5k4, 5);
-// const items5k6 = removeItemsImmutable(items5k5, 10);
-const customChangeSet = [
-  // [],
-  [
-    item0,
-    item1,
-    item2,
-    item3,
-    item4,
-    // item5, item6, item7,item8, item9
-  ],
-  [
-    item0,
-    item4,
-    item2,
-    item3,
-    item1,
-    // item5, item1, item2, item8, item0
-  ] /*
-  [
-    item2, item4, item0, item3, item1,
-    // item7, item1, item2, item4, item0
-  ],*/,
-  [
-    item0,
-    item1,
-    // item5, item6, item7,item8, item9
-  ],
-  /*[],
-  [...items5k],
-  [],*/
-  // [item0, item1, item3, item4],
-  // [item0, item1, item2, item3, item4],
-  // [item2, item1, item3, item4, item0],
-];
-
-const moveChangeSet1 = [items5k];
+function createTasks(): Task[] {
+  return Array.from({ length: START_COUNT }, (_, id) => createTask(id));
+}
 
 @Component({
   selector: 'rxa-rx-for-list-actions',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RxFor,
+    TaskRowComponent,
+    LegacyReconciliationProvider,
+    NewReconciliationProvider,
+    DocsLinkComponent,
+    CodeHighlightComponent,
+  ],
+  providers: [ListOperationLog],
   template: `
-    <rxa-visualizer>
-      <div visualizerHeader class="row">
-        <div class="col-sm-12">
-          <h2>Reactive Iterable Differ</h2>
-          <rxa-array-provider
-            [unpatched]=""
-            [buttons]="true"
-            #arrayP="rxaArrayProvider"
-          ></rxa-array-provider>
-          <rxa-strategy-select
-            (strategyChange)="strategy$.next($event)"
-          ></rxa-strategy-select>
-          <mat-button-toggle-group
-            name="visibleExamples"
-            *rxLet="view; let viewMode"
-            aria-label="Visible Examples"
-            [value]="viewMode"
-            #group="matButtonToggleGroup"
-          >
-            <mat-button-toggle value="tile" (click)="view.next('tile')"
-              >Tile
-            </mat-button-toggle>
-            <mat-button-toggle value="list" (click)="view.next('list')"
-              >List
-            </mat-button-toggle>
-          </mat-button-toggle-group>
-          <button mat-raised-button (click)="triggerChangeSet.next()">
-            ChangeSet
-          </button>
-          <button mat-raised-button (click)="triggerMoveSet.next()">
-            MoveSet
-          </button>
-          <button mat-raised-button (click)="triggerMoveSetSwapped.next()">
-            MoveSet Swapped
-          </button>
-          <p *rxLet="rendered$; let rendered">
-            <strong>Rendered</strong> {{ rendered }}
-          </p>
-          <p *rxLet="viewBroken$; let viewBroken">
-            <ng-container>
-              <span [ngStyle]="{ color: viewBroken ? 'red' : 'green' }"
-                >VIEW BROKEN {{ viewBroken }}</span
-              >
-            </ng-container>
-          </p>
-        </div>
-      </div>
-      <div class="d-flex flex-column justify-content-start w-100">
-        <div
-          class="work-container d-flex flex-wrap w-100"
-          [class.list-view]="viewMode === 'list'"
-          *rxLet="view; let viewMode"
+    <rxa-docs-link
+      docs="packages/template/reference/rx-for"
+      source="apps/demos/src/app/features/template/rx-for/list-actions"
+    />
+
+    <h2>rxFor: insert, move, remove and update with trackBy</h2>
+    <p class="text-muted">
+      A backlog rendered with <code>*rxFor</code> and
+      <code>trackBy: 'id'</code>. Each button changes the list the way real data
+      does. rxFor compares the old and new list by id and only inserts, moves,
+      removes or updates the rows that changed: they are marked below, and the
+      counters show what happened in the DOM.
+    </p>
+
+    <div class="card p-3 mb-3">
+      <div class="actions">
+        <button
+          class="btn btn-primary btn-sm"
+          (click)="insert()"
+          [disabled]="tasks().length >= maxTasks"
         >
-          <div
-            #workChild
-            class="work-child d-flex"
-            *rxFor="
-              let a of data$;
-              let index = index;
-              let count = count;
-              let even = even;
-              let odd = odd;
-              let first = first;
-              let last = last;
-              renderCallback: renderCallback;
-              trackBy: trackById;
-              strategy: strategy$
-            "
-            [title]="a.id + '_' + index + '_' + count"
-            [class.even]="even"
-          >
-            <div class="child-bg" [ngStyle]="{ background: color(a) }"></div>
-            <!--<div class="child-bg" [class.even]="even"></div>-->
-            <div class="child-context flex-column flex-wrap">
-              <button (click)="clickMe()">click me</button>
-              <!--<small>{{ a }}</small>-->
-              <small>id: {{ a.id }}</small>
-              <small>value: {{ a.value }}</small>
-              <small>index: {{ index }}</small>
-              <small>count: {{ count }}</small>
-              <small>even: {{ even }}</small>
-              <small>odd: {{ odd }}</small>
-              <small>first: {{ first }}</small>
-              <small>last: {{ last }}</small>
-            </div>
+          Insert
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="remove()"
+          [disabled]="!tasks().length"
+        >
+          Remove
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="updateOne()"
+          [disabled]="!tasks().length"
+        >
+          Update one
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="swapFirstAndLast()"
+          [disabled]="tasks().length < 2"
+        >
+          Swap first and last
+        </button>
+        <button
+          class="btn btn-outline-primary btn-sm"
+          (click)="moveFirstToEnd()"
+          [disabled]="tasks().length < 2"
+        >
+          Move first to end
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" (click)="reset()">
+          Reset
+        </button>
+      </div>
+
+      <div class="options">
+        <label class="filter">
+          Filter
+          <input
+            class="rxa-demo-input"
+            type="search"
+            placeholder="e.g. add"
+            [value]="filter()"
+            (input)="setFilter($any($event.target).value)"
+          />
+        </label>
+        <div class="reconciler">
+          <span class="caption" id="reconciler-label">Reconciler</span>
+          <div class="modes" role="group" aria-labelledby="reconciler-label">
+            @for (option of reconcilers; track option.id) {
+              <button
+                class="btn btn-sm"
+                [attr.aria-pressed]="reconciler() === option.id"
+                [class.btn-secondary]="reconciler() === option.id"
+                [class.btn-outline-secondary]="reconciler() !== option.id"
+                (click)="setReconciler(option.id)"
+              >
+                {{ option.label }}
+              </button>
+            }
           </div>
         </div>
       </div>
-    </rxa-visualizer>
+
+      <p class="last-change" aria-live="polite">
+        Last change: <strong>{{ summary().label || 'none' }}</strong>
+      </p>
+      <div class="rxa-stat-row stats">
+        <div class="rxa-stat">
+          <span class="rxa-stat-label">Inserted</span>
+          <span class="rxa-stat-value">{{ summary().added }}</span>
+        </div>
+        <div class="rxa-stat">
+          <span class="rxa-stat-label">Moved</span>
+          <span class="rxa-stat-value">{{ summary().moved }}</span>
+        </div>
+        <div class="rxa-stat">
+          <span class="rxa-stat-label">Removed</span>
+          <span class="rxa-stat-value">{{ summary().removed }}</span>
+        </div>
+        <div class="rxa-stat">
+          <span class="rxa-stat-label">Updated</span>
+          <span class="rxa-stat-value">{{ summary().updated }}</span>
+        </div>
+      </div>
+
+      <div class="list" #list>
+        @if (reconciler() === 'experimental') {
+          <ng-container provideExperimentalReconciliation>
+            <rxa-task-row
+              *rxFor="
+                let task of visibleTasks;
+                trackBy: 'id';
+                renderCallback: rendered;
+                let index = index
+              "
+              [task]="task"
+              [index]="index"
+            />
+          </ng-container>
+        } @else {
+          <ng-container provideLegacyReconciliation>
+            <rxa-task-row
+              *rxFor="
+                let task of visibleTasks;
+                trackBy: 'id';
+                renderCallback: rendered;
+                let index = index
+              "
+              [task]="task"
+              [index]="index"
+            />
+          </ng-container>
+        }
+      </div>
+      @if (!visibleTasks().length) {
+        <p class="text-muted empty">
+          No tasks to show. Clear the filter or insert a task.
+        </p>
+      }
+
+      <p class="hint text-muted">
+        @if (reconciler() === 'legacy') {
+          The default reconciler uses Angular's <code>IterableDiffer</code>.
+          Press <em>Move first to end</em> or <em>Swap first and last</em>: it
+          moves every row in between too. Then switch to the
+          <code>&#64;for</code> algorithm and compare.
+        } @else {
+          The <code>&#64;for</code> algorithm moves only the rows that changed
+          place: one DOM move for <em>Move first to end</em>, two for
+          <em>Swap first and last</em>.
+        }
+      </p>
+    </div>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code title="backlog.component.ts" [code]="exampleCode" />
+    </section>
   `,
-  changeDetection: environment.changeDetection,
-  encapsulation: ViewEncapsulation.None,
-  providers: [ArrayProviderService],
   styles: [
     `
-      .work-container.list-view {
-        flex-direction: column;
+      :host {
+        display: block;
       }
-
-      .work-container.list-view .work-child {
-        width: 100%;
-        height: 65px;
-        margin: 0.5rem 0;
-        background-color: transparent !important;
-      }
-
-      .child-context {
-        display: none;
-      }
-
-      .work-container.list-view .work-child .child-context {
+      .actions,
+      .options {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
       }
-
-      .work-container.list-view .work-child .child-bg {
-        margin-right: 0.5rem;
-        width: 50px;
-        position: relative;
+      .options {
+        margin-top: 0.75rem;
+        align-items: flex-start;
+        column-gap: 1.5rem;
+        row-gap: 0.75rem;
       }
-
-      .work-child {
-        position: relative;
-        width: 10px;
-        height: 10px;
-        margin: 0 2px 2px 0;
-        padding: 0px;
-        outline: 1px solid white;
-        background-color: transparent;
+      .filter {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin: 0;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--rxa-text-muted);
       }
-
-      .work-child.even {
-        outline: 1px solid black;
+      .filter input {
+        width: 14rem;
+        max-width: 100%;
+        font-weight: 400;
       }
-
-      .work-child .child-bg {
-        position: absolute;
-        width: 100%;
-        height: 100%;
+      .reconciler {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 0;
       }
-
-      .work-child .child-bg.even {
-        background-color: red;
+      .caption {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--rxa-text-muted);
+      }
+      .modes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+      .last-change {
+        margin: 0.75rem 0 0.5rem;
+        min-height: 2.6em;
+        font-size: 0.875rem;
+      }
+      .stats .rxa-stat {
+        flex: 1 1 4.25rem;
+      }
+      .list {
+        container-type: inline-size;
+        display: grid;
+        gap: 0.2rem;
+        margin-top: 0.75rem;
+        padding: 0.25rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        min-height: 2.75rem;
+      }
+      .empty {
+        margin: 0.5rem 0 0;
+        font-size: 0.875rem;
+      }
+      .hint {
+        margin: 0.6rem 0 0;
+        font-size: 0.8125rem;
       }
     `,
   ],
 })
-export class ListActionsComponent extends Hooks implements AfterViewInit {
-  @ViewChild('arrayP', { read: ArrayProviderComponent, static: true }) arrayP;
+export class ListActionsComponent {
+  protected readonly exampleCode = LIST_ACTIONS_CODE;
+  protected readonly maxTasks = TITLES.length;
+  protected readonly reconcilers: { id: Reconciler; label: string }[] = [
+    { id: 'legacy', label: 'Default (IterableDiffer)' },
+    { id: 'experimental', label: '@for algorithm' },
+  ];
 
-  @ViewChildren('workChild') workChildren: QueryList<ElementRef<HTMLElement>>;
+  protected readonly tasks = signal<Task[]>(createTasks());
+  protected readonly filter = signal('');
+  protected readonly visibleTasks = computed(() => {
+    const filter = this.filter().trim().toLowerCase();
+    return this.tasks().filter((task) =>
+      task.title.toLowerCase().includes(filter),
+    );
+  });
+  protected readonly reconciler = signal<Reconciler>('legacy');
+  protected readonly rendered = new Subject<Task[]>();
 
-  private numRendered = 0;
+  private readonly log = inject(ListOperationLog);
+  protected readonly summary = this.log.summary;
+  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
 
-  readonly view = new BehaviorSubject<'list' | 'tile'>('list');
-  readonly triggerChangeSet = new Subject<void>();
-  readonly activeChangeSet$ = this.triggerChangeSet.pipe(
-    switchMapTo(scheduled(customChangeSet, asyncScheduler))
-    // tap((data) => console.log(data))
-  );
-
-  readonly triggerMoveSet = new Subject<void>();
-  readonly triggerMoveSetSwapped = new Subject<void>();
-  readonly activeMoveSet$ = merge(
-    this.triggerMoveSet.pipe(switchMap(() => [items5k])),
-    this.triggerMoveSetSwapped.pipe(switchMap(() => [items5kSwapped]))
-  );
-
-  readonly data$ = defer(() =>
-    merge(this.arrayP.array$, this.activeChangeSet$, this.activeMoveSet$)
-  );
-  readonly renderCallback = new Subject();
-  readonly rendered$ = this.renderCallback.pipe(map(() => ++this.numRendered));
-  readonly viewBroken$ = this.renderCallback.pipe(
-    map(() => {
-      const children = Array.from(
-        document.getElementsByClassName('work-child')
-      );
-      let broken = false;
-      let i = 0;
-      for (const child of children) {
-        const even = i % 2 === 0;
-        if (
-          (even && !child.classList.contains('even')) ||
-          (!even && child.classList.contains('even'))
-        ) {
-          broken = true;
-          break;
+  constructor() {
+    afterNextRender(() =>
+      this.log.observe(this.list().nativeElement, 'First render'),
+    );
+    let firstRender = true;
+    rxEffects(({ register }) =>
+      register(this.rendered, () => {
+        this.log.flush();
+        if (firstRender) {
+          // Count the first render, but don't mark every row as new.
+          firstRender = false;
+          this.log.clearMarks();
         }
-        i++;
-      }
-      return broken;
-    })
-  );
-  strategy$ = new Subject<string>();
-  customChangeSet = customChangeSet;
-  customChangeSet$ = new Subject<any>();
-
-  trackById = (idx, item) => {
-    return item.id;
-  };
-
-  constructor(public state: RxState<any>, public cdRef: ChangeDetectorRef) {
-    super();
+      }),
+    );
   }
 
-  ngAfterViewInit(): void {
-    super.ngAfterViewInit();
-    this.state.hold(this.workChildren.changes, (workChildren) => {
-      // console.log('workChildren', this.workChildren.toArray());
+  protected insert(): void {
+    const used = new Set(this.tasks().map((task) => task.id));
+    const free = TITLES.map((_, id) => id).filter((id) => !used.has(id));
+    if (!free.length) {
+      return;
+    }
+    const task = createTask(free[randomInt(free.length)]);
+    this.change(`Insert "${task.title}"`, (list) => {
+      const at = randomInt(list.length + 1);
+      return [...list.slice(0, at), task, ...list.slice(at)];
     });
   }
 
-  clickMe() {
-    console.log('clicked in angular zone', NgZone.isInAngularZone());
+  protected remove(): void {
+    const list = this.tasks();
+    const removed = list[randomInt(list.length)];
+    this.change(`Remove "${removed.title}"`, () =>
+      list.filter((task) => task !== removed),
+    );
   }
 
-  trackByIdFn = (a) => a.id;
+  protected updateOne(): void {
+    const list = this.tasks();
+    const target = list[randomInt(list.length)];
+    const estimate = ESTIMATES[(ESTIMATES.indexOf(target.estimate) + 1) % 5];
+    this.change(
+      `Update "${target.title}" to ${estimate} ${estimate === 1 ? 'pt' : 'pts'}`,
+      () =>
+        list.map((task) => (task === target ? { ...task, estimate } : task)),
+    );
+  }
 
-  color(a) {
-    return '#' + Math.floor(a.value * 16777215).toString(16);
+  protected swapFirstAndLast(): void {
+    this.change('Swap first and last', (list) => {
+      const next = [...list];
+      [next[0], next[next.length - 1]] = [next[next.length - 1], next[0]];
+      return next;
+    });
+  }
+
+  protected moveFirstToEnd(): void {
+    this.change('Move first to end', ([first, ...rest]) => [...rest, first]);
+  }
+
+  protected reset(): void {
+    this.filter.set('');
+    this.change('Reset', () => createTasks());
+  }
+
+  protected setFilter(value: string): void {
+    this.log.begin('Filter');
+    this.filter.set(value);
+  }
+
+  protected setReconciler(reconciler: Reconciler): void {
+    if (reconciler === this.reconciler()) {
+      return;
+    }
+    // Switching re-creates the list: every row is inserted again.
+    this.log.begin('Switch reconciler');
+    this.reconciler.set(reconciler);
+  }
+
+  private change(label: string, update: (list: Task[]) => Task[]): void {
+    this.log.begin(label);
+    this.tasks.update(update);
   }
 }

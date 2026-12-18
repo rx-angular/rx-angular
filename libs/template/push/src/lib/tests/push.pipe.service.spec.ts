@@ -1,9 +1,8 @@
 import { ChangeDetectorRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RX_RENDER_STRATEGIES_CONFIG } from '@rx-angular/cdk/render-strategies';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { mockConsole } from '@test-helpers/rx-angular';
 import { EMPTY, NEVER, of } from 'rxjs';
-
 import { RxPush } from '../push.pipe';
 import { MockChangeDetectorRef } from './fixtures';
 
@@ -14,12 +13,7 @@ const setupPushPipeComponent = () => {
     providers: [
       { provide: ChangeDetectorRef, useClass: MockChangeDetectorRef },
       RxPush,
-      {
-        provide: RX_RENDER_STRATEGIES_CONFIG,
-        useValue: {
-          primaryStrategy: 'native',
-        },
-      },
+      provideRxRenderStrategies({ primaryStrategy: 'native' }),
     ],
     teardown: { destroyAfterEach: true },
   });

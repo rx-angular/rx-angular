@@ -1,499 +1,356 @@
-import { coerceNumberProperty } from '@angular/cdk/coercion';
-import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
+  DOCUMENT,
   ElementRef,
   inject,
-  OnInit,
-  QueryList,
-  TemplateRef,
-  ViewChild,
-  ViewChildren,
+  signal,
+  viewChild,
 } from '@angular/core';
-import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
-import { patch, toDictionary, update } from '@rx-angular/cdk/transformations';
-import { RxState } from '@rx-angular/state';
+import { rxEffects } from '@rx-angular/state/effects';
 import {
-  BehaviorSubject,
-  combineLatest,
-  defer,
-  pairwise,
-  ReplaySubject,
-  Subject,
-  switchMap,
-} from 'rxjs';
+  AutoSizeVirtualScrollStrategy,
+  DynamicSizeVirtualScrollStrategy,
+  FixedSizeVirtualScrollStrategy,
+  ListRange,
+  RxVirtualFor,
+  RxVirtualScrollViewportComponent,
+  RxVirtualScrollWindowDirective,
+} from '@rx-angular/template/virtual-scrolling';
+import { Subject } from 'rxjs';
+import { CodeHighlightComponent } from '../../../../shared/code-highlight';
+import { DocsLinkComponent } from '../../../../shared/docs-link';
 import {
-  distinctUntilChanged,
-  map,
-  shareReplay,
-  startWith,
-  withLatestFrom,
-  tap,
-} from 'rxjs/operators';
-import { ArrayProviderComponent } from '../../../../shared/debug-helper/value-provider/array-provider/array-provider.component';
-import { TestItem } from '../../../../shared/debug-helper/value-provider/index';
-import { RxVirtualScrollViewportComponent } from '@rx-angular/template/experimental/virtual-scrolling';
+  clampIndex,
+  DemoItem,
+  formatRange,
+  makeItems,
+  rowSize,
+  SCROLL_STRATEGIES,
+  ScrollStrategyName,
+  STRATEGY_HINTS,
+  VF_DEMO_STYLES,
+  VfSegmentedComponent,
+  VfSettingsComponent,
+} from './vf-demo-kit';
+
+const ITEM_COUNT = 1000;
+
+// Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
+const WINDOW_CODE = `@Component({
+  imports: [
+    RxVirtualScrollWindowDirective, // scrollWindow
+    RxVirtualScrollViewportComponent,
+    RxVirtualFor,
+    FixedSizeVirtualScrollStrategy,
+  ],
+  template: \`
+    <!-- the page scrolls: no fixed height, no scroll box -->
+    <rx-virtual-scroll-viewport
+      scrollWindow
+      [itemSize]="40"
+      (visibleRange)="visibleRange.set($event)"
+    >
+      <div
+        class="row"
+        *rxVirtualFor="
+          let item of items;
+          trackBy: 'id';
+          renderCallback: rendered$
+        "
+      >
+        {{ item.title }}
+      </div>
+    </rx-virtual-scroll-viewport>
+  \`,
+  styles: \`
+    rx-virtual-scroll-viewport {
+      position: relative; /* the rows are positioned inside it */
+    }
+  \`,
+})
+export class WindowScrollComponent {
+  readonly items = makeItems(1_000);
+  readonly visibleRange = signal<ListRange>({ start: 0, end: 0 });
+  readonly rendered$ = new Subject<DemoItem[]>();
+}`;
 
 @Component({
-  selector: 'rxa-virtual-for-test',
+  selector: 'rxa-virtual-for-scroll-window',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgTemplateOutlet,
+    RxVirtualFor,
+    RxVirtualScrollViewportComponent,
+    RxVirtualScrollWindowDirective,
+    FixedSizeVirtualScrollStrategy,
+    DynamicSizeVirtualScrollStrategy,
+    AutoSizeVirtualScrollStrategy,
+    CodeHighlightComponent,
+    DocsLinkComponent,
+    VfSegmentedComponent,
+    VfSettingsComponent,
+  ],
   template: `
-    <div class="container">
-      <h1 class="mat-headline mt-2">Virtual Rendering</h1>
-      <rxa-strategy-select
-        (strategyChange)="strategy$.next($event)"
-      ></rxa-strategy-select>
-      <div class="d-flex flex-wrap">
-        <div class="mr-4">
-          <h2 class="mat-subheading-2">ScrollStrategy</h2>
-          <mat-button-toggle-group
-            *rxLet="scrollStrategy$; let viewMode"
-            aria-label="Visible Examples"
-            [value]="viewMode"
+    <rxa-docs-link
+      docs="packages/template/how-to/virtual-scroll-recipes#scroll-with-the-window"
+      source="apps/demos/src/app/features/template/rx-virtual-for/virtual-rendering"
+    />
+
+    <h2>rxVirtualFor with window scrolling</h2>
+    <p class="text-muted">
+      With <code>scrollWindow</code> the list has no scroll box of its own: the
+      page scrolls, as most phone layouts expect. Scroll this page down through
+      the {{ itemLabel }} rows and watch the bar that sticks to the bottom of
+      the screen: the rows in the DOM stay at about one screen plus the runway.
+    </p>
+
+    <section class="card p-3 mb-3">
+      <div class="vf-toolbar">
+        <rxa-vf-segmented
+          label="Scroll strategy"
+          [options]="scrollStrategies"
+          [(value)]="scrollStrategy"
+        />
+        <form
+          class="vf-scroll-to"
+          (submit)="$event.preventDefault(); scrollTo(rowIndex.valueAsNumber)"
+        >
+          <label for="window-scroll-to">Row index</label>
+          <span class="vf-scroll-to__row">
+            <input
+              #rowIndex
+              id="window-scroll-to"
+              class="rxa-demo-input"
+              type="number"
+              min="0"
+              [max]="itemCount - 1"
+              value="500"
+            />
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+              Scroll to
+            </button>
+          </span>
+        </form>
+      </div>
+      <p class="vf-hint">
+        <code>{{ hint().code }}</code
+        >: {{ hint().text }}
+      </p>
+      <rxa-vf-settings
+        [(runwayItems)]="runwayItems"
+        [(runwayItemsOpposite)]="runwayItemsOpposite"
+        [(strategy)]="renderStrategy"
+      />
+    </section>
+
+    <div class="rxa-viewport-card list">
+      @switch (scrollStrategy()) {
+        @case ('fixed') {
+          <rx-virtual-scroll-viewport
+            scrollWindow
+            [itemSize]="40"
+            [runwayItems]="runwayItems()"
+            [runwayItemsOpposite]="runwayItemsOpposite()"
+            (visibleRange)="visibleRange.set($event)"
+            (scrolledIndexChange)="scrolledIndex.set($event)"
           >
-            <mat-button-toggle
-              value="fixed"
-              (click)="state.set({ scrollStrategy: 'fixed' })"
-              >Fixed size
-            </mat-button-toggle>
-            <mat-button-toggle
-              value="dynamic"
-              (click)="state.set({ scrollStrategy: 'dynamic' })"
-              >Dynamic
-            </mat-button-toggle>
-            <mat-button-toggle
-              value="auto"
-              (click)="state.set({ scrollStrategy: 'auto' })"
-              >Autosized
-            </mat-button-toggle>
-          </mat-button-toggle-group>
-        </div>
-        <div class="mr-4">
-          <h2 class="mat-subheading-2">Components</h2>
-          <mat-button-toggle-group
-            *rxLet="components$; let components"
-            aria-label="Visible Examples"
-            [value]="components"
-          >
-            <mat-button-toggle value="rxa" (click)="components$.next('rxa')"
-              >rxVirtualFor
-            </mat-button-toggle>
-            <mat-button-toggle value="cdk" (click)="components$.next('cdk')"
-              >cdkVirtualFor
-            </mat-button-toggle>
-            <mat-button-toggle value="both" (click)="components$.next('both')"
-              >Both
-            </mat-button-toggle>
-          </mat-button-toggle-group>
-        </div>
-        <div *rxIf="showRxa$" class="d-flex flex-column">
-          <h2 class="mat-subheading-2">rxVirtualFor Settings</h2>
-          <div class="d-flex align-items-center flex-grow-1">
-            <div class="mr-2">
-              <label>runwayItems</label>
-              <input
-                style="width: 75px; display: block"
-                #runwayItemsInput
-                placeholder="runwayItems"
-                matInput
-                min="0"
-                value="20"
-                (input)="
-                  state.set({ runwayItems: toNumber(runwayItemsInput.value) })
-                "
-                type="number"
+            <div
+              class="vrow vrow--fixed"
+              *rxVirtualFor="
+                let item of items;
+                trackBy: 'id';
+                strategy: renderStrategy();
+                renderCallback: rendered$
+              "
+            >
+              <ng-container
+                *ngTemplateOutlet="row; context: { $implicit: item }"
               />
             </div>
-            <div>
-              <label>runwayItemsOpposite</label>
-              <input
-                style="width: 75px; display: block"
-                #runwayItemsOppositeInput
-                placeholder="runwayItemsOpposite"
-                matInput
-                min="0"
-                value="5"
-                (input)="
-                  state.set({
-                    runwayItemsOpposite: toNumber(
-                      runwayItemsOppositeInput.value
-                    )
-                  })
+          </rx-virtual-scroll-viewport>
+        }
+        @case ('dynamic') {
+          <rx-virtual-scroll-viewport
+            scrollWindow
+            [dynamic]="rowSize"
+            [runwayItems]="runwayItems()"
+            [runwayItemsOpposite]="runwayItemsOpposite()"
+            (visibleRange)="visibleRange.set($event)"
+            (scrolledIndexChange)="scrolledIndex.set($event)"
+          >
+            <div
+              class="vrow vrow--dynamic"
+              [class.vrow--tall]="item.note"
+              *rxVirtualFor="
+                let item of items;
+                trackBy: 'id';
+                strategy: renderStrategy();
+                renderCallback: rendered$
+              "
+            >
+              <ng-container
+                *ngTemplateOutlet="
+                  row;
+                  context: { $implicit: item, note: true }
                 "
-                type="number"
               />
             </div>
-          </div>
-        </div>
-      </div>
-      <rxa-array-provider
-        [unpatched]="[]"
-        [buttons]="true"
-      ></rxa-array-provider>
-      <div class="d-flex justify-content-between">
-        <div class="w-50" *rxIf="showRxa$">
-          <h2 class="mat-subheading-2">*rxVirtualFor</h2>
-          <div class="d-flex">
-            <input
-              style="width: 200px"
-              matInput
-              #scrollToInput
-              placeholder="scrollToIndex"
-              type="number"
-            />
-            <button mat-button (click)="scrollToIndex(scrollToInput.value)">
-              ScrollTo
-            </button>
-          </div>
-          <h2 class="mat-subheading-1">Stats</h2>
-          <div class="stats">
-            <div>
-              <strong>Items: </strong
-              ><span *rxLet="data$; let data">{{ data.length }}</span>
-            </div>
-            <div>
-              <strong>renderedItems: </strong
-              ><span *rxLet="renderedItems$; let renderedItems">{{
-                renderedItems
-              }}</span>
-            </div>
-            <div>
-              <strong>scrolledIndex: </strong>
-              <span *rxLet="rxaScrolledIndex$; let idx">{{ idx }}</span>
-            </div>
-          </div>
-          <ng-container
-            *rxLet="rxVirtualForState$; let state; strategy: 'native'"
-            [ngSwitch]="state.scrollStrategy"
+          </rx-virtual-scroll-viewport>
+        }
+        @case ('autosize') {
+          <rx-virtual-scroll-viewport
+            scrollWindow
+            autosize
+            [runwayItems]="runwayItems()"
+            [runwayItemsOpposite]="runwayItemsOpposite()"
+            (visibleRange)="visibleRange.set($event)"
+            (scrolledIndexChange)="scrolledIndex.set($event)"
           >
-            <rx-virtual-scroll-viewport
-              scrollWindow
-              (scrolledIndexChange)="rxaScrolledIndex$.next($event)"
-              *ngSwitchCase="'fixed'"
-              [itemSize]="itemSize"
-              [runwayItemsOpposite]="state.runwayItemsOpposite"
-              [runwayItems]="state.runwayItems"
-              class="viewport"
+            <div
+              class="vrow vrow--auto"
+              *rxVirtualFor="
+                let item of items;
+                trackBy: 'id';
+                strategy: renderStrategy();
+                renderCallback: rendered$
+              "
             >
-              <div
-                *rxVirtualFor="
-                  let item of data$;
-                  let i = index;
-                  trackBy: trackItem;
-                  renderCallback: rendered;
-                  strategy: $any(strategy$)
+              <ng-container
+                *ngTemplateOutlet="
+                  row;
+                  context: { $implicit: item, body: true }
                 "
-                class="item"
-                [style.height.px]="itemSize"
-              >
-                {{ i }} {{ item.content }}
-              </div>
-            </rx-virtual-scroll-viewport>
-            <rx-virtual-scroll-viewport
-              scrollWindow
-              *ngSwitchCase="'auto'"
-              (scrolledIndexChange)="rxaScrolledIndex$.next($event)"
-              autosize
-              withSyncScrollbar
-              [resizeObserverConfig]="{
-                extractSize: extractSize
-              }"
-              [runwayItemsOpposite]="state.runwayItemsOpposite"
-              [runwayItems]="state.runwayItems"
-              class="viewport"
-            >
-              <div
-                *rxVirtualFor="
-                  let item of data$;
-                  let i = index;
-                  trackBy: trackItem;
-                  renderCallback: rendered;
-                  strategy: $any(strategy$)
-                "
-                class="item"
-                #div
-              >
-                <div class="content">{{ i }} {{ item.content }}</div>
-                <!--<div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>
-                <div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>
-                <div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>
-                <div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>
-                <div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>
-                <div *rxLet="[]" class="content">
-                  {{ i }} {{ item.content }}
-                </div>-->
-                <!--<button (click)="div.style.height = '170px'">
-                  change size
-                </button>-->
-              </div>
-            </rx-virtual-scroll-viewport>
-            <rx-virtual-scroll-viewport
-              scrollWindow
-              *ngSwitchCase="'dynamic'"
-              (scrolledIndexChange)="rxaScrolledIndex$.next($event)"
-              [dynamic]="dynamicSize"
-              [runwayItemsOpposite]="state.runwayItemsOpposite"
-              [runwayItems]="state.runwayItems"
-              class="viewport"
-            >
-              <div
-                [style.height.px]="dynamicSize(item)"
-                *rxVirtualFor="
-                  let item of data$;
-                  let i = index;
-                  trackBy: trackItem;
-                  renderCallback: rendered;
-                  strategy: $any(strategy$)
-                "
-                class="item"
-                #div
-              >
-                <div class="overflow-hidden">{{ i }} {{ item.content }}</div>
-                <!--<button (click)="div.style.height = '170px'">
-                  change size
-                </button>-->
-              </div>
-            </rx-virtual-scroll-viewport>
-          </ng-container>
-        </div>
-        <div class="w-50" *rxIf="showCdk$">
-          <h2 class="mat-subheading-2">*cdkVirtualVor</h2>
-          <div class="d-flex">
-            <input
-              style="width: 200px"
-              matInput
-              #scrollToInput
-              placeholder="scrollToIndex"
-              type="number"
-            />
-            <button mat-button (click)="scrollToCdkIndex(scrollToInput.value)">
-              ScrollTo
-            </button>
-          </div>
-          <h2 class="mat-subheading-1">Stats</h2>
-          <div class="stats">
-            <div>
-              <strong>Items: </strong
-              ><span *rxLet="data$; let data">{{ data.length }}</span>
+              />
             </div>
-            <div><strong>renderedItems: </strong> N/A</div>
-            <div>
-              <strong>scrolledIndex: </strong>
-              <span *rxLet="cdkScrolledIndex$; let idx">{{ idx }}</span>
-            </div>
-          </div>
-          <ng-container *rxLet="scrollStrategy$; let viewMode">
-            <cdk-virtual-scroll-viewport
-              scrollWindow
-              (scrolledIndexChange)="cdkScrolledIndex$.next($event)"
-              *ngIf="viewMode === 'fixed'"
-              class="viewport"
-              [itemSize]="itemSize"
-            >
-              <div
-                *cdkVirtualFor="
-                  let item of data$;
-                  let i = index;
-                  trackBy: trackItem
-                "
-                class="item cdk"
-                [style.height.px]="itemSize"
-              >
-                {{ i }} {{ item.content }}
-              </div>
-            </cdk-virtual-scroll-viewport>
-            <cdk-virtual-scroll-viewport
-              *ngIf="viewMode === 'auto'"
-              class="viewport"
-              autosize
-              scrollWindow
-            >
-              <div
-                *cdkVirtualFor="
-                  let item of data$;
-                  let i = index;
-                  trackBy: trackItem
-                "
-                class="item cdk"
-              >
-                {{ i }} {{ item.content }}
-              </div>
-            </cdk-virtual-scroll-viewport>
-          </ng-container>
-        </div>
-      </div>
+          </rx-virtual-scroll-viewport>
+        }
+      }
     </div>
+
+    <div class="sticky-stats">
+      <dl class="vf-stats">
+        <div class="rxa-stat vf-stat--accent">
+          <dt>Rows in the DOM</dt>
+          <dd>
+            {{ domRows() }} <small>of {{ itemLabel }}</small>
+          </dd>
+        </div>
+        <div class="rxa-stat">
+          <dt><code>visibleRange</code></dt>
+          <dd>{{ formatRange(visibleRange()) }}</dd>
+        </div>
+        <div class="rxa-stat">
+          <dt>
+            <code>scrolledIndex<wbr />Change</code>
+          </dt>
+          <dd>{{ scrolledIndex() }}</dd>
+        </div>
+      </dl>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        (click)="scrollTo(0)"
+      >
+        Back to the first row
+      </button>
+    </div>
+
+    <ng-template #row let-item let-note="note" let-body="body">
+      <span class="vrow__id">#{{ item.id }}</span>
+      <span class="vrow__title">{{ item.title }}</span>
+      @if (note && item.note) {
+        <span class="vrow__note">{{ item.note }}</span>
+      }
+      @if (body) {
+        <span class="vrow__body">{{ item.body }}</span>
+      }
+    </ng-template>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code title="window-scroll.component.ts" [code]="exampleCode" />
+    </section>
   `,
   styles: [
+    VF_DEMO_STYLES,
     `
-      :host {
+      .sticky-stats {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        margin-top: 0.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.5rem 0;
+        background: var(--rxa-bg);
       }
-      .item {
-        width: 250px;
-        overflow: hidden;
-        /*height: 50px;*/
-        will-change: transform;
-        border: 1px solid green;
-        padding: 10px 0;
-        box-shadow: 1px 1px 1px 1px rgba(0, 0, 0, 0.13);
+      .sticky-stats .vf-stats {
+        flex: 1 1 320px;
+        margin: 0;
       }
-      .item.cdk {
-        opacity: 1;
+      .list {
+        overflow: visible;
       }
-      .overflow-hidden {
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .content:hover {
-        height: 200px;
+      rx-virtual-scroll-viewport {
+        position: relative;
       }
     `,
   ],
-  providers: [RxState],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class VirtualForScrollWindowDemoComponent
-  implements OnInit, AfterViewInit
-{
-  @ViewChild(ArrayProviderComponent)
-  arrayProvider: ArrayProviderComponent;
+export class VirtualForScrollWindowDemoComponent {
+  protected readonly exampleCode = WINDOW_CODE;
+  protected readonly itemCount = ITEM_COUNT;
+  protected readonly itemLabel = ITEM_COUNT.toLocaleString('en-US');
+  protected readonly items = makeItems(ITEM_COUNT);
+  protected readonly rowSize = rowSize;
+  protected readonly formatRange = formatRange;
+  protected readonly scrollStrategies = SCROLL_STRATEGIES;
 
-  @ViewChild(RxVirtualScrollViewportComponent)
-  virtualViewport: RxVirtualScrollViewportComponent;
-
-  @ViewChild(CdkVirtualScrollViewport)
-  cdkVirtualViewport: CdkVirtualScrollViewport;
-
-  private readonly afterViewInit$ = new ReplaySubject<void>(1);
-
-  contentCache = {};
-
-  toNumber = coerceNumberProperty;
-
-  strategy$ = new Subject<RxStrategyNames<string>>();
-  scrollStrategy$ = this.state.select('scrollStrategy');
-  rxVirtualForState$ = this.state.select();
-  components$ = new BehaviorSubject<'cdk' | 'rxa' | 'both'>('both');
-
-  showRxa$ = this.components$.pipe(
-    map((components) => components === 'rxa' || components === 'both')
+  protected readonly scrollStrategy = signal<ScrollStrategyName>('fixed');
+  protected readonly runwayItems = signal(10);
+  protected readonly runwayItemsOpposite = signal(2);
+  protected readonly renderStrategy = signal('normal');
+  protected readonly hint = computed(
+    () => STRATEGY_HINTS[this.scrollStrategy()],
   );
 
-  showCdk$ = this.components$.pipe(
-    map((components) => components === 'cdk' || components === 'both')
-  );
+  protected readonly rendered$ = new Subject<DemoItem[]>();
+  protected readonly domRows = signal(0);
+  protected readonly visibleRange = signal<ListRange>({ start: 0, end: 0 });
+  protected readonly scrolledIndex = signal(0);
 
-  cdkScrolledIndex$ = new ReplaySubject<number>(1);
-  rxaScrolledIndex$ = new ReplaySubject<number>(1);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly viewport = viewChild(RxVirtualScrollViewportComponent);
 
-  itemSize = 50;
-
-  rendered = new Subject<unknown>();
-  renderedItems$ = this.rendered.pipe(
-    map(
-      () =>
-        this.virtualViewport['elementRef'].nativeElement.querySelectorAll(
-          '.item'
-        ).length
-    )
-  );
-
-  data$ = this.state.select('data');
-
-  extractSize = (entries: ResizeObserverEntry) =>
-    entries.borderBoxSize[0].blockSize;
-
-  dynamicSize = (item) => (item.id % 2 === 0 ? 200 : 40);
-
-  randomContent = () => {
-    return new Array(Math.max(1, Math.floor(Math.random() * 25)))
-      .fill('')
-      .map(() => this.randomWord())
-      .join(' ');
-  };
-
-  randomWord = () => {
-    const words = [
-      'Apple',
-      'Banana',
-      'The',
-      'Orange',
-      'House',
-      'Boat',
-      'Lake',
-      'Car',
-      'And',
-    ];
-    return words[Math.floor(Math.random() * words.length)];
-  };
-
-  trackItem = (
-    idx: number,
-    item: TestItem & { tmpl: TemplateRef<any>; content: string }
-  ): number => item.id;
-
-  constructor(
-    public state: RxState<{
-      data: any[];
-      runwayItems: number;
-      runwayItemsOpposite: number;
-      scrollStrategy: 'fixed' | 'auto' | 'dynamic';
-    }>
-  ) {
-    state.set({
-      runwayItems: 20,
-      runwayItemsOpposite: 5,
-      scrollStrategy: 'fixed',
-      data: [],
-    });
+  constructor() {
+    // In the app shell, let the page grow and scroll instead of the content pane.
     const doc = inject(DOCUMENT);
     doc.documentElement.classList.add('window-scrolling');
-    inject(DestroyRef).onDestroy(() => {
-      doc.documentElement.classList.remove('window-scrolling');
+    inject(DestroyRef).onDestroy(() =>
+      doc.documentElement.classList.remove('window-scrolling'),
+    );
+
+    rxEffects(({ register }) => {
+      // count the DOM, not the data, once rxVirtualFor finished a render
+      register(this.rendered$, () =>
+        this.domRows.set(
+          this.host.nativeElement.querySelectorAll('.vrow').length,
+        ),
+      );
     });
   }
 
-  ngOnInit() {}
-
-  ngAfterViewInit() {
-    this.state.connect(
-      'data',
-      this.arrayProvider.array$.pipe(
-        map((values) =>
-          values.map((item) => {
-            let content = this.contentCache[item.id];
-            if (!content) {
-              content = this.randomContent();
-              this.contentCache[item.id] = content;
-            }
-            return {
-              ...item,
-              content,
-            };
-          })
-        )
-      )
-    );
-  }
-
-  scrollToIndex(index: string): void {
-    this.virtualViewport.scrollToIndex(coerceNumberProperty(index, 0));
-  }
-
-  scrollToCdkIndex(index: string): void {
-    this.cdkVirtualViewport.scrollToIndex(coerceNumberProperty(index, 0));
+  scrollTo(value: number): void {
+    const index = clampIndex(value, ITEM_COUNT);
+    if (index !== null) {
+      this.viewport()?.scrollToIndex(index);
+    }
   }
 }

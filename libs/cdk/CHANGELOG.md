@@ -1,6 +1,209 @@
+# 22.0.0 (2026-11-02)
+
+### 🚀 Features
+
+- ⚠️  **cdk,state,template,isr:** support angular 22 ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+
+### ⚠️  Breaking Changes
+
+- **cdk,state,template,isr:** support angular 22  ([#1905](https://github.com/rx-angular/rx-angular/issues/1905))
+  @rx-angular/cdk now requires @angular/core >=22.0.0.
+  * feat(state)!: support angular 22
+   BREAKING CHANGE: @rx-angular/state now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(template)!: support angular 22
+   BREAKING CHANGE: @rx-angular/template now requires @angular/core >=22.0.0 and @rx-angular/cdk ^22.0.0.
+  * feat(isr)!: support angular 22
+   BREAKING CHANGE: @rx-angular/isr now requires @angular/common, @angular/core and @angular/ssr >=22.0.0.
+  * feat(eslint-plugin): support typescript-eslint 8
+  * fix(rebundle): allow @nx/devkit 23
+  * docs: update start-here package table for v22
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
+## 21.1.1 (2026-07-21)
+
+### Documentation Changes
+
+- restructure into Diátaxis and redesign the homepage ([#1913](https://github.com/rx-angular/rx-angular/pull/1913), [#1918](https://github.com/rx-angular/rx-angular/issues/1918))
+- fix broken CI status badge URLs ([a8ac8477](https://github.com/rx-angular/rx-angular/commit/a8ac8477))
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+- Hanna Skryl @hanna-skryl
+- hanna-skryl
+- Julian Jandl @hoebbelsB
+- Kirill
+- Michael Hladky @rx-angular
+
+## 21.1.0 (2026-03-17)
+
+### 🚀 Features
+
+- **cdk:** introduce PLATFORM token ([3bfd804f](https://github.com/rx-angular/rx-angular/commit/3bfd804f))
+- **cdk:** introduce HydrationTracker utility for SSR ([f7a789cf](https://github.com/rx-angular/rx-angular/commit/f7a789cf))
+
+### ❤️ Thank You
+
+- Enea Jahollari
+
+## 21.0.1 (2026-03-05)
+
+### 🩹 Fixes
+
+- **cdk:** ability to override default strategies ([82b539dd](https://github.com/rx-angular/rx-angular/commit/82b539dd))
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
 # Changelog
 
 This file was generated using [@jscutlery/semver](https://github.com/jscutlery/semver).
+
+# [21.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@20.1.0...cdk@21.0.0) (2025-12-31)
+
+
+### Features
+
+* **cdk:** bump peerDependencies ([8d7690c](https://github.com/rx-angular/rx-angular/commit/8d7690c9f6d823e84ebb61c7be08ccfb947eecb6))
+
+
+### BREAKING CHANGES
+
+* **cdk:** bump angular peerDependencies to version 21
+
+
+
+# [20.1.0](https://github.com/rx-angular/rx-angular/compare/cdk@20.0.0...cdk@20.1.0) (2025-11-12)
+
+
+### Bug Fixes
+
+* **cdk:** preserve prototype chains in array helpers ([#1874](https://github.com/rx-angular/rx-angular/issues/1874)) ([8534203](https://github.com/rx-angular/rx-angular/commit/8534203f41e0e175c959018b07a40d1e61ffd16e))
+
+
+### Features
+
+* upgrade nx & ng dependencies ([2e48488](https://github.com/rx-angular/rx-angular/commit/2e4848804bb6efbe1ce53f061e4b2c57df161bed))
+
+
+
+# [20.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@19.1.0...cdk@20.0.0) (2025-07-14)
+
+
+### Features
+
+* **cdk:** bump peerDependency to @angular/core ^20 ([5d09b55](https://github.com/rx-angular/rx-angular/commit/5d09b55d7067eeadab8185f324a1c99c862faecd))
+
+
+### BREAKING CHANGES
+
+* **cdk:** bump ng to version 20
+
+
+
+# [19.1.0](https://github.com/rx-angular/rx-angular/compare/cdk@19.0.1...cdk@19.1.0) (2025-01-09)
+
+
+### Bug Fixes
+
+* properly include files in tsconfig ([7d26e82](https://github.com/rx-angular/rx-angular/commit/7d26e8200b0e11449e2f1273893c2644eee506da))
+
+
+### Features
+
+* **cdk:** added provideRxRenderStrategies provider function ([5c78bbf](https://github.com/rx-angular/rx-angular/commit/5c78bbfea23237e079e3334fd6393d25794d1b1b))
+* **cdk:** introduce new reconciliation algorithm & RxLiveCollection ([568d8b1](https://github.com/rx-angular/rx-angular/commit/568d8b1e2024662305c8d9783264de6cd54c267b))
+
+
+
+## [19.0.1](https://github.com/rx-angular/rx-angular/compare/cdk@19.0.0...cdk@19.0.1) (2024-12-23)
+
+
+### Bug Fixes
+
+* replace toObservableMicrotask private API with proper solution ([339b2e3](https://github.com/rx-angular/rx-angular/commit/339b2e3e69e2ed49d368f33c45fa0bdaac8820f4))
+
+
+
+# [19.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@18.0.0...cdk@19.0.0) (2024-12-05)
+
+
+### Features
+
+* **cdk:** upgrade to ng-19 ([fb1dc6a](https://github.com/rx-angular/rx-angular/commit/fb1dc6a4f45b71853dc5a2511915b763fb11f42a))
+
+
+### BREAKING CHANGES
+
+* **cdk:** bump peerDependency to angular 19
+
+
+
+# [18.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@17.1.0...cdk@18.0.0) (2024-05-31)
+
+
+### Features
+
+* **template:** set the parent flag to false by default ([e41e2f2](https://github.com/rx-angular/rx-angular/commit/e41e2f24c4d831b0800266a6af8cb9700eb62a76))
+* upgrade to ng 18 ([#1730](https://github.com/rx-angular/rx-angular/issues/1730)) ([c2b2873](https://github.com/rx-angular/rx-angular/commit/c2b2873f9f1a5bdf06a751226f65ea9149afadcf))
+
+
+### BREAKING CHANGES
+
+* bump peerDependency to @angular/core to ^18.0.0
+
+* feat: upgrade to ng 18
+
+* chore: add missing @angular/build dev dependency
+
+* chore: update CI to node 20
+* **template:** It is possible that this change breaks the integration with 3rd party libraries, that are not up to date. If you are using the @rx-angular/template directives to project content into other components which don't use the new signal queries, they might not work properly anymore.
+In order to fix this, you might want to set the parent flag to true on a global scope by providing an `RX_RENDER_STRATEGIES_CONFIG`. Another option is to set `parent: true` on a per directive basis.
+Read more about this here: https://www.rx-angular.io/docs/template/performance-issues/handling-view-and-content-queries & here: https://push-based.io/article/new-features-for-rxangular-native-signal-support-and-improved-state#the-parent-flag-gets-deprecated
+
+
+
+# [17.1.0](https://github.com/rx-angular/rx-angular/compare/cdk@17.0.1...cdk@17.1.0) (2024-05-17)
+
+
+### Features
+
+* accept subscribable on rx-let input ([#1721](https://github.com/rx-angular/rx-angular/issues/1721)) ([897a5b0](https://github.com/rx-angular/rx-angular/commit/897a5b00e4101f1ab6463f4386aa7dff876dc840))
+* **template:** deprecate parent flag ([a4592e3](https://github.com/rx-angular/rx-angular/commit/a4592e3d26df6567ff4214bc907b245068ac9436))
+
+
+
+## [17.0.1](https://github.com/rx-angular/rx-angular/compare/cdk@17.0.0...cdk@17.0.1) (2024-03-03)
+
+
+### Bug Fixes
+
+* **cdk:** use `globalThis` instead of `ɵglobal` in zone-config ([384c423](https://github.com/rx-angular/rx-angular/commit/384c423f999bf770a46d1d015506234abaad03a6)), closes [#1670](https://github.com/rx-angular/rx-angular/issues/1670)
+
+
+
+# [17.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@16.0.0...cdk@17.0.0) (2023-11-17)
+
+
+### Bug Fixes
+
+* bump ng-morph to v4.0.3 ([1766127](https://github.com/rx-angular/rx-angular/commit/1766127764326a471b11b4ad4c4f1b67dd12807a))
+
+
+### Features
+
+* bump Angular to v17 ([a814fb6](https://github.com/rx-angular/rx-angular/commit/a814fb66d396410e695e47a72e499a6d1cca213a))
+
+
+### BREAKING CHANGES
+
+* Minimum required `@angular/core` version is now `^17.0.0`
+
+
 
 # [16.0.0](https://github.com/rx-angular/rx-angular/compare/cdk@15.0.0...cdk@16.0.0) (2023-06-20)
 

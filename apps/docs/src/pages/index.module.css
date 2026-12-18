@@ -3,36 +3,138 @@
  * and scoped locally.
  */
 
-.heroBanner {
-  --ifm-hero-background-color: var(--ifm-background-color);
-
-  padding: 4rem 0;
-  text-align: center;
+.hero {
   position: relative;
   overflow: hidden;
-  color: var(--ifm-font-color-base);
+  padding: clamp(3.5rem, 8vw, 6rem) 0 clamp(2rem, 4vw, 3rem);
 }
 
-@media screen and (max-width: 996px) {
-  .heroBanner {
-    padding: 2rem;
-  }
-}
-
-.buttons {
+.heroInner {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
+}
+
+.heroLogo {
+  filter: none;
+  margin-bottom: 1.5rem;
+}
+
+.eyebrow {
+  margin: 0 0 1rem;
+  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  color: var(--rxa-accent);
+}
+
+.heroTitle {
+  margin: 0 0 1.25rem;
+  max-width: 16ch;
+  font-size: clamp(2.4rem, 6.5vw, 4.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+.accent {
+  color: var(--rxa-accent);
+}
+
+.heroSubtitle {
+  margin: 0 0 2rem;
+  max-width: 36rem;
+  font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+  line-height: 1.6;
+  color: var(--rxa-hero-subtitle);
+}
+
+.heroCtas {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
   justify-content: center;
 }
 
-.features {
-  display: flex;
-  align-items: center;
-  padding: 2rem 0;
-  width: 100%;
+.btnPrimary,
+.btnGhost {
+  padding: 0.8rem 1.4rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 1.02rem;
+  text-decoration: none;
+  transition:
+    filter 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.featureImage {
-  height: 200px;
-  width: 200px;
+/* A solid pink dark enough for white text (5.4:1) in both themes. */
+.btnPrimary {
+  color: #fff;
+  background: var(--rxa-cta);
+}
+
+.btnPrimary:hover {
+  color: #fff;
+  text-decoration: none;
+  filter: brightness(0.92);
+}
+
+.btnGhost {
+  color: var(--ifm-font-color-base);
+  border: 1px solid var(--ifm-color-emphasis-600);
+}
+
+[data-theme='dark'] .btnGhost {
+  border-color: var(--ifm-color-emphasis-300);
+}
+
+.btnGhost:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+  border-color: var(--ifm-color-emphasis-500);
+}
+
+.btnPrimary:focus-visible,
+.btnGhost:focus-visible {
+  outline: 3px solid var(--ifm-color-primary-light);
+  outline-offset: 3px;
+}
+
+/* Jumps to the building blocks, where every package has a card. */
+.heroPackages {
+  display: block;
+  margin: 2.4rem 0 0;
+  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+  font-size: 1.05rem;
+  line-height: 1.9;
+}
+
+.heroPackages a {
+  display: inline-block;
+  padding: 0.15rem 0.1rem;
+  white-space: nowrap;
+  color: var(--ifm-color-emphasis-800);
+  text-decoration: underline;
+  text-decoration-color: var(--ifm-color-emphasis-400);
+  text-underline-offset: 0.3em;
+}
+
+.heroPackages a:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration-color: var(--rxa-accent);
+}
+
+.heroPackages b {
+  margin: 0 0.3rem;
+  font-weight: 700;
+  color: var(--rxa-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btnPrimary,
+  .btnGhost {
+    transition: none;
+  }
 }

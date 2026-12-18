@@ -1,17 +1,25 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RxNotificationKind } from '@rx-angular/cdk/notifications';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
+import { RxIf } from '../if.directive';
 
-// eslint-disable-next-line @angular-eslint/component-selector
-@Component({ selector: 'test-cmp', template: '' })
+@Component({
+  selector: 'rx-test-cmp',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [RxIf],
+})
 export class TestComponent {
   booleanCondition = true;
   booleanCondition$ = new BehaviorSubject(true);
+  booleanConditionSignal = signal(true);
   nestedBooleanCondition = true;
   nestedBooleanCondition$ = new BehaviorSubject(true);
+  nestedBooleanSignal = signal(true);
   numberCondition = 1;
   numberCondition$ = new BehaviorSubject(1);
+  numberConditionSignal = signal(1);
   stringCondition = 'foo';
   renderedValue$ = new Subject();
   strategy: string;
@@ -28,7 +36,7 @@ export class TestComponent {
 }
 
 export function createTestComponent(
-  template: string
+  template: string,
 ): ComponentFixture<TestComponent> {
   return TestBed.overrideComponent(TestComponent, {
     set: { template: template },

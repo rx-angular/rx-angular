@@ -1,8 +1,6 @@
+import { coerceAllFactory } from '@rx-angular/cdk/coercing';
 import { Observable, Subject } from 'rxjs';
 import { mergeAll, share } from 'rxjs/operators';
-
-import { coerceAllFactory } from '@rx-angular/cdk/coercing';
-
 import { RxNotification } from './model';
 
 /**
@@ -18,7 +16,7 @@ export function templateTriggerHandling<T>(): {
 } {
   const hotFlattened = coerceAllFactory(
     () => new Subject<Observable<RxNotification<T> | RxNotification<T>>>(),
-    mergeAll()
+    mergeAll(),
   );
   return {
     next(templateName: Observable<RxNotification<T> | RxNotification<T>>) {
