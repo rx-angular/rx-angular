@@ -53,8 +53,17 @@ export class ISRHandler {
     config?: InvalidateConfig,
   ): Promise<Response> {
     const { token, urlsToInvalidate } = extractDataFromBody(req);
+    const secretToken = this.isrConfig.invalidateSecretToken;
 
-    if (token !== this.isrConfig.invalidateSecretToken) {
+    // No secret configured (null, the default) means on-demand invalidation is
+    // disabled. Compare strings only, so a body with `"token": null` cannot
+    // match the `null` default.
+    if (
+      typeof secretToken !== 'string' ||
+      secretToken.length === 0 ||
+      typeof token !== 'string' ||
+      token !== secretToken
+    ) {
       return res.json({
         status: 'error',
         message: 'Your secret token is wrong!!!',
