@@ -140,9 +140,14 @@ function workLoop(
     currentTask = peek(taskQueue);
   }
   let zoneChanged = false;
+  // Overdue tasks still go first, as the queue is sorted by expiration time,
+  // but they keep yielding to the browser between tasks. Running them all in
+  // one go would freeze the page until the queue is empty. Only immediate
+  // tasks, which are overdue as soon as they are scheduled, run without
+  // yielding.
   const hitDeadline = () =>
     currentTask &&
-    currentTask.expirationTime > currentTime &&
+    currentTask.priorityLevel !== PriorityLevel.ImmediatePriority &&
     (!hasTimeRemaining || shouldYieldToHost());
 
   if (!hitDeadline()) {
