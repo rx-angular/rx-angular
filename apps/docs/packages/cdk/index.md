@@ -46,7 +46,7 @@ in only what you use:
 
 | Entry point                           | What it provides                                                                                                                                                                  | Where it surfaces                         |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `@rx-angular/cdk/render-strategies`   | The render-strategy system and the `RxStrategyProvider`: concurrent, priority-based scheduling of change detection.                                                               | Template journey (rendering & scheduling) |
+| `@rx-angular/cdk/render-strategies`   | The render-strategy system, the `RxStrategyProvider` and `rxScheduleTask`: concurrent, priority-based scheduling of change detection and of any other work.                       | Template journey (rendering & scheduling) |
 | `@rx-angular/cdk/transformations`     | Pure, immutable array/object update helpers (`insert`, `remove`, `update`, `upsert`, `toDictionary`, `patch`, `setProp`, `deleteProp`, `slice`, `toggle`, …).                     | State journey (immutable updates)         |
 | `@rx-angular/cdk/coercing`            | Reactive-input coercion: turn Observables or static values into a single Observable input stream.                                                                                 | CDK reference / how-to                    |
 | `@rx-angular/cdk/notifications`       | `RxNotification`, `rxMaterialize`, and `toRx*Notification`: stream-level materialization of the reactive context (suspense / next / error / complete).                            | CDK reference                             |
@@ -60,7 +60,7 @@ in only what you use:
 
 ## Demos
 
-<DemoLinks ids={['cdk-transformations', 'cdk-coercing', 'cdk-notifications', 'cdk-strategy-provider', 'strategies-essentials']} />
+<DemoLinks ids={['cdk-transformations', 'cdk-coercing', 'cdk-notifications', 'cdk-strategy-provider', 'cdk-schedule-task', 'strategies-essentials']} />
 
 ## Where to go next
 
@@ -68,6 +68,9 @@ in only what you use:
   [Concurrent strategies reference](./reference/concurrent-strategies.md) and the
   [Concurrent rendering how-to](/docs/packages/template/how-to/concurrent-rendering) in the
   Template journey.
+- **Schedule non-urgent work**:
+  [`rxScheduleTask` reference](./reference/rx-schedule-task.md) ·
+  [How to run non-urgent work without blocking the frame](./how-to/schedule-non-urgent-work.md).
 - **Transform state immutably**:
   [Transformation helpers reference](./reference/transformations/index.md) for the pure
   array/object update functions used in the State journey.

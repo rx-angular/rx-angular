@@ -128,6 +128,7 @@ from the Template journey, even though its machinery sits in the CDK.
 - [Concurrent strategies](/docs/packages/cdk/reference/concurrent-strategies): the reference for the five concurrent priorities.
 - [Render heavy UI work without blocking the frame](/docs/packages/template/how-to/concurrent-rendering): the task-oriented how-to for scheduled rendering.
 - [`RxStrategyProvider`](/docs/packages/cdk/reference/rx-strategy-provider): the service for scheduling arbitrary work under a strategy.
+- [`rxScheduleTask`](/docs/packages/cdk/reference/rx-schedule-task): the function for scheduling a single task under a concurrent strategy.
 - `rxFor` directive: non-blocking collection rendering that consumes these strategies.
 - Virtual scrolling: large-list rendering built on the same scheduling model.
 - Tutorial **T2**: the guided introduction to rendering large lists without jank.
