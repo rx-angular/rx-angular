@@ -3,9 +3,10 @@ import { Route } from '@angular/router';
 
 export interface SpeculativeLinkConfig {
   /**
-   * Cancel a link's scheduled preload and `preResolve` calls when the link
-   * leaves the viewport before they run. Calls are always cancelled when the
-   * link is destroyed.
+   * Cancel a link's scheduled `preResolve` calls when the link leaves the
+   * viewport before they run. They are always cancelled when the link is
+   * destroyed. Chunks are preloaded only for links that are in the viewport
+   * when the preload runs, whatever this is set to.
    *
    * @default true
    */

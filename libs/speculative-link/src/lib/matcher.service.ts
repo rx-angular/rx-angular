@@ -16,11 +16,24 @@ export type RouteMatcher = (link: UrlTree) => Params | null;
 export class MatcherService {
   readonly #router = inject(Router);
 
-  /** Builds the matcher once per route: finding the route's path walks the whole config. */
+  readonly #matchers = new WeakMap<Route, RouteMatcher>();
+
+  /**
+   * Builds the matcher once per route: finding the route's path walks the whole config.
+   * The path of a route object never changes: `Router.resetConfig` copies every route.
+   */
   matcher(route: Route): RouteMatcher {
-    const { url, matcherRoutes } = findPathDetails(this.#router.config, route);
-    const routeTree = this.#router.parseUrl(url);
-    return (link) => matchRoute(routeTree, matcherRoutes, route, link);
+    let matcher = this.#matchers.get(route);
+    if (!matcher) {
+      const { url, matcherRoutes } = findPathDetails(
+        this.#router.config,
+        route,
+      );
+      const routeTree = this.#router.parseUrl(url);
+      matcher = (link) => matchRoute(routeTree, matcherRoutes, route, link);
+      this.#matchers.set(route, matcher);
+    }
+    return matcher;
   }
 }
 
@@ -75,7 +88,8 @@ function matchGroup(
     // The link's group has no segments left: continue in its primary child.
     while (index >= link.segments.length) {
       const next = link.children[PRIMARY_OUTLET];
-      if (!next) return false;
+      // The link has no segments left. A custom matcher can still match that.
+      if (!next) break;
       link = next;
       index = 0;
     }
@@ -96,6 +110,7 @@ function matchGroup(
     }
 
     const segment = link.segments[index++]?.path;
+    if (segment === undefined) return false;
     if (pattern.startsWith(':')) {
       ctx.params[pattern.slice(1)] = segment;
     } else if (pattern !== segment) {

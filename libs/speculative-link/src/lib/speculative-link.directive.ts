@@ -11,7 +11,7 @@ import {
   runInInjectionContext,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Route, Router, RouterPreloader } from '@angular/router';
+import { Route, Router } from '@angular/router';
 import { EMPTY, switchMap, tap } from 'rxjs';
 import { canSpeculate, SPECULATIVE_LINK_CONFIG } from './config';
 import {
@@ -23,8 +23,6 @@ import { SpeculativeLinkObserver } from './speculative-link-observer.service';
 
 /** Absolute URL: starts with a scheme (`https:`, `mailto:`) or is protocol-relative (`//host`). */
 const ABSOLUTE_URL = /^([a-z][a-z\d+\-.]*:|\/\/)/i;
-
-const PRELOAD = Symbol('preload');
 
 /**
  *
@@ -44,7 +42,6 @@ export class SpeculativeLink {
   readonly #ngZone = inject(NgZone);
   readonly #document = inject(DOCUMENT);
   readonly #platformId = inject(PLATFORM_ID);
-  readonly #loader = inject(RouterPreloader);
   readonly #config = inject(SPECULATIVE_LINK_CONFIG);
   public readonly element: HTMLElement = inject(ElementRef).nativeElement;
 
@@ -55,8 +52,8 @@ export class SpeculativeLink {
   readonly #preResolvers = new Map<Route, PreResolver>();
   /** Routes whose `preResolve` already ran for the current URL: it runs once per link and URL. */
   readonly #resolved = new Set<Route>();
-  /** Scheduled work that has not run yet, with its cancel function. */
-  readonly #pending = new Map<unknown, () => void>();
+  /** Scheduled `preResolve` calls that have not run yet, with their cancel function. */
+  readonly #pending = new Map<Route, () => void>();
   #inViewport = false;
 
   readonly urlTree = computed(() => {
@@ -76,13 +73,17 @@ export class SpeculativeLink {
     } catch {
       return null;
     }
-    // Also rejects other protocols and ports, and `mailto:` or `tel:` links (their origin is "null").
-    if (url.origin !== this.#document.location.origin) {
+    // The protocol check covers documents with an opaque origin (`file:`, sandboxed
+    // iframes): there the origin of a `mailto:` or `tel:` link is "null" as well.
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.origin !== this.#document.location.origin
+    ) {
       return null;
     }
-    return this.#router.parseUrl(
-      this.#location.normalize(url.pathname) + url.search + url.hash,
-    );
+    // `SpyLocation.normalize` from @angular/common/testing returns null.
+    const path = this.#location.normalize(url.pathname) ?? url.pathname;
+    return this.#router.parseUrl(path + url.search + url.hash);
   });
 
   constructor() {
@@ -114,7 +115,6 @@ export class SpeculativeLink {
 
   onEnterViewport(): void {
     this.#inViewport = true;
-    this.#schedule(PRELOAD, () => this.#loader.preload().subscribe());
     this.#preResolvers.forEach((preResolver) => this.#preResolve(preResolver));
   }
 
@@ -131,31 +131,25 @@ export class SpeculativeLink {
     if (!this.#inViewport || this.#resolved.has(route)) {
       return;
     }
-    this.#schedule(route, () => {
-      if (!canSpeculate(this.#config, route)) {
-        return;
-      }
-      this.#resolved.add(route);
-      runInInjectionContext(preResolver.injector(), () => {
-        this.#ngZone.run(() => {
-          route.data.preResolve({
-            data: route.data,
-            params: preResolver.params,
-          });
-        });
-      });
-    });
-  }
-
-  #schedule(key: unknown, task: () => void): void {
-    if (this.#pending.has(key)) {
+    if (this.#pending.has(route)) {
       return;
     }
     this.#pending.set(
-      key,
+      route,
       schedule(() => {
-        this.#pending.delete(key);
-        task();
+        this.#pending.delete(route);
+        if (!canSpeculate(this.#config, route)) {
+          return;
+        }
+        this.#resolved.add(route);
+        runInInjectionContext(preResolver.injector(), () => {
+          this.#ngZone.run(() => {
+            route.data.preResolve({
+              data: route.data,
+              params: preResolver.params,
+            });
+          });
+        });
       }),
     );
   }

@@ -105,6 +105,7 @@ export const routes: Route[] = [
 ### 4. Exclude Routes (Optional)
 
 Set `data: { preload: false }` on a route to keep it out: its chunk is not preloaded and its `preResolve` does not run.
+The flag applies to the route it is set on. Child routes of an eager route need their own `preload: false`. The lazy routes inside an excluded lazy route stay out as well, until a navigation loads that route.
 
 ```ts
 { path: 'admin', loadChildren: () => import('./admin.routes'), data: { preload: false } }
@@ -112,7 +113,7 @@ Set `data: { preload: false }` on a route to keep it out: its chunk is not prelo
 
 ## Configuration
 
-By default, nothing is preloaded or pre-resolved when the browser has Save-Data turned on or reports a 2G connection, and scheduled work for a link is cancelled when the link leaves the viewport before it runs. Override the defaults with `provideSpeculativeLinkConfig`:
+By default, nothing is preloaded or pre-resolved when the browser has Save-Data turned on or reports a 2G connection, and a link's scheduled `preResolve` calls are cancelled when the link leaves the viewport before they run. Override the defaults with `provideSpeculativeLinkConfig`:
 
 ```ts
 import { provideSpeculativeLinkConfig } from '@rx-angular/speculative-link';
@@ -121,7 +122,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(appRoutes, withSpeculativeLinkPreloading()),
     provideSpeculativeLinkConfig({
-      // Keep running preload and preResolve calls that were scheduled before the link left the viewport.
+      // Keep running preResolve calls that were scheduled before the link left the viewport.
       cancelOnViewportExit: false,
       // Decide per route whether to speculate. Replaces the Save-Data / 2G check.
       shouldSpeculate: (route) => !route.path?.startsWith('reports'),
@@ -130,10 +131,10 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-| Option                 | Default                   | Description                                                                                           |
-| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `cancelOnViewportExit` | `true`                    | Cancel a link's scheduled preload and `preResolve` calls when it leaves the viewport before they run. |
-| `shouldSpeculate`      | skips on Save-Data and 2G | Whether to preload a route and run its `preResolve`. `data: { preload: false }` always wins.          |
+| Option                 | Default                   | Description                                                                                                                                                                   |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cancelOnViewportExit` | `true`                    | Cancel a link's scheduled `preResolve` calls when it leaves the viewport before they run. Chunks are preloaded only for links that are in the viewport when the preload runs. |
+| `shouldSpeculate`      | skips on Save-Data and 2G | Whether to preload a route and run its `preResolve`. `data: { preload: false }` always wins.                                                                                  |
 
 ## Known Limitations
 

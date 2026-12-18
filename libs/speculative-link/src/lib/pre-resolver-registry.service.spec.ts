@@ -82,6 +82,17 @@ describe('PreResolverRegistry', () => {
     expect(found[0]?.injector().get(TOKEN)).toBe('lazy');
   });
 
+  it('cancels a scheduled registration when it is destroyed', async () => {
+    vi.useFakeTimers();
+    const { router } = setup(lazyRoutes(vi.fn()));
+
+    await router.navigateByUrl('/lazy');
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    TestBed.resetTestingModule();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('registers lazy routes that loaded before it was created', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter(lazyRoutes(vi.fn()))],

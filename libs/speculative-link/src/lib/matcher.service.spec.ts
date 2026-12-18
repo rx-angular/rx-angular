@@ -136,6 +136,31 @@ describe('MatcherService', () => {
     expect(match(chat, '/home')).toBeNull();
   });
 
+  it('builds the matcher of a route once', () => {
+    setup([{ path: 'about' }]);
+    const [route] = TestBed.inject(Router).config;
+    const service = TestBed.inject(MatcherService);
+
+    expect(service.matcher(route)).toBe(service.matcher(route));
+  });
+
+  it('runs custom matchers that match no segments', () => {
+    const optional: UrlMatcher = (segments) =>
+      segments.length === 0 ? { consumed: [] } : null;
+    const route: Route = { matcher: optional };
+    const match = setup([{ path: 'docs', children: [route] }]);
+
+    expect(match(route, '/docs')).toEqual({});
+    expect(match(route, '/docs/a')).toBeNull();
+  });
+
+  it('does not match a param against a missing segment', () => {
+    const event: Route = { path: 'event/:id' };
+    const match = setup([event]);
+
+    expect(match(event, '/event')).toBeNull();
+  });
+
   it('runs custom matchers on the rest of the link', () => {
     const files: UrlMatcher = (segments) =>
       segments.length >= 2 && segments[0]?.path === 'files'

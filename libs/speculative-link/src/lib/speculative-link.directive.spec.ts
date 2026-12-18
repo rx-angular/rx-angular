@@ -1,9 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { provideLocationMocks } from '@angular/common/testing';
+import { Component, PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Routes } from '@angular/router';
+import { provideRouter, RouterPreloader, Routes } from '@angular/router';
 import { provideSpeculativeLinkConfig } from './config';
 import { withSpeculativeLinkPreloading } from './provide';
 import { SpeculativeLink } from './speculative-link.directive';
+import { SpeculativeLinkObserver } from './speculative-link-observer.service';
 
 @Component({ template: '' })
 class Page {}
@@ -30,8 +32,15 @@ class FakeIntersectionObserver {
 }
 
 function setVisible(element: Element, isIntersecting: boolean) {
+  setAllVisible([element], isIntersecting);
+}
+
+/** One observer callback for several links, like a list that scrolls into view. */
+function setAllVisible(elements: Element[], isIntersecting: boolean) {
   observerCallback(
-    [{ target: element, isIntersecting } as IntersectionObserverEntry],
+    elements.map(
+      (target) => ({ target, isIntersecting }) as IntersectionObserverEntry,
+    ),
     {} as IntersectionObserver,
   );
 }
@@ -43,6 +52,16 @@ function setVisible(element: Element, isIntersecting: boolean) {
 class Host {
   readonly link = signal('/event/1');
 }
+
+@Component({
+  imports: [SpeculativeLink],
+  template: `
+    @for (id of [1, 2, 3]; track id) {
+      <a [speculativeLink]="'/event/' + id">link</a>
+    }
+  `,
+})
+class HostList {}
 
 function setup(routes: Routes, extraProviders: unknown[] = []) {
   TestBed.configureTestingModule({
@@ -176,6 +195,45 @@ describe('SpeculativeLink', () => {
     setVisible(anchor, true);
     await vi.runAllTimersAsync();
     expect(loadChildren).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs one preload pass for links that enter the viewport together', async () => {
+    const loadChildren = vi.fn(() => withPages([{ path: ':id' }]));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(
+          [{ path: 'event', loadChildren }],
+          withSpeculativeLinkPreloading(),
+        ),
+      ],
+    });
+    const preload = vi.spyOn(TestBed.inject(RouterPreloader), 'preload');
+    const fixture = TestBed.createComponent(HostList);
+    fixture.detectChanges();
+
+    setAllVisible([...fixture.nativeElement.querySelectorAll('a')], true);
+    await vi.runAllTimersAsync();
+
+    expect(preload).toHaveBeenCalledTimes(1);
+    expect(loadChildren).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on the server', () => {
+    const { directive } = setup(
+      [{ path: 'event/:id', data: { preResolve: vi.fn() } }],
+      [{ provide: PLATFORM_ID, useValue: 'server' }],
+    );
+
+    expect(directive.urlTree()).toBeNull();
+    expect(TestBed.inject(SpeculativeLinkObserver).observer).toBeNull();
+  });
+
+  it('parses absolute links with the Location mock of Angular', () => {
+    const { fixture, directive } = setup([], [provideLocationMocks()]);
+    fixture.componentInstance.link.set(`${location.origin}/a/b?x=1#top`);
+    fixture.detectChanges();
+
+    expect(directive.urlTree()?.toString()).toBe('/a/b?x=1#top');
   });
 
   it.each([

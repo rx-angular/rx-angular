@@ -1,4 +1,5 @@
 import {
+  DestroyRef,
   EnvironmentInjector,
   inject,
   Injectable,
@@ -53,6 +54,8 @@ export class PreResolverRegistry {
   constructor() {
     const router = inject(Router);
     const root = inject(EnvironmentInjector);
+    const pending = new Set<() => void>();
+    inject(DestroyRef).onDestroy(() => pending.forEach((cancel) => cancel()));
 
     // Routes that are eager or were loaded before this service was created.
     this.#register(router.config, () => root);
@@ -67,12 +70,14 @@ export class PreResolverRegistry {
       )
       .subscribe(({ route }) => {
         // The router sets `_loadedRoutes` and `_loadedInjector` only after it emits RouteConfigLoadEnd.
-        schedule(() =>
+        const cancel = schedule(() => {
+          pending.delete(cancel);
           this.#register(
             [route],
             this.#parentInjectors.get(route) ?? (() => root),
-          ),
-        );
+          );
+        });
+        pending.add(cancel);
       });
   }
 
