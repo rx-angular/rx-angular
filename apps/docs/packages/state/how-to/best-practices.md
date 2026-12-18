@@ -46,6 +46,7 @@ Create the state with `rxState()`, feed it from signal inputs, and expose a sign
 ```typescript
 import { Component, computed, input } from '@angular/core';
 import { rxState } from '@rx-angular/state';
+import { Subject } from 'rxjs';
 
 @Component({
   selector: 'app-stateful-component',
@@ -65,7 +66,7 @@ export class StatefulComponent {
 
   private readonly state = rxState<MyState>(({ set, connect }) => {
     set({ items: [], listExpanded: false, sortKey: 'name', isAsc: true });
-    connect('items', toObservable(this.items));
+    connect('items', this.items);
     connect(this.reset, () => ({ items: [], listExpanded: false }));
   });
 

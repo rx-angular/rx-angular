@@ -908,7 +908,7 @@ export class RxState<State extends object> implements Subscribable<State> {
    * Lets you create a computed signal based off multiple keys stored in RxState.
    *
    * @example
-   * const computedSignal = state.computed((s) => s.foo + s.bar);
+   * const computedSignal = state.computed((s) => s.foo() + s.bar());
    *
    * @param {(slice: SignalStateProxy<Type>) => ComputedType} fn
    * @return Signal<ComputedType>

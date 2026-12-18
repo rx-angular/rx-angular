@@ -45,6 +45,16 @@ export class MovieListComponent {
 
 `state.signal('movies')` returns a `Signal<Movie[]>` for direct template binding. If you need an `Observable` instead (for RxJS pipelines), use `state.select('movies')`.
 
+## Derive values from state
+
+Derive what the template shows with `state.computed`. Its callback receives the state as an object of signals, one per key:
+
+```ts
+readonly movieCount = this.state.computed(({ movies }) => movies().length);
+```
+
+The result is an Angular `computed()`: it's cached and re-runs only when a key it read has changed. For a derivation that needs RxJS operators, like `debounceTime`, use `state.computedFrom`. See [Signal interop](../reference/rx-state.md#signal-interop).
+
 ## Connect an async source
 
 Use `connect` to merge an external source into a state key. It accepts both `Observable` and `Signal` sources, for example an `@ngrx/store` selector:
@@ -123,11 +133,10 @@ export class MovieListComponent {
 
 ## Feed a component input into state
 
-To pull a component input into state, expose the input as a signal and connect it. Use `input()` and bridge it into an `Observable` with `toObservable`:
+`connect` accepts a signal, so an `input()` goes straight into state:
 
 ```ts
 import { Component, input } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { rxState } from '@rx-angular/state';
 
 @Component({
@@ -139,12 +148,14 @@ export class CounterComponent {
 
   private readonly state = rxState<{ count: number }>(({ set, connect }) => {
     set({ count: 0 });
-    connect('count', toObservable(this.countInput));
+    connect('count', this.countInput);
   });
 
   readonly count = this.state.signal('count');
 }
 ```
+
+The same works for `model()`, `computed()` and any other signal. The value reaches the state when Angular runs effects, so seed the key with `set` for code that reads it earlier. See [Signal interop](../reference/rx-state.md#connect).
 
 ## Update based on previous state
 
@@ -229,6 +240,6 @@ More demos:
 
 ## See also
 
-- Reference: [`rxState` (functional)](../reference/rx-state.md), the full handle surface (`set`, `connect`, `select`, `signal`, `computed`, `asReadOnly`).
+- Reference: [`rxState` (functional)](../reference/rx-state.md), the full handle surface (`signal`, `computed`, `computedFrom`, `connect`, `set`, `select`, `asReadOnly`).
 - Reference: [`RxState` configuration](../reference/rx-state-config.md), scheduler and accumulator options.
 - Concept: [Reactive state: global vs local, RxState + signals](/docs/concepts/reactive-state-global-vs-local).
