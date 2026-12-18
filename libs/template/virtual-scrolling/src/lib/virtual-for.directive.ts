@@ -82,10 +82,7 @@ declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || !!ngDevMode;
 
-/**
- * An error of the source of `rxVirtualFor`, as a value of the stream that the
- * directive shares with the scroll strategy and its render().
- */
+/** An error of the source, as a value of the shared stream. */
 class SourceError {
   constructor(readonly error: unknown) {}
 }
@@ -620,39 +617,24 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback?: Subject<U>;
 
-  /**
-   * @internal
-   * Emits when render() has stopped. It replays that, so a subscription to the
-   * source that only starts afterwards ends right away as well.
-   */
+  /** @internal Emits when render() has stopped, also to late subscribers. */
   private readonly _renderStopped$ = new ReplaySubject<void>(1);
 
   /**
    * @internal
-   * The values of the source, or its error as a `SourceError`. Shared by this
-   * directive, the scroll strategy and render(), which subscribe at different
-   * times.
-   *
-   * The error travels as a value, because the share replays a value to the
-   * subscribers that come later. An error would reset the share instead: they
-   * would subscribe to the source again, which runs it once more and can turn
-   * a failed request into a success that nobody reports.
+   * The values of the source, or its error as a `SourceError`: an error would
+   * reset the share, and late subscribers would run the source again.
    */
   private readonly source$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    // render() passes a source error to the ErrorHandler. Once it has stopped,
-    // nothing would: stop listening, so a later source error cannot get lost.
+    // nothing reports a source error once render() has stopped
     takeUntil(this._renderStopped$),
     catchError((error: unknown) => of(new SourceError(error))),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  /**
-   * @internal
-   * The values of the source, for the scroll strategy. It never errors: a
-   * source error ends it, and render() passes that error to the ErrorHandler.
-   */
+  /** @internal The values for the scroll strategy. It never errors. */
   readonly values$ = this.source$.pipe(
     filter(
       (values): values is NgIterable<T> | null | undefined =>

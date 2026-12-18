@@ -180,11 +180,8 @@ export function expectItemOffset(id: number, offset: number) {
 }
 
 /**
- * A source error has to reach the `ErrorHandler` exactly once. rxjs must not
- * report it as unhandled as well, which happens when a subscription without an
- * error callback receives it: the scroll strategies subscribe to `values$`
- * that way. Other errors, e.g. one thrown by a `trackBy` function, must still
- * be reported.
+ * A source error has to reach the `ErrorHandler` exactly once, and rxjs must
+ * not report it as unhandled as well.
  */
 export function describeSourceError(
   mountList: (
@@ -196,8 +193,7 @@ export function describeSourceError(
     beforeEach(() => {
       previousOnUnhandledError = rxjsConfig.onUnhandledError;
       rxjsConfig.onUnhandledError = cy.stub().as('unhandledError');
-      // mount() provides an ErrorHandler that rethrows. Replace it with a stub
-      // before mounting, as an error can already be reported while mounting.
+      // mount() provides an ErrorHandler that rethrows: stub it before mounting
       const errorHandler = { handleError: cy.stub().as('handleError') };
       const testBed = getTestBed();
       const configure = testBed.configureTestingModule.bind(testBed);
