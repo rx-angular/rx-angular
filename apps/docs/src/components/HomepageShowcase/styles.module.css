@@ -1754,6 +1754,60 @@
   color: var(--sc-on-accent);
 }
 
+/* ---------- Contributors strip ---------- */
+
+.people {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+}
+
+.peopleStack {
+  display: flex;
+  margin: 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+}
+
+.peopleStack li {
+  margin: 0 0 0 -10px;
+}
+
+.peopleStack img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--sc-bg);
+  border-radius: 50%;
+  background: var(--sc-sunken);
+}
+
+.peopleTitle {
+  margin: 0;
+  color: var(--sc-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* A 44 px tap target around the text link. */
+.peopleLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -0.6rem;
+  padding: 0 0.5rem;
+}
+
+/* Ten avatars fit a 390 px phone without scrolling sideways. */
+@media (max-width: 600px) {
+  .peopleStack li:nth-child(n + 11) {
+    display: none;
+  }
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 996px) {
