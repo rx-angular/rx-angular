@@ -541,6 +541,10 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
    * updates passed are rendered to the DOM.
    * The `renderCallback` is useful in situations where you rely on specific DOM
    * properties like the `height` of a table after all items got rendered.
+   * Note: the `autosize` strategy measures the rendered views after the layout
+   * of the frame they got rendered in. The `renderCallback` emits before that,
+   * the positions of the views and the size of the runway can still be based
+   * on the `tombstoneSize` by then. They are final with the next frame.
    * It is also possible to use the renderCallback in order to determine if a
    * view should be visible or not. This way developers can hide a list as
    * long as it has not finished rendering.
