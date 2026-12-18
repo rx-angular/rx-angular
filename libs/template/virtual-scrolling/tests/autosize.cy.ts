@@ -148,6 +148,7 @@ class AutoSizeCustomScrollElementTestComponent extends AutoSizeTestComponent {}
     [runwayItemsOpposite]="runwayItemsOpposite()"
     [tombstoneSize]="tombstoneSize()"
     [keepScrolledIndexOnPrepend]="keepScrolledIndexOnPrepend()"
+    [initialScrollIndex]="initialScrollIndex()"
     autosize
   >
     <div
@@ -167,7 +168,8 @@ class AutoSizeCustomScrollElementTestComponent extends AutoSizeTestComponent {}
   </rx-virtual-scroll-viewport>`,
   imports: testComponentImports,
 })
-class AutoSizeHiddenItemTestComponent extends AutoSizeTestComponent {
+class AutoSizeMeasuringTestComponent extends AutoSizeTestComponent {
+  initialScrollIndex = input(0);
   /** items rendered with `display: none`, they never get measured */
   hiddenItem = input<(item: Item) => boolean>(() => false);
 }
@@ -1769,6 +1771,81 @@ describe('measuring after layout', () => {
       });
     });
   });
+
+  describe('sizes changing without changing the content size', () => {
+    const smallRunway = {
+      ...fixedSize,
+      items: generateItems(50),
+      runwayItems: 2,
+      runwayItemsOpposite: 2,
+    };
+
+    it('updates the ranges when the first sizes are measured', () => {
+      mountAutoSize({
+        ...smallRunway,
+        // 4 * -25 for the visible items, 2 * +50 for the ones below them
+        dynamicSize: (item: Item) =>
+          item.id < 4 ? 25 : item.id < 6 ? 100 : 50,
+      }).then(() => {
+        cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+        cy.get('@visibleRange')
+          .its('lastCall.args.0')
+          .should('deep.equal', { start: 0, end: 5 });
+        cy.get('@viewRange')
+          .its('lastCall.args.0')
+          .should('deep.equal', { start: 0, end: 7 });
+      });
+    });
+
+    it('updates the ranges when rendered items change their size', () => {
+      mountAutoSize(smallRunway).then(({ fixture }) => {
+        fixture.detectChanges();
+        cy.get('[data-cy=item]').should('have.length', 6);
+        cy.get('@visibleRange')
+          .its('lastCall.args.0')
+          .should('deep.equal', { start: 0, end: 4 })
+          .then(() => {
+            // in the same frame: 4 * -25 and 2 * +50
+            for (let id = 0; id < 4; id++) {
+              itemElement(id)!.style.height = '25px';
+            }
+            for (let id = 4; id < 6; id++) {
+              itemElement(id)!.style.height = '100px';
+            }
+            cy.get('@visibleRange')
+              .its('lastCall.args.0')
+              .should('deep.equal', { start: 0, end: 5 });
+            cy.get('@viewRange')
+              .its('lastCall.args.0')
+              .should('deep.equal', { start: 0, end: 7 });
+          });
+      });
+    });
+
+    it('updates the scrolledIndex when the first visible item shrinks out of the viewport', () => {
+      mountAutoSize({
+        ...fixedSize,
+        items: generateItems(50),
+        tombstoneSize: 60,
+        dynamicSize: () => 60,
+      }).then(({ fixture }) => {
+        fixture.detectChanges();
+        const viewport = getViewportComponent(fixture);
+        cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+        // 40px into the first item
+        cy.then(() => viewport.scrollTo(40));
+        waitUntilStable(() => viewport.getScrollTop()).then(() => {
+          cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 0);
+          // in the same frame: -40 and +40, the first item ends above the
+          // viewport
+          itemElement(0)!.style.height = '20px';
+          itemElement(1)!.style.height = '100px';
+          cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 1);
+          cy.get('@visibleRange').its('lastCall.args.0.start').should('eq', 1);
+        });
+      });
+    });
+  });
 });
 
 describe('scrollToIndex and kept items that wait for measurements', () => {
@@ -1786,6 +1863,30 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
         .toArray()
         .map((element) => element.style.transform),
     ]);
+  /**
+   * expects the item to end at the bottom edge of the viewport, once it is
+   * rendered and nothing moves anymore: the estimated sizes place it there
+   * as well, before the measured ones move it
+   */
+  const expectAtBottomEdge = (
+    viewport: { getScrollTop(): number },
+    id: number,
+    containerHeight: number,
+  ) => {
+    cy.wrap(null).should(() => {
+      expect(itemElement(id), `item ${id} is rendered`).to.be.instanceOf(
+        HTMLElement,
+      );
+    });
+    settled(viewport).then(() => {
+      expect(
+        Math.round(
+          itemElement(id)!.getBoundingClientRect().bottom - runwayTop(),
+        ),
+        `item ${id} ends at the bottom edge of the viewport`,
+      ).to.eq(containerHeight);
+    });
+  };
   const fixedSize = {
     showItemDescription: false,
     containerHeight: 200,
@@ -1801,7 +1902,7 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
         runwayItems: 2,
         runwayItemsOpposite: 2,
       },
-      AutoSizeHiddenItemTestComponent,
+      AutoSizeMeasuringTestComponent,
       { hiddenItem: (item: Item) => item.id === 52 },
     ).then(({ fixture }) => {
       fixture.detectChanges();
@@ -1821,6 +1922,23 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
     });
   });
 
+  it('scrolls to the initialScrollIndex when the items are larger than estimated', () => {
+    mountAutoSize(
+      {
+        ...fixedSize,
+        containerHeight: 300,
+        dynamicSize: () => 100,
+        items: generateItems(100),
+      },
+      AutoSizeMeasuringTestComponent,
+      { initialScrollIndex: 99 },
+    ).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      expectAtBottomEdge(viewport, 99, 300);
+    });
+  });
+
   it('scrolls to the last item when a rendered item is not displayed', () => {
     mountAutoSize(
       {
@@ -1829,21 +1947,14 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
         dynamicSize: () => 100,
         items: new BehaviorSubject(generateItems(100)),
       },
-      AutoSizeHiddenItemTestComponent,
+      AutoSizeMeasuringTestComponent,
       { hiddenItem: (item: Item) => item.id === 95 },
     ).then(({ fixture }) => {
       fixture.detectChanges();
       const viewport = getViewportComponent(fixture);
       cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
       cy.then(() => viewport.scrollToIndex(99));
-      cy.wrap(null).should(() => {
-        const element = itemElement(99);
-        expect(element, 'item 99 is rendered').to.be.instanceOf(HTMLElement);
-        expect(
-          Math.round(element!.getBoundingClientRect().bottom - runwayTop()),
-          'item 99 ends at the bottom edge of the viewport',
-        ).to.eq(300);
-      });
+      expectAtBottomEdge(viewport, 99, 300);
     });
   });
 
@@ -1856,7 +1967,7 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
         trackBy: 'id',
         keepScrolledIndexOnPrepend: true,
       },
-      AutoSizeHiddenItemTestComponent,
+      AutoSizeMeasuringTestComponent,
       { hiddenItem: (item: Item) => item.id === 4 },
     ).then(({ fixture }) => {
       fixture.detectChanges();
@@ -1909,14 +2020,7 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
         // the scroll event of the first call was handled by then
         requestAnimationFrame(() => viewport.scrollToIndex(99));
       });
-      cy.wrap(null).should(() => {
-        const element = itemElement(99);
-        expect(element, 'item 99 is rendered').to.be.instanceOf(HTMLElement);
-        expect(
-          Math.round(element!.getBoundingClientRect().bottom - runwayTop()),
-          'item 99 ends at the bottom edge of the viewport',
-        ).to.eq(300);
-      });
+      expectAtBottomEdge(viewport, 99, 300);
     });
   });
 });
