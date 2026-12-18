@@ -2,31 +2,75 @@ import type { BuildOptions, OutputFile } from 'esbuild';
 import type { Plugin } from 'rolldown';
 import { pathToFileName } from '../utils/esbuild';
 
+export interface EsbuildOutputLoader {
+  plugin: Plugin;
+  /**
+   * File names of the esbuild outputs rolldown loaded. Only these are replaced
+   * by the rebundled chunks; every other output has to be kept as it is.
+   */
+  loadedFileNames: ReadonlySet<string>;
+}
+
 export function esbuildOutputLoaderPlugin(
   outputFiles: OutputFile[],
-  { absWorkingDir, sourcemap }: BuildOptions,
-): Plugin {
+  { absWorkingDir, sourcemap, publicPath }: BuildOptions,
+): EsbuildOutputLoader {
   const outputFileIndex = new Map(
     outputFiles.map((file, index) => [
       pathToFileName(absWorkingDir, file.path),
       index,
     ]),
   );
+  const loadedFileNames = new Set<string>();
 
   return {
-    name: 'rebundle-esbuild-output-loader',
-    resolveId: (id) => id.split('/').at(-1),
-    load(id) {
-      if (sourcemap) {
-        return {
-          code: getCode(outputFiles, outputFileIndex, id),
-          map: getCode(outputFiles, outputFileIndex, `${id}.map`),
-        };
-      }
+    loadedFileNames,
+    plugin: {
+      name: 'rebundle-esbuild-output-loader',
+      resolveId(source) {
+        const fileName = toOutputFileName(source, publicPath);
 
-      return getCode(outputFiles, outputFileIndex, id);
+        if (outputFileIndex.has(fileName)) {
+          return fileName;
+        }
+
+        // Anything that is not an esbuild output was left external by esbuild
+        // (e.g. Angular's `externalDependencies`) and has to stay external.
+        return { id: source, external: true };
+      },
+      load(id) {
+        loadedFileNames.add(id);
+
+        if (sourcemap) {
+          return {
+            code: getCode(outputFiles, outputFileIndex, id),
+            map: getCode(outputFiles, outputFileIndex, `${id}.map`),
+          };
+        }
+
+        return getCode(outputFiles, outputFileIndex, id);
+      },
     },
   };
+}
+
+/**
+ * esbuild references its own chunks with relative specifiers
+ * (`./chunk-ABCDEFGH.js`), or prefixed with the `publicPath` if one is set
+ * (Angular's `deployUrl`). Every other specifier is matched as it is, so that
+ * an external package whose last path segment equals a chunk name stays
+ * external.
+ */
+function toOutputFileName(
+  source: string,
+  publicPath: BuildOptions['publicPath'],
+): string {
+  const isChunkReference =
+    source.startsWith('./') ||
+    source.startsWith('../') ||
+    (!!publicPath && source.startsWith(publicPath));
+
+  return isChunkReference ? (source.split('/').at(-1) ?? source) : source;
 }
 
 function getCode(

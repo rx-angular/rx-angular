@@ -13,6 +13,11 @@ export function rolldownOutputsToEsbuildOutputs(
   const newMetafileOutputs: Metafile['outputs'] = {};
   const newOutputFiles: OutputFile[] = [];
   const outputsByFilename = createOutputsByFilename(outputs);
+  const chunkFileNames = new Set(
+    rolldownOutput
+      .filter((output) => output.type === 'chunk')
+      .map((output) => output.fileName),
+  );
 
   for (const output of rolldownOutput) {
     if (output.type !== 'chunk') {
@@ -28,7 +33,11 @@ export function rolldownOutputsToEsbuildOutputs(
     newOutputFiles.push(file);
     newMetafileOutputs[output.fileName] = {
       bytes: file.contents.length,
-      imports: mergeImports(output.imports, output.dynamicImports),
+      imports: mergeImports(
+        output.imports,
+        output.dynamicImports,
+        chunkFileNames,
+      ),
       inputs: mergeInputs(
         output.moduleIds.map((moduleId) =>
           getInputsForModule(moduleId, outputs, outputsByFilename),
@@ -88,22 +97,22 @@ function getOutputForModule(
   return outputs[moduleId] ?? outputsByFilename.get(basename(moduleId));
 }
 
+type OutputImport = Metafile['outputs'][string]['imports'][number];
+
 function mergeImports(
   imports: OutputChunk['imports'],
   dynamicImports: OutputChunk['dynamicImports'],
-): Metafile['outputs'][string]['imports'] {
+  chunkFileNames: ReadonlySet<string>,
+): OutputImport[] {
+  // Imports that do not point to an emitted chunk are external. Angular reads
+  // the `external` flag to keep them out of its initial file analysis.
+  const toImport = (path: string, kind: OutputImport['kind']): OutputImport =>
+    chunkFileNames.has(path) ? { path, kind } : { path, kind, external: true };
+
   return [
-    imports.map((path): Metafile['outputs'][string]['imports'][number] => ({
-      path,
-      kind: 'import-statement',
-    })),
-    dynamicImports.map(
-      (path): Metafile['outputs'][string]['imports'][number] => ({
-        path,
-        kind: 'dynamic-import',
-      }),
-    ),
-  ].flat();
+    ...imports.map((path) => toImport(path, 'import-statement')),
+    ...dynamicImports.map((path) => toImport(path, 'dynamic-import')),
+  ];
 }
 
 function mergeInputs(
