@@ -42,8 +42,9 @@ const currentSidebar = (content, sidebarId) => {
 };
 
 /**
- * One sidebar for the whole site: Start here, Learn, Concepts, Demos, then
- * every package with its full tree. The blog is linked from the footer only.
+ * One sidebar for the whole site: Start here, every package with its full
+ * tree, then Learn, Concepts and Demos. The blog is linked from the footer
+ * only.
  * Each package's own sidebar is a
  * separate docs instance, so this plugin joins them after all content is
  * loaded and hands the tree to the theme as global data. The theme swaps in the
@@ -78,6 +79,9 @@ module.exports = function siteNavigationPlugin() {
       actions.setGlobalData({
         items: [
           ...currentSidebar(general, 'startHere'),
+          sectionTitle('Packages'),
+          ...packages,
+          sectionTitle('Guides'),
           ...currentSidebar(general, 'learn'),
           ...currentSidebar(general, 'concepts'),
           {
@@ -87,8 +91,6 @@ module.exports = function siteNavigationPlugin() {
             label: 'Demos',
             href: 'pathname:///demos/',
           },
-          sectionTitle('Packages'),
-          ...packages,
         ],
       });
     },
