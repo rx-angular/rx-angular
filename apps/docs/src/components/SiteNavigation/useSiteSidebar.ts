@@ -1,10 +1,28 @@
-import type { PropSidebar } from '@docusaurus/plugin-content-docs';
+import type {
+  PropSidebar,
+  PropSidebarItem,
+} from '@docusaurus/plugin-content-docs';
 import { usePluginData } from '@docusaurus/useGlobalData';
 import { useMemo } from 'react';
 
 interface SiteNavigationData {
   items: PropSidebar;
 }
+
+/**
+ * A menu that opens onto a single page is one click too many: show that page
+ * as a plain link in its place.
+ */
+const flattenSinglePageCategories = (items: PropSidebar): PropSidebar =>
+  items.map((item): PropSidebarItem => {
+    if (item.type !== 'category') {
+      return item;
+    }
+    const children = flattenSinglePageCategories(item.items);
+    return children.length === 1 && children[0].type === 'link'
+      ? children[0]
+      : { ...item, items: children };
+  });
 
 /**
  * The site-wide sidebar built by the `site-navigation` plugin. Pass the id of
@@ -17,13 +35,15 @@ export function useSiteSidebar(
 ): PropSidebar {
   const { items } = usePluginData('site-navigation') as SiteNavigationData;
   return useMemo(() => {
-    if (!packageId || !packageSidebar) {
-      return items;
-    }
-    return items.map((item) =>
-      item.type === 'category' && item.customProps?.packageId === packageId
-        ? { ...item, items: packageSidebar }
-        : item,
-    );
+    const sidebar =
+      packageId && packageSidebar
+        ? items.map((item) =>
+            item.type === 'category' &&
+            item.customProps?.packageId === packageId
+              ? { ...item, items: packageSidebar }
+              : item,
+          )
+        : items;
+    return flattenSinglePageCategories(sidebar);
   }, [items, packageId, packageSidebar]);
 }
