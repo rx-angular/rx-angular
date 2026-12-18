@@ -127,7 +127,8 @@
       }
     },
     "version": {
-      "conventionalCommits": true
+      "conventionalCommits": true,
+      "preserveMatchingDependencyRanges": false
     },
     "releaseTag": {
       "pattern": "{projectName}@{version}",
