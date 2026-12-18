@@ -1,6 +1,7 @@
 import Link from '@docusaurus/Link';
 import React, { useEffect, useRef, useState } from 'react';
 import BuildingBlocks from './BuildingBlocks';
+import ContributorsStrip from './ContributorsStrip';
 import FrameBudget from './FrameBudget';
 import PriorityLanes from './PriorityLanes';
 import styles from './styles.module.css';
@@ -165,6 +166,8 @@ export default function HomepageShowcase(): React.JSX.Element {
             </Link>
           </div>
         </section>
+
+        <ContributorsStrip />
       </div>
     </section>
   );
