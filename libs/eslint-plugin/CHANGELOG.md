@@ -1,3 +1,7 @@
+## 3.1.1 (2026-12-18)
+
+This was a version bump only for eslint-plugin to align it with other projects, there were no code changes.
+
 ## 3.1.0 (2026-11-02)
 
 ### 🚀 Features
