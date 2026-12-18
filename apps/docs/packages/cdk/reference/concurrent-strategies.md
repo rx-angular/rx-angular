@@ -85,7 +85,7 @@ main-thread blocking, the relevant APIs are:
   to the paint cycle, so it can yield multiple times per frame.
 - **`postTask`** (`scheduler.postTask`): the native browser task scheduler with
   built-in priorities (`user-blocking`/`user-visible`/`background`), shipped in
-  Chrome 115. It maps closely onto the priority model these strategies expose.
+  Chrome 94 and Firefox 142, not in Safari. It maps closely onto the priority model these strategies expose.
 - **`scheduler.yield`**: the native way to yield to the main thread mid-task and
   resume afterwards, letting pending input be processed. It is the modern
   replacement for the older `isInputPending` check; the scheduler's own
@@ -96,6 +96,32 @@ main-thread blocking, the relevant APIs are:
   (Node.js / old IE) where it is available.
 - **`setTimeout`**: the portable fallback used when neither `setImmediate` nor
   `MessageChannel` is available.
+
+### Opt in to `scheduler.postTask`
+
+By default the scheduler continues its work loop with a `MessageChannel` message.
+With `usePostTask`, it continues the loop in a native `scheduler.postTask()` task
+instead, where the browser supports it (Chromium, Firefox), and keeps
+`MessageChannel` elsewhere (Safari, server rendering):
+
+```ts
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideRxRenderStrategies({ usePostTask: true })],
+};
+```
+
+The loop does not change: it still runs queued work until the frame budget is
+used, then yields. Each continuation gets the priority of the most urgent queued
+work: `immediate` and `userBlocking` run as `user-blocking`, `normal` as
+`user-visible`, `low` and `idle` as `background`. So while other scripts on the
+page split their own work into tasks, `userBlocking` renders go first and
+`low`/`idle` renders wait for them.
+
+The setting applies to the whole page, because all apps on a page share one
+scheduler. Once an app turns it on, a provider with the default configuration,
+for example one in a component, does not turn it off.
 
 `postTask` and `scheduler.yield` are the direction browsers have converged on for
 priority-aware, interruptible scheduling, the same problem space these strategies

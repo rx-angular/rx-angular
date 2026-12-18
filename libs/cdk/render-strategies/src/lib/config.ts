@@ -12,6 +12,15 @@ export interface RxRenderStrategiesConfig<T extends string> {
   customStrategies?: RxCustomStrategyCredentials<T>;
   patchZone?: boolean;
   /**
+   * Lets the concurrent strategies continue their work loop in native
+   * `scheduler.postTask()` tasks, with the priority of the queued work, where
+   * the browser supports it. Elsewhere (Safari, server rendering) they keep
+   * using `MessageChannel`. Off by default.
+   *
+   * It applies to the whole page: the scheduler is shared by every app.
+   */
+  usePostTask?: boolean;
+  /**
    *  @deprecated This flag will be dropped soon, as it is no longer required when using signal based view & content queries
    */
   parent?: boolean;
@@ -30,6 +39,7 @@ export const RX_RENDER_STRATEGIES_DEFAULTS: Required<
     ...RX_CONCURRENT_STRATEGIES,
   },
   patchZone: true,
+  usePostTask: false,
   parent: false,
 } as const;
 
