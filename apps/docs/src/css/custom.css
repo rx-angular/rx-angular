@@ -87,3 +87,20 @@ img[src$='img/logo.svg'] {
   --ifm-footer-title-color: var(--ifm-font-color-base);
   border-top: 1px solid var(--ifm-color-emphasis-200);
 }
+
+/* Section titles in the site-wide sidebar (plugins/site-navigation.js). */
+.site-nav__section-title {
+  margin-top: 0.75rem;
+  padding: 0.75rem var(--ifm-menu-link-padding-horizontal) 0.25rem !important;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Phone menu: the navbar items (version, GitHub) under the sidebar. */
+.site-nav__navbar-items {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
