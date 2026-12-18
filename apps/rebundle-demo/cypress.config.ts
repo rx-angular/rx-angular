@@ -8,7 +8,7 @@ export default defineConfig({
         default: 'npx nx run rebundle-demo:serve:production',
         production: 'npx nx run rebundle-demo:serve:production',
       },
-      cypressDir: 'src',
+      cypressDir: 'cypress',
     }),
     baseUrl: 'http://localhost:4201',
   },

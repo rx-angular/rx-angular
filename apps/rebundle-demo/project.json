@@ -83,6 +83,9 @@
         "staticFilePath": "dist/apps/rebundle-demo/browser",
         "spa": true
       }
+    },
+    "e2e": {
+      "dependsOn": ["^build"]
     }
   }
 }
