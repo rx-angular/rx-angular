@@ -443,6 +443,9 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private values: U | undefined | null = null;
 
+  /** @internal shared by the contexts of all views */
+  private readonly getValues = () => this.values;
+
   /** @internal */
   private readonly strategy$ = this.strategyInput$.pipe(coerceDistinctWith());
 
@@ -488,7 +491,12 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
     item: T,
     computedContext: RxListViewComputedContext,
   ): RxForViewContext<T, U> {
-    return new RxForViewContext<T, U>(item, this.values, computedContext);
+    return new RxForViewContext<T, U>(
+      item,
+      this.values,
+      computedContext,
+      this.getValues,
+    );
   }
 
   /** @internal */
@@ -497,8 +505,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
     view: EmbeddedViewRef<RxForViewContext<T>>,
     computedContext: RxListViewComputedContext,
   ): void {
+    // `rxForOf` reads the current values, it doesn't have to be set for each view
     view.context.updateContext(computedContext);
-    view.context.rxForOf = this.values;
     view.context.$implicit = item;
   }
 

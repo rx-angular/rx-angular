@@ -20,6 +20,8 @@ export interface RxListViewContext<
 export const CONTEXT_READS_INDEX = 1;
 /** @internal the template read `count` or a value derived from it */
 export const CONTEXT_READS_COUNT = 2;
+/** @internal the template read the collection the view is part of */
+export const CONTEXT_READS_COLLECTION = 4;
 
 const computeFirst = ({ count, index }) => index === 0;
 const computeLast = ({ count, index }) => index === count - 1;
@@ -42,8 +44,8 @@ export class RxDefaultListViewContext<
   });
   /**
    * @internal
-   * Which computed values the view read (`CONTEXT_READS_*` flags). A view that never read `index`
-   * or `count` doesn't need change detection when only those change.
+   * What the view read (`CONTEXT_READS_*` flags). A view that never read `index`, `count` or the
+   * collection doesn't need change detection when only those change.
    */
   _reads = 0;
 
@@ -137,6 +139,15 @@ export class RxDefaultListViewContext<
     if (customProps) {
       this.updateContext(customProps);
     }
+  }
+
+  /**
+   * @internal
+   * To be called by a context that exposes the collection, whenever it is read. Other than `count`,
+   * the collection also changes when the number of items stays the same.
+   */
+  _markCollectionRead(): void {
+    this._reads |= CONTEXT_READS_COLLECTION;
   }
 
   /** @internal index and count, without marking them as read */

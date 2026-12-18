@@ -1,30 +1,36 @@
 import { NgIterable } from '@angular/core';
 import { RxDefaultListViewContext } from '@rx-angular/cdk/template';
 
-/** same flag as `CONTEXT_READS_COUNT`: the collection changes whenever the count does */
-const READS_COLLECTION = 2;
-
 export class RxForViewContext<
   T,
   U extends NgIterable<T> = NgIterable<T>,
   K = keyof T,
 > extends RxDefaultListViewContext<T, U, K> {
-  private _rxForOf: U;
+  private _rxForOf: U | undefined;
 
   get rxForOf(): U {
-    this._reads |= READS_COLLECTION;
-    return this._rxForOf;
+    this._markCollectionRead();
+    return this._collection ? this._collection() : this._rxForOf;
   }
   set rxForOf(rxForOf: U) {
+    // a collection that is set for this view only wins over the shared one
+    this._collection = undefined;
     this._rxForOf = rxForOf;
   }
 
+  /**
+   * @param collection reads the current collection of the `rxFor`. It is shared by all its views,
+   *     so `rxForOf` is up to date in every view without updating each of them.
+   */
   constructor(
     item: T,
     rxForOf: U,
     customProps?: { count: number; index: number },
+    private _collection?: () => U,
   ) {
     super(item, customProps);
-    this._rxForOf = rxForOf;
+    if (!_collection) {
+      this._rxForOf = rxForOf;
+    }
   }
 }

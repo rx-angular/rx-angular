@@ -176,7 +176,9 @@ show views detached before re-attach.
 Views whose template never read `index`, `count`, `first`, `last`, `even`, `odd`
 (or their `$` observables) don't run change detection when only those values change,
 e.g. for every view after an insert. Their context is still updated, so a template
-part reading them later shows the right value.
+part reading them later shows the right value. The same goes for the collection
+(`let all = rxForOf`): a view that read it is rendered with every change of the
+list, all other views get the current collection when they read it.
 
 ```typescript
 import { provideExperimentalRxForReconciliation } from '@rx-angular/template/for';

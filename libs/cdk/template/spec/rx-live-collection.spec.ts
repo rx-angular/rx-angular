@@ -78,7 +78,11 @@ function strategyProvider(deferred = false) {
   };
 }
 
-function setup(items: unknown[], deferred = false) {
+function setup(
+  items: unknown[],
+  deferred = false,
+  errorHandler?: { handleError: (e: unknown) => void },
+) {
   const vcr = new FakeViewContainer();
   vcr.views = items.map((item, index) =>
     fakeView(
@@ -95,19 +99,24 @@ function setup(items: unknown[], deferred = false) {
       view.context.updateContext(ctx);
       view.context.$implicit = item;
     },
+    errorHandler,
   );
   let subscription: Subscription | undefined;
+  let last: unknown[] | undefined;
+  let emissions = 0;
   const render = (next: unknown[], indexIndependent = true) => {
     live.reset();
     reconcile(live, next, (_, v: any) => v?.id ?? v, indexIndependent);
-    live.updateIndexes();
-    subscription = live.flushQueue('test').subscribe();
+    live.updateIndexes(next !== last);
+    last = next;
+    subscription = live.flushQueue('test').subscribe(() => emissions++);
   };
   return {
     vcr,
     live,
     strategies,
     render,
+    emissions: () => emissions,
     cancel: () => subscription?.unsubscribe(),
     rendered: () => vcr.views.map((v) => v.context.$implicit),
     contexts: () => vcr.views.map((v) => v.context._peek()),
@@ -211,9 +220,94 @@ describe('RxLiveCollection', () => {
     next[50] = { id: 50 };
     const { vcr, render, strategies } = setup(items);
     vcr.views.forEach((v) => v.context.index);
+    // the collection knows the count only after a render
+    render(items);
+    expect(strategies.tasks()).toBe(0);
+    const peeks = vcr.views.map((v) => vi.spyOn(v.context, '_peek'));
     render(next);
     expect(strategies.tasks()).toBe(1);
     expect(vcr.views[50].context.$implicit).toBe(next[50]);
+    expect(peeks.filter((peek) => peek.mock.calls.length > 0).length).toBe(1);
+    expect(peeks[50]).toHaveBeenCalled();
+  });
+
+  it('should render the views that read the collection whenever it changes', () => {
+    const items = range(10);
+    const { vcr, render, strategies } = setup(items);
+    render(items);
+    const reader = vcr.views[3];
+    reader.context._markCollectionRead();
+
+    // a value changes, the number of items doesn't
+    let next = items.slice();
+    next[7] = { id: 7 };
+    render(next);
+    expect(strategies.tasks()).toBe(2);
+    expect(reader.detectChanges).toHaveBeenCalledTimes(1);
+    expect(vcr.views[7].detectChanges).toHaveBeenCalledTimes(1);
+
+    // another collection with the same items
+    render(next.slice());
+    expect(strategies.tasks()).toBe(3);
+    expect(reader.detectChanges).toHaveBeenCalledTimes(2);
+
+    // the same collection again: nothing to do
+    next = next.slice();
+    render(next);
+    render(next);
+    expect(reader.detectChanges).toHaveBeenCalledTimes(3);
+
+    // other items swap, the index of the reader doesn't change
+    const swapped = next.slice();
+    [swapped[0], swapped[9]] = [swapped[9], swapped[0]];
+    render(swapped);
+    expect(reader.detectChanges).toHaveBeenCalledTimes(4);
+
+    // the same collection, changed in place
+    swapped.push({ id: 10 });
+    render(swapped);
+    expect(reader.detectChanges).toHaveBeenCalledTimes(5);
+  });
+
+  it('should emit when there is nothing to render', () => {
+    const items = range(3);
+    const { render, emissions, strategies } = setup(items);
+    render(items);
+    render(items);
+    expect(strategies.tasks()).toBe(0);
+    expect(emissions()).toBe(2);
+  });
+
+  it('should render a view again whose render failed', () => {
+    const items = range(5);
+    const errorHandler = { handleError: vi.fn() };
+    const { vcr, render, rendered, contexts } = setup(
+      items,
+      false,
+      errorHandler,
+    );
+    render(items);
+    const error = new Error('render');
+    const failing = vcr.views[2];
+    failing.detectChanges.mockImplementationOnce(() => {
+      throw error;
+    });
+    const next = items.map((item) => ({ ...item }));
+    render(next);
+    expect(errorHandler.handleError).toHaveBeenCalledTimes(1);
+    expect(errorHandler.handleError).toHaveBeenCalledWith(error);
+    // the other views were rendered
+    expect(rendered()).toEqual(next);
+    expect(failing.detectChanges).toHaveBeenCalledTimes(1);
+
+    // nothing changed for the view, but it wasn't rendered yet
+    render(next);
+    expect(failing.detectChanges).toHaveBeenCalledTimes(2);
+    render(next);
+    expect(failing.detectChanges).toHaveBeenCalledTimes(2);
+    expect(contexts()).toEqual(
+      next.map((_, index) => ({ index, count: next.length })),
+    );
   });
 
   it('should update indices that a cancelled render left behind', () => {
@@ -241,9 +335,27 @@ describe('RxLiveCollection', () => {
     render([...items.slice(1), items[0]]);
     strategies.runOne();
     expect(vcr.views).not.toContain(moved);
+    // also the last thing that happens when the list is destroyed in between
     cancel();
+    expect(moved.destroy).toHaveBeenCalledTimes(1);
     render(items.slice(1));
     expect(moved.destroy).toHaveBeenCalledTimes(1);
     expect(rendered()).toEqual(items.slice(1));
+  });
+
+  it('should report a render and a host update after a cancelled render removed a view', () => {
+    const items = range(5);
+    const { render, cancel, strategies, live, emissions } = setup(items, true);
+    // first item moves to the end: detach (task 1) + attach (task 2)
+    render([...items.slice(1), items[0]]);
+    strategies.runOne();
+    cancel();
+    // the remaining views are what the next value asks for: no work left
+    render(items.slice(1));
+    expect(live.needHostUpdate).toBe(true);
+    expect(emissions()).toBe(1);
+    // the host got to know
+    render(items.slice(1));
+    expect(live.needHostUpdate).toBe(false);
   });
 });

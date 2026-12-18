@@ -12,9 +12,10 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import { combineLatest, Observable, of } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { catchError, finalize, tap } from 'rxjs/operators';
 import { LiveCollection } from './list-reconciliation';
 import {
+  CONTEXT_READS_COLLECTION,
   CONTEXT_READS_COUNT,
   CONTEXT_READS_INDEX,
   RxDefaultListViewContext,
@@ -60,11 +61,15 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
   private count = 0;
   /** the last flush completed: all contexts carry their index and count */
   private settled = true;
+  /** the views that read the collection have to be rendered */
+  private collectionChanged = true;
   /**
-   * Views detached by an executed task that were not re-attached yet. If a flush is cancelled
-   * in between, nobody else references them anymore.
+   * Views detached by an executed task that were not re-attached yet. If a flush ends in between
+   * (cancelled, or the collection is destroyed), nobody else references them anymore.
    */
   private detachedViews = new Set<View<T>>();
+  /** views whose render failed, they are rendered again with the next value */
+  private failedViews = new WeakSet<View<T>>();
 
   constructor(
     private viewContainer: ViewContainerRef,
@@ -98,7 +103,7 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
         try {
           op.run();
           if (op.finalize) {
-            this.finalize(op.view);
+            this.finalizeView(op.view);
           }
         } finally {
           rendererFactory?.end?.();
@@ -106,7 +111,7 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
       });
     }
     for (const view of this.updates) {
-      work.push(() => this.finalize(view));
+      work.push(() => this.finalizeView(view));
     }
     const errorHandler = this.errorHandler;
     let failed = false;
@@ -125,14 +130,23 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
           )
         : o$;
     this.settled = false;
-    return combineLatest(
-      work.map((w) =>
-        onStrategy(null, this.strategyProvider.strategies[strategy], w, {
-          ngZone,
-        }).pipe(handleError),
-      ),
+    const work$: Observable<unknown> =
+      work.length > 0
+        ? combineLatest(
+            work.map((w) =>
+              onStrategy(null, this.strategyProvider.strategies[strategy], w, {
+                ngZone,
+              }).pipe(handleError),
+            ),
+          )
+        : // `combineLatest([])` completes without a value: nothing would report the render
+          of(null);
+    return work$.pipe(
       // after a failed task the contexts may not carry their index and count
-    ).pipe(tap({ complete: () => (this.settled = !failed) }));
+      tap({ complete: () => (this.settled = !failed) }),
+      // also when cancelled or destroyed in between
+      finalize(() => this.destroyDetachedViews()),
+    );
   }
 
   override get length(): number {
@@ -159,8 +173,8 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
           { index },
         );
       } else {
-        this.detachedViews.delete(view);
         this.viewContainer.insert(view, index);
+        this.detachedViews.delete(view);
       }
     });
   }
@@ -200,11 +214,6 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
   }
 
   reset() {
-    // a cancelled flush can leave views detached that nobody references anymore
-    for (const view of this.detachedViews) {
-      view.destroy();
-    }
-    this.detachedViews.clear();
     this._virtualViews = [];
     this.ops = [];
     this.states.clear();
@@ -212,26 +221,47 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
     for (let i = 0; i < this.viewContainer.length; i++) {
       this._virtualViews[i] = this.viewContainer.get(i) as View<T>;
     }
-    this._needHostUpdate = false;
+    // the host didn't get to know what a flush changed that didn't complete
+    this._needHostUpdate = this._needHostUpdate && !this.settled;
   }
 
   /**
    * Called after `reconcile`: determines the final index of each view and which views need a
    * render task. Views whose index/count changed, but whose template doesn't read them, get their
    * context updated right away, without change detection.
+   *
+   * @param collectionChanged `false` when the reconciled collection is the same object as the
+   *     last time. Views that read the collection are then only rendered when the reconciliation
+   *     found a change.
    */
-  updateIndexes() {
+  updateIndexes(collectionChanged = true) {
     const prevCount = this.count;
     const count = (this.count = this._virtualViews.length);
     if (this.ops.length === 0 && count === prevCount && this.settled) {
       // nothing moved and all contexts are up to date: only values changed
       for (const [view, state] of this.states) {
-        if (!Object.is(view.context.$implicit, state.value)) {
+        if (Object.is(view.context.$implicit, state.value)) {
+          this.states.delete(view);
+        } else {
           this.updates.push(view);
+        }
+      }
+      this.collectionChanged = collectionChanged || this.updates.length > 0;
+      if (this.collectionChanged) {
+        for (let i = 0; i < count; i++) {
+          const view = this._virtualViews[i];
+          if (
+            (view.context._reads & CONTEXT_READS_COLLECTION) !== 0 &&
+            !this.states.has(view)
+          ) {
+            this.getState(view).index = i;
+            this.updates.push(view);
+          }
         }
       }
       return;
     }
+    this.collectionChanged = true;
     for (let i = 0; i < count; i++) {
       const view = this._virtualViews[i];
       const state = this.states.get(view);
@@ -247,7 +277,11 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
         state?.hasValue === true && !Object.is(context.$implicit, state.value);
       const indexChanged = current.index !== i;
       const countChanged = current.count !== count;
-      if (valueChanged || needsRender(context, indexChanged, countChanged)) {
+      if (
+        valueChanged ||
+        this.failedViews.has(view) ||
+        needsRender(context, indexChanged, countChanged, true)
+      ) {
         this.getState(view).index = i;
         this.updates.push(view);
       } else if (indexChanged || countChanged) {
@@ -257,10 +291,10 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
     }
   }
 
-  private finalize(view: View<T>) {
+  private finalizeView(view: View<T>) {
     const state = this.states.get(view)!;
     if (state.created) {
-      state.created.detectChanges();
+      this.detectChanges(state.created);
       return;
     }
     const context = view.context;
@@ -270,14 +304,30 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
     const indexChanged = current.index !== state.index;
     const countChanged = current.count !== this.count;
     const render =
-      valueChanged || needsRender(context, indexChanged, countChanged);
+      valueChanged ||
+      this.failedViews.has(view) ||
+      needsRender(context, indexChanged, countChanged, this.collectionChanged);
     const computedContext = { index: state.index, count: this.count };
     if (render) {
       this.updateViewContext(value, view, computedContext);
-      view.detectChanges();
+      this.detectChanges(view);
     } else if (indexChanged || countChanged) {
       context.updateContext(computedContext);
     }
+  }
+
+  private detectChanges(view: View<T>) {
+    // stays marked if the render throws
+    this.failedViews.add(view);
+    view.detectChanges();
+    this.failedViews.delete(view);
+  }
+
+  private destroyDetachedViews() {
+    for (const view of this.detachedViews) {
+      view.destroy();
+    }
+    this.detachedViews.clear();
   }
 
   private pushOp(view: View<T>, run: () => void): Op<T> {
@@ -297,17 +347,22 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
   }
 }
 
-/** Only views whose template read `index` / `count` (or values derived from them) need a render. */
+/**
+ * Only views whose template read `index`, `count` (or values derived from them) or the collection
+ * need a render when those change.
+ */
 function needsRender(
   context: RxDefaultListViewContext<unknown>,
   indexChanged: boolean,
   countChanged: boolean,
+  collectionChanged: boolean,
 ): boolean {
   // contexts not extending RxDefaultListViewContext don't track reads
   const reads = context._reads ?? CONTEXT_READS_INDEX | CONTEXT_READS_COUNT;
   return (
     (indexChanged && (reads & CONTEXT_READS_INDEX) !== 0) ||
-    (countChanged && (reads & CONTEXT_READS_COUNT) !== 0)
+    (countChanged && (reads & CONTEXT_READS_COUNT) !== 0) ||
+    (collectionChanged && (reads & CONTEXT_READS_COLLECTION) !== 0)
   );
 }
 

@@ -43,6 +43,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
           updateViewContext,
           errorHandler,
         );
+        let lastIterable: U | undefined;
         return combineLatest([
           values$,
           strategy$.pipe(startWith(strategyProvider.primaryStrategy)),
@@ -66,7 +67,8 @@ export function provideExperimentalRxForReconciliation(): Provider {
               trackBy,
               trackByIsIndexIndependent,
             );
-            liveCollection.updateIndexes();
+            liveCollection.updateIndexes(iterable !== lastIterable);
+            lastIterable = iterable;
             return <Observable<U>>liveCollection.flushQueue(strategy).pipe(
               (o$) =>
                 parent && liveCollection.needHostUpdate

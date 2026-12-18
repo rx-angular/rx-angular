@@ -89,6 +89,58 @@ describe('rxFor with observables', () => {
       detectChangesAndExpectText('1;2;');
     }));
 
+    it('should provide the current collection to a view that reads it later', waitForAsync(() => {
+      fixture = createTestComponent(
+        `<div><span *rxFor="let item of itemsHot$ as collection">{{item}}<b *ngIf="value">/{{collection.join()}}</b>;</span></div>`,
+      );
+      detectChangesAndExpectText('1;2;');
+      // the first view doesn't change
+      getComponent().itemsHot$.next([1, 3]);
+      expectText('1;3;');
+      getComponent().itemsHot$.next([1, 3, 4]);
+      expectText('1;3;4;');
+      getComponent().value = true;
+      detectChangesAndExpectText('1/1,3,4;3/1,3,4;4/1,3,4;');
+    }));
+
+    // the legacy reconciler only renders the views of changed items
+    it.runIf(conciler === 'new')(
+      'should render the views that read the collection when it changes',
+      waitForAsync(() => {
+        fixture = createTestComponent(
+          `<div><span *rxFor="let item of itemsHot$ as collection">{{item}}/{{collection.join()}};</span></div>`,
+        );
+        detectChangesAndExpectText('1/1,2;2/1,2;');
+        // same number of items
+        getComponent().itemsHot$.next([1, 3]);
+        expectText('1/1,3;3/1,3;');
+        // only the order changes
+        getComponent().itemsHot$.next([3, 1]);
+        expectText('3/3,1;1/3,1;');
+        getComponent().itemsHot$.next([3, 1, 5]);
+        expectText('3/3,1,5;1/3,1,5;5/3,1,5;');
+      }),
+    );
+
+    it('should emit the render callback when nothing changed', waitForAsync(() => {
+      fixture = createTestComponent(
+        `<div><span *rxFor="let item of itemsHot$; renderCallback: renderedValue$">{{item}};</span></div>`,
+      );
+      const rendered: number[][] = [];
+      getComponent().renderedValue$.subscribe((v) => rendered.push(v));
+      const items = [1, 2];
+      getComponent().itemsHot$.next(items);
+      detectChangesAndExpectText('1;2;');
+      getComponent().itemsHot$.next(items);
+      getComponent().itemsHot$.next([1, 2]);
+      expectText('1;2;');
+      expect(rendered).toEqual([
+        [1, 2],
+        [1, 2],
+        [1, 2],
+      ]);
+    }));
+
     it('should reflect added elements', waitForAsync(() => {
       fixture = createTestComponent();
       fixture.detectChanges();
