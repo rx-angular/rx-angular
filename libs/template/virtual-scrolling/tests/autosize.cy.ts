@@ -1832,6 +1832,9 @@ describe('layout integrity on range shift', () => {
     const batch = generateItems(4);
     const items$ = new Subject<Item[]>();
     mountAutoSize({
+      // a long (random) description overflows the fixed size of the last item
+      // and extends the scrollable area beyond the content size
+      showItemDescription: false,
       trackBy: 'id',
       keepScrolledIndexOnPrepend: true,
       // measured size exceeds the container (4 * 100 > 300) while the
