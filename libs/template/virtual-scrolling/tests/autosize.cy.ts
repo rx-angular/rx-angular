@@ -3,7 +3,7 @@ import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
 import { createOutputSpy, mount } from 'cypress/angular';
-import { Observable, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import {
   AutoSizeVirtualScrollStrategy,
@@ -1773,6 +1773,108 @@ describe('layout integrity on range shift', () => {
             );
           });
         });
+    });
+  });
+});
+
+describe('measuring after layout', () => {
+  /** the rendered element of the item with the given id */
+  const itemElement = (id: number) =>
+    Cypress.$('[data-cy=item]')
+      .toArray()
+      .find((element) => parseInt(element.textContent!.trim()) === id);
+  const fixedSize = {
+    showItemDescription: false,
+    containerHeight: 200,
+    tombstoneSize: 50,
+    dynamicSize: () => 50,
+  };
+
+  it('scrolls to the integer part of a fractional index', () => {
+    mountAutoSize({ ...fixedSize, items: generateItems(101) }).then(
+      ({ fixture }) => {
+        fixture.detectChanges();
+        const viewport = getViewportComponent(fixture);
+        cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+        // never returned for a fraction
+        cy.then(() => viewport.scrollToIndex(101 / 2));
+        cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 50);
+        cy.then(() => expect(viewport.getScrollTop()).to.eq(2500));
+      },
+    );
+  });
+
+  it('settles scrollToIndex when the measured sizes equal the tombstone size', () => {
+    mountAutoSize({
+      ...fixedSize,
+      items: new BehaviorSubject(generateItems(100)),
+      runwayItems: 2,
+      runwayItemsOpposite: 2,
+    }).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      cy.then(() => viewport.scrollToIndex(50));
+      cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 50);
+      waitUntilStable(() => [
+        viewport.getScrollTop(),
+        Cypress.$('[data-cy=item]').length,
+      ]).then(() => {
+        expect(viewport.getScrollTop()).to.eq(2500);
+        // not a scroll event: only handled when no scrollToIndex is pending
+        fixture.componentRef.setInput('runwayItems', 10);
+        fixture.detectChanges();
+        cy.get('@viewRange')
+          .its('lastCall.args.0.end')
+          .should('be.greaterThan', 60);
+      });
+    });
+  });
+
+  it('keeps the scrolled item in place when the tombstoneSize changes', () => {
+    mountAutoSize({
+      ...fixedSize,
+      items: new BehaviorSubject(generateItems(100)),
+    }).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      const sentinel = fixture.debugElement.query(
+        By.css('.rx-virtual-scroll__sentinel'),
+      ).nativeElement as HTMLElement;
+      const sentinelHeight = () =>
+        parseFloat(sentinel.style.transform.split(',')[1]) + 1;
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      cy.then(() => viewport.scrollToIndex(60));
+      cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 60);
+      waitUntilStable(() => [
+        viewport.getScrollTop(),
+        Cypress.$('[data-cy=item]')
+          .toArray()
+          .map((element) => element.style.transform),
+      ]).then(() => {
+        expect(viewport.getScrollTop()).to.eq(3000);
+        expect(sentinelHeight()).to.eq(100 * 50);
+        fixture.componentRef.setInput('tombstoneSize', 100);
+        fixture.detectChanges();
+        cy.wrap(null).should(() => {
+          const runwayTop = Cypress.$(
+            '.rx-virtual-scroll__runway',
+          )[0].getBoundingClientRect().top;
+          const element = itemElement(60);
+          expect(element, 'item 60 is rendered').to.be.instanceOf(HTMLElement);
+          expect(
+            Math.round(element!.getBoundingClientRect().top - runwayTop),
+            'item 60 stays at the top of the viewport',
+          ).to.eq(0);
+          // the items never rendered count with the new tombstone size
+          expect(viewport.getScrollTop()).to.be.greaterThan(3000);
+          expect(extractTranslateYValue(element!.getAttribute('style'))).to.eq(
+            viewport.getScrollTop(),
+          );
+          expect(sentinelHeight()).to.be.greaterThan(100 * 50);
+        });
+        cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 60);
+      });
     });
   });
 });

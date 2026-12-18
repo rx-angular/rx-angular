@@ -58,4 +58,12 @@ describe('SizeTree', () => {
     expect(tree.prefix(5)).toBe(0);
     expect(tree.indexAt(100)).toBe(0);
   });
+
+  it('answers the prefix of a fraction like the one of its integer part', () => {
+    const tree = new SizeTree();
+    tree.reset(sizes);
+    expect(tree.prefix(5.5)).toBe(prefix(sizes, 5));
+    expect(tree.prefix(0.5)).toBe(0);
+    expect(tree.prefix(NaN)).toBe(0);
+  });
 });

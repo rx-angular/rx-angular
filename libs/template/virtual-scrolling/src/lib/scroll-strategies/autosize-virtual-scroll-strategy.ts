@@ -399,6 +399,10 @@ export class AutoSizeVirtualScrollStrategy<
     }
     if (changes['tombstoneSize'] && !changes['tombstoneSize'].firstChange) {
       this.resetSizeTree();
+      if (this.viewRepeater) {
+        // the unmeasured items above the anchor changed their size
+        this.positionRenderedViews();
+      }
       this.recalculateRange$.next();
     }
   }
@@ -436,8 +440,9 @@ export class AutoSizeVirtualScrollStrategy<
   }
 
   scrollToIndex(index: number, behavior?: ScrollBehavior): void {
+    // an index is an integer, `items.length / 2` isn't necessarily one
     const _index = Math.min(
-      Math.max(index, 0),
+      Math.max(Math.trunc(index) || 0, 0),
       Math.max(0, this.contentLength - 1),
     );
     if (_index !== this.scrolledIndex) {
@@ -767,9 +772,12 @@ export class AutoSizeVirtualScrollStrategy<
         // a synchronous render strategy (e.g. native) renders right here,
         // possibly within a ResizeObserver callback, see `updateElementSize`
         this.renderingSynchronously = true;
-        this.renderedRange = range;
-        this.isStable$.next(!this.waitForScroll);
-        this.renderingSynchronously = false;
+        try {
+          this.renderedRange = range;
+          this.isStable$.next(!this.waitForScroll);
+        } finally {
+          this.renderingSynchronously = false;
+        }
       });
   }
 
@@ -794,7 +802,13 @@ export class AutoSizeVirtualScrollStrategy<
           .subscribe(() => {
             const views = observeNextFrameViews;
             observeNextFrameViews = [];
-            views.forEach((v) => viewsToObserve$.next(v));
+            const viewContainer = this.viewRepeater!.viewContainer;
+            views.forEach((v) => {
+              // it may be gone already
+              if (!v.destroyed && viewContainer.indexOf(v) !== -1) {
+                viewsToObserve$.next(v);
+              }
+            });
           });
       }
     };
@@ -907,28 +921,13 @@ export class AutoSizeVirtualScrollStrategy<
             this.adjustContentSize(position);
             if (this._scrollToIndex === null) {
               this.maybeAdjustScrollPosition();
-            } else if (scrollToAnchorPosition != null) {
-              if (scrollToAnchorPosition !== this.anchorScrollTop) {
-                if (
-                  scrollToAnchorPosition >
-                  this.contentSize - this.containerSize
-                ) {
-                  // if the anchorItemPosition is larger than the maximum scrollPos,
-                  // we want to scroll until the bottom.
-                  // of course, we need to be sure all the items until the end are positioned
-                  // until we are sure that we need to scroll to the bottom
-                  if (this.renderedRange.end === this.positionedRange.end) {
-                    this._scrollToIndex = null;
-                    this.scrollTo(this.contentSize);
-                  }
-                } else {
-                  this._scrollToIndex = null;
-                  this.scrollTo(scrollToAnchorPosition);
-                }
-              } else {
-                this._scrollToIndex = null;
-                this.maybeAdjustScrollPosition();
-              }
+            } else if (
+              scrollToAnchorPosition != null &&
+              // otherwise the ResizeObserver settles it, see
+              // `positionRenderedViews`
+              this.renderedViewsMeasured()
+            ) {
+              this.settleScrollToIndex(scrollToAnchorPosition);
             }
           }),
         );
@@ -953,9 +952,14 @@ export class AutoSizeVirtualScrollStrategy<
             this.applyContentSizeDiff(this.pendingContentSizeDiff);
             this.pendingContentSizeDiff = 0;
           }
-          if (repositionAfterBatch) {
+          // a pending scrollToIndex is settled by the measured sizes, even
+          // if they are equal to the estimated ones
+          if (repositionAfterBatch || this._scrollToIndex !== null) {
             repositionAfterBatch = false;
             this.positionRenderedViews();
+            // sizes that sum up to the same content size still move the
+            // items within the viewport
+            this.recalculateRange$.next();
           }
         }),
       ),
@@ -1034,7 +1038,63 @@ export class AutoSizeVirtualScrollStrategy<
       }
       position += this.virtualItemSize(virtualItem);
     }
-    this.maybeAdjustScrollPosition();
+    const scrollToIndex = this._scrollToIndex;
+    if (scrollToIndex === null) {
+      this.maybeAdjustScrollPosition();
+    } else if (
+      scrollToIndex >= this.positionedRange.start &&
+      scrollToIndex < this.positionedRange.end &&
+      this.renderedViewsMeasured()
+    ) {
+      // the position of the item to scroll to is known by now
+      this.settleScrollToIndex(this.calcInitialPosition(scrollToIndex));
+    }
+  }
+
+  /**
+   * @internal
+   * Scrolls to the position of the item `scrollToIndex` asked for, once it
+   * is rendered. Until all rendered views are measured, the position is an
+   * estimation based on the tombstone size.
+   */
+  private settleScrollToIndex(position: number): void {
+    if (position !== this.anchorScrollTop) {
+      if (position > this.contentSize - this.containerSize) {
+        // if the position is larger than the maximum scrollPos,
+        // we want to scroll until the bottom.
+        // of course, we need to be sure all the items until the end are positioned
+        // until we are sure that we need to scroll to the bottom
+        if (this.renderedRange.end === this.positionedRange.end) {
+          this._scrollToIndex = null;
+          this.scrollTo(this.contentSize);
+        }
+      } else {
+        this._scrollToIndex = null;
+        this.scrollTo(position);
+      }
+    } else {
+      this._scrollToIndex = null;
+      this.maybeAdjustScrollPosition();
+    }
+  }
+
+  /** @internal */
+  private renderedViewsMeasured(): boolean {
+    return this.itemsMeasured(
+      this.positionedRange.start,
+      this.positionedRange.end - 1,
+    );
+  }
+
+  /** @internal whether all items in `[start, end]` are measured */
+  private itemsMeasured(start: number, end: number): boolean {
+    const last = Math.min(end, this._virtualItems.length - 1);
+    for (let i = start; i <= last; i++) {
+      if (!this._virtualItems[i].cached) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** listen to API initiated scroll triggers (e.g. initialScrollIndex) */
@@ -1300,6 +1360,11 @@ export class AutoSizeVirtualScrollStrategy<
   private calcAnchorScrollTop(): void {
     if (this.keptItem) {
       this.anchorAboveKeptItem(this.keptItem);
+      // everything between the anchor and the kept item is measured, the
+      // anchor holds on its own from here on
+      if (this.itemsMeasured(this.anchorItem.index, this.keptItem.index)) {
+        this.keptItem = undefined;
+      }
     }
     this.anchorScrollTop =
       this.sizeUpTo(this.anchorItem.index) + this.anchorItem.offset;
@@ -1335,6 +1400,9 @@ export class AutoSizeVirtualScrollStrategy<
       sizes[i] = this.virtualItemSize(items[i]);
     }
     this.sizeTree.reset(sizes);
+    // the content size is the sum of all sizes
+    this.contentSizeReserve = 0;
+    this.contentSize = this.sizeTree.total;
   }
 
   /** @internal */

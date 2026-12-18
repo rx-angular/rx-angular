@@ -72,7 +72,8 @@ export class SizeTree {
   prefix(index: number): number {
     let sum = 0;
     for (
-      let node = Math.min(index, this._length);
+      // `node & -node` is 0 for a fraction, the loop would never end
+      let node = Math.trunc(Math.min(index, this._length)) || 0;
       node > 0;
       node -= node & -node
     ) {
