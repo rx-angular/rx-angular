@@ -414,40 +414,41 @@ describe('viewport', () => {
       fixture.detectChanges();
       const sentinel = fixture.debugElement.query(
         By.css('.rx-virtual-scroll__sentinel'),
-      );
+      ).nativeElement as HTMLElement;
       const viewportComponent = getViewportComponent(fixture);
       const renderedViews = new Set<number>();
-      viewportComponent.viewRepeater.viewRendered$
-        .pipe(takeUntil(viewportComponent.viewRepeater.viewsRendered$))
-        .subscribe((event) => {
-          renderedViews.add(event.index);
-        });
+      viewportComponent.viewRepeater.viewRendered$.subscribe((event) => {
+        renderedViews.add(event.index);
+      });
+      // the items rendered so far count with their size, the others with the
+      // tombstone size
+      const runwayHeight = () =>
+        totalItemHeight(items.slice(0, renderedViews.size)) +
+        (items.length - renderedViews.size) * component.tombstoneSize();
 
-      cy.get('@renderCallback')
-        .should('have.been.called')
+      cy.get('@renderCallback').should('have.been.called');
+      // the rendered views are measured after the layout of their frame, the
+      // renderCallback is called before
+      cy.wrap(sentinel)
+        .should((element) => {
+          expect(renderedViews.size).to.be.greaterThan(0);
+          expect(element.style.transform).eq(
+            `translate(0px, ${runwayHeight() - 1}px)`,
+          );
+        })
         .then(() => {
-          const knownElements = renderedViews.size;
-          const rangeConfig = {
-            containerHeight: component.containerHeight(),
-            runwayItems: component.runwayItems(),
-            runwayItemsOpposite: component.runwayItemsOpposite(),
-            dynamicSize: component.dynamicSize(),
-          };
-          const range = expectedRange(rangeConfig, items);
-          const runwayHeight =
-            totalItemHeight(items.slice(range.start, knownElements)) +
-            (items.length - knownElements) * component.tombstoneSize();
+          const height = runwayHeight();
           items.push(...generateItems(1));
           fixture.componentRef.setInput('items', [...items]);
           fixture.detectChanges();
-          expect((sentinel.nativeElement as HTMLElement).style.transform).eq(
-            `translate(0px, ${runwayHeight + component.tombstoneSize() - 1}px)`,
+          expect(sentinel.style.transform).eq(
+            `translate(0px, ${height + component.tombstoneSize() - 1}px)`,
           );
           items.splice(100, 1);
           fixture.componentRef.setInput('items', [...items]);
           fixture.detectChanges();
-          expect((sentinel.nativeElement as HTMLElement).style.transform).eq(
-            `translate(0px, ${runwayHeight - 1}px)`,
+          expect(sentinel.style.transform).eq(
+            `translate(0px, ${height - 1}px)`,
           );
         });
     });
