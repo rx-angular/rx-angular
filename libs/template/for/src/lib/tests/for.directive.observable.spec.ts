@@ -248,8 +248,7 @@ describe('rxFor with observables', () => {
         const errorSpy = vi.spyOn(errorHandler, 'handleError');
         const sourceError = new Error('first subscription failed');
         let subscriptions = 0;
-        // fails only on its first subscription, like a request that
-        // succeeds when it is retried
+        // fails only on its first subscription
         getComponent().itemsHot$ = defer(() =>
           ++subscriptions === 1 ? throwError(() => sourceError) : of([7]),
         ) as never;

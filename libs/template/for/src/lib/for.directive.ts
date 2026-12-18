@@ -430,10 +430,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /**
    * @internal
-   * Subscribed to once, by the reconciler, and not shared. Keeps `values` in
-   * step through that subscription. A second one would run the source again,
-   * and would see a source error the reconciler already passes to the
-   * ErrorHandler: without an error callback, rxjs reports it as unhandled.
+   * Not shared: the reconciler is its only subscriber.
    */
   private readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
