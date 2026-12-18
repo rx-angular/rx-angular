@@ -34,7 +34,7 @@ import {
   Subject,
   Subscription,
 } from 'rxjs';
-import { shareReplay, switchAll } from 'rxjs/operators';
+import { switchAll, tap } from 'rxjs/operators';
 import { RxForViewContext } from './for-view-context';
 import { injectReconciler } from './inject-reconciler';
 
@@ -428,11 +428,14 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback: Subject<any>;
 
-  /** @internal */
+  /**
+   * @internal
+   * Not shared: the reconciler is its only subscriber.
+   */
   private readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    shareReplay({ refCount: true, bufferSize: 1 }),
+    tap((values) => (this.values = values)),
   );
 
   /** @internal */
@@ -457,7 +460,6 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
     this._subscription.add(
       this.reconciler({
         values$: this.values$,

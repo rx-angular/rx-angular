@@ -2,7 +2,14 @@ import { ErrorHandler } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
-import { Observable } from 'rxjs';
+import {
+  config as rxjsConfig,
+  defer,
+  Observable,
+  of,
+  Subject,
+  throwError,
+} from 'rxjs';
 import { provideExperimentalRxForReconciliation } from '../provide-experimental-reconciler';
 import { provideLegacyRxForReconciliation } from '../provide-legacy-reconciler';
 import {
@@ -201,6 +208,78 @@ describe('rxFor with observables', () => {
       expect(errorSpy).toHaveBeenCalledWith(expectedError);
       errorSpy.mockClear();
     }));
+
+    it('should forward a source error to the ErrorHandler and not report it as unhandled', async () => {
+      const unhandledSpy = vi.fn();
+      const previousOnUnhandledError = rxjsConfig.onUnhandledError;
+      rxjsConfig.onUnhandledError = unhandledSpy;
+      try {
+        fixture = createTestComponent();
+        errorHandler = createErrorHandler();
+        const errorSpy = vi.spyOn(errorHandler, 'handleError');
+        const source$ = new Subject<number[]>();
+        getComponent().itemsHot$ = source$ as never;
+        fixture.detectChanges();
+        source$.next([1, 2]);
+        expectText('1;2;');
+
+        const sourceError = new Error('source failed');
+        source$.error(sourceError);
+        // rxjs reports unhandled errors asynchronously (setTimeout)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        expect(unhandledSpy).not.toHaveBeenCalled();
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy).toHaveBeenCalledWith(sourceError);
+        // the rendered items stay
+        expectText('1;2;');
+      } finally {
+        rxjsConfig.onUnhandledError = previousOnUnhandledError;
+      }
+    });
+
+    it('should forward an error of the first subscription to the ErrorHandler', async () => {
+      const unhandledSpy = vi.fn();
+      const previousOnUnhandledError = rxjsConfig.onUnhandledError;
+      rxjsConfig.onUnhandledError = unhandledSpy;
+      try {
+        fixture = createTestComponent();
+        errorHandler = createErrorHandler();
+        const errorSpy = vi.spyOn(errorHandler, 'handleError');
+        const sourceError = new Error('first subscription failed');
+        let subscriptions = 0;
+        // fails only on its first subscription
+        getComponent().itemsHot$ = defer(() =>
+          ++subscriptions === 1 ? throwError(() => sourceError) : of([7]),
+        ) as never;
+        fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        expect(subscriptions).toBe(1);
+        expect(unhandledSpy).not.toHaveBeenCalled();
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy).toHaveBeenCalledWith(sourceError);
+      } finally {
+        rxjsConfig.onUnhandledError = previousOnUnhandledError;
+      }
+    });
+
+    it('should unsubscribe from the source when rendering stops', () => {
+      fixture = createTestComponent();
+      errorHandler = createErrorHandler();
+      const errorSpy = vi.spyOn(errorHandler, 'handleError');
+      const source$ = new Subject<unknown>();
+      getComponent().itemsHot$ = source$ as never;
+      fixture.detectChanges();
+      source$.next([1]);
+      expectText('1;');
+
+      // a value that cannot be diffed stops the reconciler
+      source$.next(123);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      // nothing is left listening, so a later source error cannot get lost
+      expect(source$.observed).toBe(false);
+    });
 
     it('should works with duplicates', waitForAsync(() => {
       fixture = createTestComponent();
