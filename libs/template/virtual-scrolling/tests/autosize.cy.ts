@@ -15,6 +15,7 @@ import {
 import { DEFAULT_ITEM_SIZE } from '../src/lib/virtual-scroll.config';
 import {
   defaultMountConfig,
+  describeSourceError,
   expectItemOffset,
   expectVisibleRangeStartToEqualScrolledIndex,
   generateItems,
@@ -1673,3 +1674,5 @@ describe('layout integrity on range shift', () => {
     });
   });
 });
+
+describeSourceError((config) => mountAutoSize(config));

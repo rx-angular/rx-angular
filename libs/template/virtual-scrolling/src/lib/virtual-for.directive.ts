@@ -45,6 +45,8 @@ import {
 import {
   catchError,
   distinctUntilChanged,
+  filter,
+  finalize,
   ignoreElements,
   map,
   shareReplay,
@@ -79,6 +81,10 @@ import {
 declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || !!ngDevMode;
+
+class SourceError {
+  constructor(readonly error: unknown) {}
+}
 
 /**
  * A data source is anything that can be connected and disconnected, except for
@@ -611,10 +617,24 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private _renderCallback?: Subject<U>;
 
   /** @internal */
-  readonly values$ = this.observables$.pipe(
+  private readonly _renderStopped$ = new ReplaySubject<void>(1);
+
+  /** @internal */
+  private readonly source$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
+    takeUntil(this._renderStopped$),
+    // as a value: an error would reset the share
+    catchError((error: unknown) => of(new SourceError(error))),
     shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /** @internal */
+  readonly values$ = this.source$.pipe(
+    filter(
+      (values): values is NgIterable<T> | null | undefined =>
+        !(values instanceof SourceError),
+    ),
   );
 
   /** @internal */
@@ -663,7 +683,10 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     // let the scroll strategy initialize before
     Promise.resolve().then(() => {
       this.render()
-        .pipe(takeUntil(this._destroy$))
+        .pipe(
+          finalize(() => this._renderStopped$.next()),
+          takeUntil(this._destroy$),
+        )
         .subscribe((v) => {
           this._renderCallback?.next(v as U);
         });
@@ -696,14 +719,17 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private render() {
     let renderedRange: ListRange = { start: 0, end: 0 };
     return combineLatest<[T[], ListRange, RxStrategyCredentials]>([
-      this.values$.pipe(
-        map((values) =>
-          Array.isArray(values)
+      this.source$.pipe(
+        map((values) => {
+          if (values instanceof SourceError) {
+            throw values.error;
+          }
+          return Array.isArray(values)
             ? values
             : values != null
               ? Array.from(values)
-              : [],
-        ),
+              : [];
+        }),
       ),
       this.scrollStrategy.renderedRange$.pipe(
         distinctUntilChanged(

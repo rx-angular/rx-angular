@@ -1,8 +1,21 @@
-import { NgIterable } from '@angular/core';
-import { ComponentFixture } from '@angular/core/testing';
+import { ErrorHandler, NgIterable } from '@angular/core';
+import {
+  ComponentFixture,
+  getTestBed,
+  TestModuleMetadata,
+} from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RxStrategyNames } from '@rx-angular/cdk/render-strategies';
-import { Observable } from 'rxjs';
+import { MountResponse } from 'cypress/angular';
+import {
+  concat,
+  config as rxjsConfig,
+  defer,
+  Observable,
+  of,
+  Subject,
+  throwError,
+} from 'rxjs';
 import { ListRange, RxVirtualScrollViewportComponent } from '../src/index';
 import {
   DEFAULT_ITEM_SIZE,
@@ -163,5 +176,156 @@ export function expectItemOffset(id: number, offset: number) {
       item!.getBoundingClientRect().top - runway.getBoundingClientRect().top,
       `offset of item ${id}`,
     ).to.eq(offset);
+  });
+}
+
+export function describeSourceError(
+  mountList: (
+    config: VirtualScrollMountConfig<Item>,
+  ) => Cypress.Chainable<MountResponse<unknown>>,
+) {
+  describe('source error', () => {
+    let previousOnUnhandledError: typeof rxjsConfig.onUnhandledError;
+    beforeEach(() => {
+      previousOnUnhandledError = rxjsConfig.onUnhandledError;
+      rxjsConfig.onUnhandledError = cy.stub().as('unhandledError');
+      // mount() provides an ErrorHandler that rethrows: stub it before mounting
+      const errorHandler = { handleError: cy.stub().as('handleError') };
+      const testBed = getTestBed();
+      const configure = testBed.configureTestingModule.bind(testBed);
+      cy.stub(testBed, 'configureTestingModule').callsFake(
+        (moduleDef: TestModuleMetadata) =>
+          configure({
+            ...moduleDef,
+            providers: [
+              ...(moduleDef.providers ?? []),
+              { provide: ErrorHandler, useValue: errorHandler },
+            ],
+          }),
+      );
+    });
+    afterEach(() => {
+      rxjsConfig.onUnhandledError = previousOnUnhandledError;
+    });
+
+    function countSubscriptions<T>(source: Observable<T>) {
+      const counter = { subscriptions: 0 };
+      const counted$ = defer(() => {
+        counter.subscriptions++;
+        return source;
+      });
+      return [counted$, counter] as const;
+    }
+
+    function expectReportedOnce(error: Error) {
+      cy.get('@handleError').should('have.been.calledWith', error);
+      // rxjs reports an unhandled error asynchronously (setTimeout)
+      cy.wait(50);
+      cy.get('@handleError').should('have.been.calledOnce');
+      cy.get('@unhandledError').should('not.have.been.called');
+    }
+
+    it('passes a source error to the ErrorHandler once and does not report it as unhandled', () => {
+      const items$ = new Subject<Item[]>();
+      const sourceError = new Error('source failed');
+      const [counted$, counter] = countSubscriptions(items$);
+      mountList({ items: counted$ }).then(({ fixture }) => {
+        items$.next(generateItems(100));
+        fixture.detectChanges();
+      });
+      cy.get('@renderCallback').should('have.been.called');
+      cy.then(() => items$.error(sourceError));
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+    });
+
+    it('passes a synchronous source error to the ErrorHandler once and subscribes to the source once', () => {
+      const sourceError = new Error('source failed');
+      const [counted$, counter] = countSubscriptions(
+        throwError(() => sourceError),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('does not lose an error of a source that only fails on its first subscription', () => {
+      const sourceError = new Error('first subscription failed');
+      let attempt = 0;
+      const [counted$, counter] = countSubscriptions(
+        defer(() =>
+          attempt++ === 0
+            ? throwError(() => sourceError)
+            : of(generateItems(100)),
+        ),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('passes the error of a source that emits and fails right away to the ErrorHandler once', () => {
+      const sourceError = new Error('source failed');
+      const [counted$, counter] = countSubscriptions(
+        concat(
+          of(generateItems(100)),
+          throwError(() => sourceError),
+        ),
+      );
+      mountList({ items: counted$ });
+      expectReportedOnce(sourceError);
+      cy.then(() => expect(counter.subscriptions).to.eq(1));
+    });
+
+    it('stops listening to the source once rendering has stopped', () => {
+      const items$ = new Subject<Item[]>();
+      const trackByError = new Error('trackBy failed');
+      let failTrackBy = false;
+      mountList({
+        items: items$,
+        trackBy: (_, item) => {
+          if (failTrackBy) {
+            throw trackByError;
+          }
+          return item.id;
+        },
+      }).then(({ fixture }) => {
+        items$.next(generateItems(100));
+        fixture.detectChanges();
+      });
+      cy.get('@renderCallback').should('have.been.called');
+      cy.then(() => {
+        failTrackBy = true;
+        items$.next(generateItems(100));
+      });
+      cy.get('@handleError').should('have.been.calledWith', trackByError);
+      cy.then(() => expect(items$.observed).to.eq(false));
+    });
+
+    it('reports an error thrown by trackBy for an item outside the rendered range', () => {
+      const trackByError = new Error('trackBy failed');
+      mountList({
+        items: of(generateItems(100)),
+        // fixed and dynamic size only call trackBy for every item with it
+        keepScrolledIndexOnPrepend: true,
+        trackBy: (_, item) => {
+          if (item.id === 90) {
+            throw trackByError;
+          }
+          return item.id;
+        },
+      });
+      const reported = (stub: sinon.SinonStub) =>
+        stub.args.some(([error]) => error === trackByError);
+      cy.get<sinon.SinonStub>('@handleError').then((handleError) => {
+        cy.get<sinon.SinonStub>('@unhandledError').should((unhandledError) => {
+          expect(
+            reported(handleError) || reported(unhandledError),
+            'the trackBy error is reported',
+          ).to.eq(true);
+        });
+      });
+    });
   });
 }

@@ -37,6 +37,7 @@ import { DEFAULT_ITEM_SIZE } from '../src/lib/virtual-scroll.config';
 import {
   defaultItemLength,
   defaultMountConfig,
+  describeSourceError,
   expectItemOffset,
   expectVisibleRangeStartToEqualScrolledIndex,
   generateItems,
@@ -1335,3 +1336,5 @@ describe('keepScrolledIndexOnPrepend', () => {
     });
   });
 });
+
+describeSourceError((config) => mountFixedSize(config));
