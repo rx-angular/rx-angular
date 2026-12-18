@@ -1,7 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Directive,
   ErrorHandler,
+  inject,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
@@ -12,14 +14,29 @@ import { provideLegacyRxForReconciliation } from '../provide-legacy-reconciler';
 
 const renderError = new Error('render error');
 
+/** Fails while its host is created, once, if the component says so. */
+@Directive({ selector: '[rxFailOnCreate]' })
+class FailOnCreate {
+  constructor() {
+    const component = inject(RenderErrorComponent);
+    if (component.failNextCreation) {
+      component.failNextCreation = false;
+      throw renderError;
+    }
+  }
+}
+
 @Component({
   selector: 'rx-for-render-error',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span *rxFor="let item of items$">{{ show(item) }};</span>`,
-  imports: [RxFor],
+  template: `<span *rxFor="let item of items$" rxFailOnCreate
+    >{{ show(item) }};</span
+  >`,
+  imports: [RxFor, FailOnCreate],
 })
 class RenderErrorComponent {
   items$ = new BehaviorSubject<number[]>([1]);
+  failNextCreation = false;
 
   show(item: number): number {
     // item 2 throws only while the list has 4 items
@@ -88,6 +105,29 @@ describe('rxFor render errors', () => {
         // the error handler is the only place the error is reported to
         expect(consoleError).not.toHaveBeenCalled();
       }
+    });
+
+    it('should render the full list after an item could not be created', async () => {
+      const text = () => fixture.nativeElement.textContent;
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(text()).toBe('1;'));
+
+      // The view of item 2 is never inserted, so the rendered views and the
+      // list are out of step. Item 3 cannot be inserted behind the gap either.
+      fixture.componentInstance.failNextCreation = true;
+      fixture.componentInstance.items$.next([1, 2, 3]);
+      await vi.waitFor(() =>
+        expect(handleError).toHaveBeenCalledWith(renderError),
+      );
+      expect(text()).toBe('1;');
+
+      // the next render starts from the views that are there
+      fixture.componentInstance.items$.next([1, 2, 3, 5, 6]);
+      await vi.waitFor(() => expect(text()).toBe('1;2;3;5;6;'));
+
+      fixture.componentInstance.items$.next([6, 3, 1]);
+      await vi.waitFor(() => expect(text()).toBe('6;3;1;'));
+      expect(unhandledErrors).toEqual([]);
     });
   });
 });
