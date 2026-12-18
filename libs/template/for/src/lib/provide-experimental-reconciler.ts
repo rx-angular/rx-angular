@@ -81,9 +81,11 @@ export function provideExperimentalRxForReconciliation(): Provider {
                   : o$,
               map(() => iterable),
               // Catch inside the switchMap, so a failed render does not end
-              // the stream and the next value is rendered again.
+              // the stream and the next value is rendered again. What fails
+              // here is the change detection of the host, scheduled with
+              // `onStrategy`.
               catchError((e) => {
-                errorHandler.handleError(unwrapRenderError(e));
+                errorHandler.handleError(thrownByWork(e));
                 return of(null);
               }),
             );
@@ -100,9 +102,9 @@ export function provideExperimentalRxForReconciliation(): Provider {
 }
 
 /**
- * `onStrategy` reports a failed work as `[error, value]`. Hand the original
- * error to the `ErrorHandler`.
+ * `onStrategy` reports a failed work as `[error, value]`, whatever the work
+ * threw. Returns what it threw, for the `ErrorHandler`.
  */
-function unwrapRenderError(e: unknown): unknown {
-  return Array.isArray(e) && e.length === 2 && e[0] instanceof Error ? e[0] : e;
+function thrownByWork(e: unknown): unknown {
+  return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }

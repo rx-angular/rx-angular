@@ -9,6 +9,7 @@ import { BehaviorSubject, config } from 'rxjs';
 import { RxPush } from '../push.pipe';
 
 const renderError = new Error('render error');
+const renderErrorText = 'render error as text';
 
 @Component({
   selector: 'rx-push-render-error',
@@ -24,6 +25,9 @@ class RenderErrorComponent {
   label(value: string): string {
     if (value === 'b') {
       throw renderError;
+    }
+    if (value === 'text') {
+      throw renderErrorText;
     }
     return `${value}$`;
   }
@@ -70,6 +74,16 @@ describe('RxPush render errors', () => {
     await vi.waitFor(() => expect(text()).toBe('d$'));
 
     expect(handleError).toHaveBeenCalledTimes(1);
+    expect(unhandledErrors).toEqual([]);
+  });
+
+  it('should report a thrown value that is not an Error as it was thrown', async () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.value$.next('text');
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+
+    expect(handleError).toHaveBeenCalledWith(renderErrorText);
     expect(unhandledErrors).toEqual([]);
   });
 });

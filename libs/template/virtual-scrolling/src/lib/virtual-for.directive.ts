@@ -786,7 +786,11 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                 // other changes of this pass
                 catchError((err) => {
                   changeFailed = true;
-                  this.reportError(err);
+                  // every error of this stream is an `[error, value]` tuple
+                  // of `onStrategy`, whatever the change threw
+                  this.errorHandler.handleError(
+                    Array.isArray(err) && err.length === 2 ? err[0] : err,
+                  );
                   return of(null);
                 }),
               );
@@ -802,8 +806,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                 if (changeFailed) {
                   // the views may not match the differ anymore: leave the
                   // pass unfinished, so the next one diffs the rendered views
-                  this.reportRendered(items.length);
-                  this.partiallyFinished = true;
+                  this.reportRendered(items.length, true);
                   return;
                 }
                 renderedRange = range;
@@ -827,7 +830,8 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                     ),
                   )
                 : (o$) => o$,
-              this.handleError(),
+              // the parent's change detection may fail after a change did
+              this.handleError(() => changeFailed),
               map(() => iterable),
             );
           }),
@@ -837,10 +841,15 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     );
   }
 
-  /** @internal */
-  private reportRendered(itemCount: number): void {
+  /**
+   * @internal
+   * @param partiallyFinished whether the views may differ from the differ,
+   * because a change of this pass failed. Set before the rendered views are
+   * emitted, so a pass that an observer of them starts already knows.
+   */
+  private reportRendered(itemCount: number, partiallyFinished = false): void {
     this.templateManager.setItemCount(itemCount);
-    this.partiallyFinished = false;
+    this.partiallyFinished = partiallyFinished;
     const viewsRendered = [];
     for (let i = 0, end = this.viewContainer.length; i < end; i++) {
       viewsRendered.push(this.viewContainer.get(i));
@@ -848,11 +857,17 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     this.viewsRendered$.next(viewsRendered as any);
   }
 
-  private handleError<T>(): MonoTypeOperatorFunction<T | null> {
+  /**
+   * @param keepPartiallyFinished whether the views may still differ from the
+   * differ after the error, so the next pass has to diff the rendered views
+   */
+  private handleError<T>(
+    keepPartiallyFinished: () => boolean = () => false,
+  ): MonoTypeOperatorFunction<T | null> {
     return (o$) =>
       o$.pipe(
         catchError((err: unknown) => {
-          this.partiallyFinished = false;
+          this.partiallyFinished = keepPartiallyFinished();
           this.reportError(err);
           return of(null);
         }),

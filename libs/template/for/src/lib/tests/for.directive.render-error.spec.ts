@@ -34,18 +34,21 @@ describe('rxFor render errors', () => {
   describe.each([
     ['legacy', provideLegacyRxForReconciliation],
     ['new', provideExperimentalRxForReconciliation],
-  ])('reconciler: %s', (_, provideReconciler) => {
+  ])('reconciler: %s', (reconciler, provideReconciler) => {
     let fixture: ComponentFixture<RenderErrorComponent>;
     let handleError: ReturnType<typeof vi.fn>;
     let unhandledErrors: unknown[];
     let onUnhandledError: typeof config.onUnhandledError;
+    let consoleError: ReturnType<typeof vi.spyOn>;
 
     beforeEach(() => {
       onUnhandledError = config.onUnhandledError;
       unhandledErrors = [];
       config.onUnhandledError = (e) => unhandledErrors.push(e);
       // the legacy reconciler logs the failed change type as extra context
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
       handleError = vi.fn();
       TestBed.configureTestingModule({
         providers: [
@@ -81,6 +84,10 @@ describe('rxFor render errors', () => {
 
       expect(handleError).toHaveBeenCalledTimes(1);
       expect(unhandledErrors).toEqual([]);
+      if (reconciler === 'new') {
+        // the error handler is the only place the error is reported to
+        expect(consoleError).not.toHaveBeenCalled();
+      }
     });
   });
 });
