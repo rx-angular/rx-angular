@@ -1893,6 +1893,32 @@ describe('scrollToIndex and kept items that wait for measurements', () => {
       });
     });
   });
+
+  it('scrolls to the item of the latest of two scrollToIndex calls', () => {
+    mountAutoSize({
+      ...fixedSize,
+      containerHeight: 300,
+      dynamicSize: () => 100,
+      items: new BehaviorSubject(generateItems(100)),
+    }).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      settled(viewport).then(() => {
+        viewport.scrollToIndex(50);
+        // the scroll event of the first call was handled by then
+        requestAnimationFrame(() => viewport.scrollToIndex(99));
+      });
+      cy.wrap(null).should(() => {
+        const element = itemElement(99);
+        expect(element, 'item 99 is rendered').to.be.instanceOf(HTMLElement);
+        expect(
+          Math.round(element!.getBoundingClientRect().bottom - runwayTop()),
+          'item 99 ends at the bottom edge of the viewport',
+        ).to.eq(300);
+      });
+    });
+  });
 });
 
 describe('layout integrity on range shift', () => {

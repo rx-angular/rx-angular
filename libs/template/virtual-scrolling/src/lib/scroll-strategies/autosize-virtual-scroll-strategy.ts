@@ -274,6 +274,12 @@ export class AutoSizeVirtualScrollStrategy<
    * @internal
    * */
   private _scrollToIndex: number | null = null;
+  /**
+   * The scroll event after the one a scrollToIndex call caused is a scroll of
+   * the user, it drops the pending scrollToIndex.
+   * @internal
+   */
+  private removeScrollToIndexOnNextScroll = false;
 
   /** @internal */
   private containerSize = 0;
@@ -449,6 +455,8 @@ export class AutoSizeVirtualScrollStrategy<
       this.keptItem = undefined;
       const scrollTop = this.calcInitialPosition(_index);
       this._scrollToIndex = _index;
+      // the scroll event of a call before this one doesn't count for it
+      this.removeScrollToIndexOnNextScroll = false;
       this.scrollToTrigger$.next({ scrollTop, behavior });
     }
   }
@@ -588,6 +596,10 @@ export class AutoSizeVirtualScrollStrategy<
           });
         }
         this.contentLength = dataLength;
+        // the item to scroll to is gone, it would never get rendered
+        if (this._scrollToIndex !== null && this._scrollToIndex >= dataLength) {
+          this._scrollToIndex = null;
+        }
         const previousIds = ids;
         ids = this.keepScrolledIndexOnPrepend ? nextIds : [];
         if (!keepScrolledIndexOnPrepend) {
@@ -651,7 +663,6 @@ export class AutoSizeVirtualScrollStrategy<
    * @internal
    */
   private calcRenderedRange(): void {
-    let removeScrollAnchorOnNextScroll = false;
     const onlyTriggerWhenStable =
       <A>() =>
       (o$: Observable<A>) =>
@@ -690,11 +701,11 @@ export class AutoSizeVirtualScrollStrategy<
           this.scrollTopWithOutOffset = scrollTopWithOutOffset;
           this.scrollTopAfterOffset = scrollTopAfterOffset;
           this.scrollTop = scrollTop;
-          if (removeScrollAnchorOnNextScroll) {
+          if (this.removeScrollToIndexOnNextScroll) {
             this._scrollToIndex = null;
-            removeScrollAnchorOnNextScroll = false;
+            this.removeScrollToIndexOnNextScroll = false;
           } else {
-            removeScrollAnchorOnNextScroll = this._scrollToIndex !== null;
+            this.removeScrollToIndexOnNextScroll = this._scrollToIndex !== null;
           }
           this.waitForScroll = false;
         }),
