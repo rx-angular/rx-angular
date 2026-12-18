@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { BasicHydrationDemoComponent } from './demos/basic-demo.component';
+import { ConcurrentStrategyDemoComponent } from './demos/concurrent-strategy-demo.component';
 import { DeferredContentDemoComponent } from './demos/deferred-content-demo.component';
 import { DisabledDemoComponent } from './demos/disabled-demo.component';
 import { IfElseSwapDemoComponent } from './demos/if-else-swap-demo.component';
@@ -30,5 +31,9 @@ export const routes: Routes = [
   {
     path: 'late',
     component: LateHostDemoComponent,
+  },
+  {
+    path: 'concurrent',
+    component: ConcurrentStrategyDemoComponent,
   },
 ];
