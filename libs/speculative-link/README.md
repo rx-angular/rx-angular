@@ -2,6 +2,14 @@
 
 An Angular implementation of the [Speculation Rules API](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) inspired by [quicklink](https://github.com/GoogleChromeLabs/quicklink) and [ngx-quicklink](https://github.com/mgechev/ngx-quicklink).
 
+## Documentation
+
+- [Overview](https://rx-angular.io/docs/packages/speculative-link)
+- How-to guides: [preload the routes of visible links](https://rx-angular.io/docs/packages/speculative-link/how-to/preload-routes-of-visible-links), [prefetch the data of a route](https://rx-angular.io/docs/packages/speculative-link/how-to/prefetch-route-data), [keep a route out of preloading](https://rx-angular.io/docs/packages/speculative-link/how-to/exclude-routes-from-preloading)
+- Reference: [`SpeculativeLink`](https://rx-angular.io/docs/packages/speculative-link/reference/speculative-link), [`withSpeculativeLinkPreloading`](https://rx-angular.io/docs/packages/speculative-link/reference/with-speculative-link-preloading), [`provideSpeculativeLinkConfig`](https://rx-angular.io/docs/packages/speculative-link/reference/provide-speculative-link-config), [route data](https://rx-angular.io/docs/packages/speculative-link/reference/route-data)
+- Concept: [How speculative link works](https://rx-angular.io/docs/concepts/how-speculative-link-works)
+- [Live demo](https://rx-angular.io/demos/?demo=speculative-link/essentials)
+
 ## Motivation
 
 In Single Page Applications (SPAs), subsequent navigations are handled client-side without full page reloads. While this is faster than traditional multi-page apps, fetching the JavaScript chunks for the new route and making the necessary API calls still takes time, leading to noticeable delays.

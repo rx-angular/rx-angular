@@ -496,6 +496,24 @@ export const demos = {
     "Tests that build a chunk graph and show the merge group of an entry point's static closure, leaving its dynamic imports out.",
   ),
 
+  // @rx-angular/speculative-link
+  'speculative-link-essentials': live(
+    'speculativeLink: load a route before the click',
+    'speculative-link/essentials',
+    'speculative-link/essentials',
+    700,
+  ),
+  'speculative-link-setup': example(
+    'The router feature in main.ts',
+    'apps/demos/src/main.ts',
+    'The demos app passes `withSpeculativeLinkPreloading()` to `provideRouter()`, which registers the preloading strategy for all its routes.',
+  ),
+  'speculative-link-routes': example(
+    'Routes with preResolve and preload: false',
+    'apps/demos/src/app/features/speculative-link/essentials/pages.ts',
+    'The lazy routes of the demo. Each one declares a `preResolve` that asks a caching store for the data of its page, and two of them set `preload: false`.',
+  ),
+
   // @rx-angular/eslint-plugin
   'eslint-no-explicit-change-detection-apis': eslintRule(
     'no-explicit-change-detection-apis',

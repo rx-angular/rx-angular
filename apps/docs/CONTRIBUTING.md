@@ -40,7 +40,7 @@ packages/            One docs set per package, each with its own versions
 - `legacy/` is a shelf, not a page type. It holds how-to and reference pages for apps still running Zone.js.
 - Keep only published pages and `_category_.json` files in `general/` and `packages/`. Freezing a version copies the whole package folder. Start a new page from the matching template in `templates/`.
 
-The packages are `state`, `template`, `cdk`, `isr`, `eslint-plugin` and `rebundle`. Each one appears in `docs-versions.js`, the `package` field below, Start here, the navbar Docs menu and the footer.
+The packages are `state`, `template`, `cdk`, `isr`, `eslint-plugin`, `rebundle` and `speculative-link`. Each one appears in `docs-versions.js`, the `package` field below, Start here, the navbar Docs menu and the footer.
 
 ## Naming and addresses
 
@@ -111,15 +111,15 @@ tags: [isr, guides]
 ---
 ```
 
-| Field              | Required        | Value                                                                                                             |
-| ------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `title`            | yes             | The page title. On reference pages, the exact export name.                                                        |
-| `sidebar_label`    | no              | A shorter label for the sidebar.                                                                                  |
-| `sidebar_position` | yes             | The order within the folder. Unique per folder.                                                                   |
-| `package`          | yes             | `state`, `template`, `cdk`, `isr`, `eslint-plugin` or `rebundle`. Start here, tutorials and concepts use `_site`. |
-| `tags`             | no              | Package names plus `guides`, `api-reference`, `examples`, `migration` or `tooling`.                               |
-| `id`               | `index.md` only | `overview`                                                                                                        |
-| `demo`             | no              | `none # <reason>` on a how-to or reference page with nothing to run, like a testing guide. See [Demos](#demos).   |
+| Field              | Required        | Value                                                                                                                                 |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`            | yes             | The page title. On reference pages, the exact export name.                                                                            |
+| `sidebar_label`    | no              | A shorter label for the sidebar.                                                                                                      |
+| `sidebar_position` | yes             | The order within the folder. Unique per folder.                                                                                       |
+| `package`          | yes             | `state`, `template`, `cdk`, `isr`, `eslint-plugin`, `rebundle` or `speculative-link`. Start here, tutorials and concepts use `_site`. |
+| `tags`             | no              | Package names plus `guides`, `api-reference`, `examples`, `migration` or `tooling`.                                                   |
+| `id`               | `index.md` only | `overview`                                                                                                                            |
+| `demo`             | no              | `none # <reason>` on a how-to or reference page with nothing to run, like a testing guide. See [Demos](#demos).                       |
 
 ## Demos
 

@@ -8,13 +8,14 @@
 
 RxAngular is made up of different packages that work together or standalone.
 
-| Package                                                               | Description                                                                                                                                              | Version                                                                                                                               |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [@rx-angular/state](https://rx-angular.io/docs/state)                 | A powerful state management library, providing a fully reactive way to manage state in components and services.                                          | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fstate.svg)](https://www.npmjs.com/package/%40rx-angular%2Fstate)                 |
-| [@rx-angular/template](https://rx-angular.io/docs/template)           | A set of directives and pipes designed for high-performance and non-blocking rendering for large-scale applications.                                     | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Ftemplate.svg)](https://www.npmjs.com/package/%40rx-angular%2Ftemplate)           |
-| [@rx-angular/cdk](https://rx-angular.io/docs/cdk)                     | A Component Development Kit for high-performance and ergonomic Angular UI libs and large-scale applications.                                             | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fcdk.svg)](https://www.npmjs.com/package/%40rx-angular%2Fcdk)                     |
-| [@rx-angular/isr](https://rx-angular.io/docs/isr)                     | A library that enables Angular Universal applications to generate static pages at runtime and then update them incrementally on demand or on a schedule. | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fisr.svg)](https://www.npmjs.com/package/%40rx-angular%2Fisr)                     |
-| [@rx-angular/eslint-plugin](https://rx-angular.io/docs/eslint-plugin) | A set of ESLint rules for building reactive, performant, and zone-less Angular applications.                                                             | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Feslint-plugin.svg)](https://www.npmjs.com/package/%40rx-angular%2Feslint-plugin) |
+| Package                                                                                 | Description                                                                                                                                              | Version                                                                                                                                     |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [@rx-angular/state](https://rx-angular.io/docs/state)                                   | A powerful state management library, providing a fully reactive way to manage state in components and services.                                          | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fstate.svg)](https://www.npmjs.com/package/%40rx-angular%2Fstate)                       |
+| [@rx-angular/template](https://rx-angular.io/docs/template)                             | A set of directives and pipes designed for high-performance and non-blocking rendering for large-scale applications.                                     | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Ftemplate.svg)](https://www.npmjs.com/package/%40rx-angular%2Ftemplate)                 |
+| [@rx-angular/cdk](https://rx-angular.io/docs/cdk)                                       | A Component Development Kit for high-performance and ergonomic Angular UI libs and large-scale applications.                                             | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fcdk.svg)](https://www.npmjs.com/package/%40rx-angular%2Fcdk)                           |
+| [@rx-angular/isr](https://rx-angular.io/docs/isr)                                       | A library that enables Angular Universal applications to generate static pages at runtime and then update them incrementally on demand or on a schedule. | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fisr.svg)](https://www.npmjs.com/package/%40rx-angular%2Fisr)                           |
+| [@rx-angular/eslint-plugin](https://rx-angular.io/docs/eslint-plugin)                   | A set of ESLint rules for building reactive, performant, and zone-less Angular applications.                                                             | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Feslint-plugin.svg)](https://www.npmjs.com/package/%40rx-angular%2Feslint-plugin)       |
+| 🆕 [@rx-angular/speculative-link](https://rx-angular.io/docs/packages/speculative-link) | Viewport-aware route preloading: a link loads the lazy route it leads to, and prefetches its data, as soon as it is visible.                             | [![npm](https://img.shields.io/npm/v/%40rx-angular%2Fspeculative-link.svg)](https://www.npmjs.com/package/%40rx-angular%2Fspeculative-link) |
 
 This repository holds a set of helpers that are aiming to provide:
 
@@ -97,6 +98,37 @@ export class CounterComponent {
 ```
 
 To learn more about `@rx-angular/state` and its capabilities, check out the official documentation at [https://rx-angular.io/docs/state](https://rx-angular.io/docs/state).
+
+### 🆕 Using `@rx-angular/speculative-link`
+
+`@rx-angular/speculative-link` makes navigations instant. A link marked with `speculativeLink` preloads the lazy route it leads to as soon as it enters the viewport, and a `preResolve` callback on the route can prefetch its data.
+
+Register the preloading strategy with the router:
+
+```ts
+import { provideRouter } from '@angular/router';
+import { withSpeculativeLinkPreloading } from '@rx-angular/speculative-link';
+
+bootstrapApplication(AppComponent, {
+  providers: [provideRouter(routes, withSpeculativeLinkPreloading())],
+});
+```
+
+Then mark the links:
+
+```ts
+import { RouterLink } from '@angular/router';
+import { SpeculativeLink } from '@rx-angular/speculative-link';
+
+@Component({
+  selector: 'app-nav',
+  imports: [RouterLink, SpeculativeLink],
+  template: `<a routerLink="/orders" speculativeLink="/orders">Orders</a>`,
+})
+export class NavComponent {}
+```
+
+To learn more about `@rx-angular/speculative-link`, check out the official documentation at [https://rx-angular.io/docs/packages/speculative-link](https://rx-angular.io/docs/packages/speculative-link), or try the [live demo](https://rx-angular.io/demos/?demo=speculative-link/essentials).
 
 ## Links
 

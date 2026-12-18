@@ -13,6 +13,7 @@ const PACKAGES = [
   'isr',
   'eslint-plugin',
   'rebundle',
+  'speculative-link',
 ];
 
 const DESCRIPTION =

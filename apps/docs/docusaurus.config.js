@@ -238,6 +238,10 @@ module.exports = {
                 label: '@rx-angular/rebundle',
                 to: 'docs/packages/rebundle',
               },
+              {
+                label: '@rx-angular/speculative-link',
+                to: 'docs/packages/speculative-link',
+              },
             ],
           },
           {
