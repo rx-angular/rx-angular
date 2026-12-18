@@ -200,6 +200,18 @@ export class HomeComponent {
       docs: 'https://rx-angular.io/docs/packages/cdk',
     },
     {
+      title: 'Speculative Link',
+      link: 'speculative-link',
+      description:
+        'Route preloading from @rx-angular/speculative-link: a link loads its route when it enters the viewport.',
+      highlights: [
+        'speculativeLink on the links of lazy routes',
+        'preResolve to fetch the data of a route ahead',
+        'preload: false to keep a route out',
+      ],
+      docs: 'https://rx-angular.io/docs/packages/speculative-link',
+    },
+    {
       title: 'Concepts',
       link: 'concepts',
       description:

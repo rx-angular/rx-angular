@@ -1548,6 +1548,134 @@
   }
 }
 
+/* speculative-link */
+.specLink {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 200px;
+}
+
+.specLink span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+}
+
+/* The link, and the chunk of its route. */
+.specLink i,
+.specLink b {
+  border-radius: 4px;
+  background: var(--sc-line-strong);
+}
+
+.specLink i {
+  flex: 1;
+  height: 8px;
+  animation: specLinkSeen 4.8s var(--sc-ease) infinite;
+}
+
+.specLink b {
+  width: 14px;
+  height: 14px;
+  animation: specLinkLoaded 4.8s var(--sc-ease) infinite;
+}
+
+.specLink [data-late] i {
+  animation-name: specLinkSeenLate;
+}
+
+.specLink [data-late] b {
+  animation-name: specLinkLoadedLate;
+}
+
+/* The viewport: two links tall, it moves from the first pair to the second. */
+.specLink em {
+  position: absolute;
+  inset: -7px -9px auto;
+  height: 58px;
+  border: 1.5px solid var(--sc-accent);
+  border-radius: 9px;
+  animation: specLinkViewport 4.8s var(--sc-ease) infinite;
+}
+
+@keyframes specLinkViewport {
+  0%,
+  35% {
+    transform: none;
+  }
+  50%,
+  88% {
+    transform: translateY(52px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes specLinkSeen {
+  0%,
+  4% {
+    background: var(--sc-line-strong);
+  }
+  10%,
+  92% {
+    background: color-mix(in srgb, var(--sc-accent) 45%, transparent);
+  }
+  100% {
+    background: var(--sc-line-strong);
+  }
+}
+
+@keyframes specLinkLoaded {
+  0%,
+  12% {
+    background: var(--sc-line-strong);
+    transform: scale(0.7);
+  }
+  20%,
+  92% {
+    background: var(--sc-accent);
+    transform: none;
+  }
+  100% {
+    background: var(--sc-line-strong);
+    transform: scale(0.7);
+  }
+}
+
+@keyframes specLinkSeenLate {
+  0%,
+  48% {
+    background: var(--sc-line-strong);
+  }
+  54%,
+  92% {
+    background: color-mix(in srgb, var(--sc-accent) 45%, transparent);
+  }
+  100% {
+    background: var(--sc-line-strong);
+  }
+}
+
+@keyframes specLinkLoadedLate {
+  0%,
+  56% {
+    background: var(--sc-line-strong);
+    transform: scale(0.7);
+  }
+  64%,
+  92% {
+    background: var(--sc-accent);
+    transform: none;
+  }
+  100% {
+    background: var(--sc-line-strong);
+    transform: scale(0.7);
+  }
+}
+
 /* eslint-plugin */
 .lint {
   width: 88%;
@@ -1982,5 +2110,14 @@
 
   .isrWire i {
     opacity: 0;
+  }
+
+  /* The links in the viewport are loaded, the ones below are not. */
+  .specLink span:not([data-late]) i {
+    background: color-mix(in srgb, var(--sc-accent) 45%, transparent);
+  }
+
+  .specLink span:not([data-late]) b {
+    background: var(--sc-accent);
   }
 }

@@ -15,6 +15,7 @@ const packageLabels = {
   isr: 'ISR',
   'eslint-plugin': 'ESLint plugin',
   rebundle: 'Rebundle',
+  'speculative-link': 'Speculative Link',
 };
 
 /**

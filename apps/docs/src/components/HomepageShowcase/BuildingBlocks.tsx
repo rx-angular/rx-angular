@@ -337,6 +337,21 @@ function RebundleViz(): React.JSX.Element {
   );
 }
 
+/** A viewport moves down a list of links; each link it reaches loads its route. */
+function SpeculativeLinkViz(): React.JSX.Element {
+  return (
+    <div className={styles.specLink} aria-hidden>
+      {Array.from({ length: 4 }, (_, i) => (
+        <span key={i} data-late={i > 1 ? 'true' : undefined}>
+          <i />
+          <b />
+        </span>
+      ))}
+      <em />
+    </div>
+  );
+}
+
 /** A lint rule catching a manual change-detection call. */
 function LintViz(): React.JSX.Element {
   return (
@@ -485,7 +500,7 @@ const GROUPS: Group[] = [
         title: 'Guardrails in your editor',
         body: 'Lint rules that keep an app reactive, zoneless and free of manual change detection.',
         to: '/docs/packages/eslint-plugin/',
-        span: 'half',
+        span: 'third',
         Viz: LintViz,
       },
       {
@@ -493,8 +508,16 @@ const GROUPS: Group[] = [
         title: 'Fewer, smarter chunks',
         body: 'Merges the many small chunks esbuild emits into a few, cutting initial requests.',
         to: '/docs/packages/rebundle/',
-        span: 'half',
+        span: 'third',
         Viz: RebundleViz,
+      },
+      {
+        pkg: '@rx-angular/speculative-link',
+        title: 'Routes that load before the click',
+        body: 'A link in the viewport preloads its lazy route and prefetches its data, so the navigation is instant.',
+        to: '/docs/packages/speculative-link/',
+        span: 'third',
+        Viz: SpeculativeLinkViz,
       },
     ],
   },

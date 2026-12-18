@@ -12,5 +12,6 @@ module.exports = {
     isr: '22.x',
     'eslint-plugin': '3.x',
     rebundle: '1.x',
+    'speculative-link': '22.x',
   },
 };
