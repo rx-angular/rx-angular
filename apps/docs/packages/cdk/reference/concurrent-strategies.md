@@ -103,6 +103,27 @@ solve. React's concurrent renderer solves the equivalent problem in its own
 framework; the shared idea is a scheduler that can pause long work to keep input
 responsive (see [web.dev on the RAIL model](https://web.dev/articles/rail)).
 
+## Application stability
+
+Work that a concurrent strategy has queued is a
+[pending task](https://angular.dev/api/core/PendingTasks) of the application: the
+app is not stable (`ApplicationRef.isStable`, `ApplicationRef.whenStable()`) until
+the work ran or was canceled. The same holds for the `local` strategy while it
+waits for the animation frame. Everything in Angular that waits for stability
+therefore also waits for the scheduled rendering:
+
+- **Hydration** removes the server-rendered DOM that no view claimed once the app
+  is stable. Views a directive such as `rxFor` creates over several frames are
+  hydrated instead of being removed and created again.
+- **Server-side rendering** serializes the page once the app is stable.
+- **Tests** can `await fixture.whenStable()` to wait for the scheduled rendering.
+
+The pending tasks belong to one application. `RxStrategyProvider` hands them to
+the `behavior` of every strategy it serves, so applications that render in
+parallel on a server do not affect each other. See
+[Custom render strategies](../legacy/custom-strategies.md) for how a custom
+strategy takes part.
+
 ## Import path
 
 ```ts
