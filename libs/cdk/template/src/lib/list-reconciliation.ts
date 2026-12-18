@@ -50,6 +50,10 @@ export abstract class LiveCollection<T, V> {
 
 /**
  * 1: same item, nothing to update; -1: same item, value identity changed; 0: different items.
+ *
+ * This is the per-item part of the scans below. It is a separate, tiny function on purpose: it
+ * gets optimized by the JS engine after a few hundred calls, so even the very first scans of a
+ * collection mostly run optimized code.
  */
 function valuesMatching<V>(
   liveIdx: number,
@@ -59,20 +63,131 @@ function valuesMatching<V>(
   trackBy: TrackByFunction<V>,
   indexIndependent: boolean,
 ): number {
-  if (
-    (indexIndependent || liveIdx === newIdx) &&
-    Object.is(liveValue, newValue)
-  ) {
+  const sameValue = Object.is(liveValue, newValue);
+  if (sameValue && (indexIndependent || liveIdx === newIdx)) {
     // matching and no value identity to update
     return 1;
   } else if (
     Object.is(trackBy(liveIdx, liveValue), trackBy(newIdx, newValue))
   ) {
-    // matching but requires value identity update
-    return -1;
+    // matching, the value identity needs an update unless only the index changed
+    return sameValue ? 1 : -1;
   }
 
   return 0;
+}
+
+/**
+ * Consumes the items matching at the end of both collections, down to `startIdx` (inclusive).
+ * Returns the number of matched items.
+ */
+function matchFromEnd<T, V>(
+  liveCollection: LiveCollection<T, V>,
+  newItems: V[],
+  trackByFn: TrackByFunction<V>,
+  indexIndependent: boolean,
+  startIdx: number,
+  liveEndIdx: number,
+  newEndIdx: number,
+): number {
+  const initialLiveEndIdx = liveEndIdx;
+  while (liveEndIdx >= startIdx && newEndIdx >= startIdx) {
+    const newValue = newItems[newEndIdx];
+    const matching = valuesMatching(
+      liveEndIdx,
+      liveCollection.at(liveEndIdx),
+      newEndIdx,
+      newValue,
+      trackByFn,
+      indexIndependent,
+    );
+    if (matching === 0) {
+      break;
+    }
+    if (matching < 0) {
+      liveCollection.updateValue(liveEndIdx, newValue);
+    }
+    liveEndIdx--;
+    newEndIdx--;
+  }
+  return initialLiveEndIdx - liveEndIdx;
+}
+
+const EDGE_NONE = 0;
+const EDGE_SWAPPED = 1;
+const EDGE_MOVED = 2;
+const EDGE_REMOVED = 3;
+
+/**
+ * Looks at the ends of the unmatched part `live[start..liveEnd]` vs `new[start..newEnd]` (the items
+ * at `start` and at the ends are known not to match) and applies a swap or a single move if that is
+ * a minimal operation.
+ *
+ * @returns `EDGE_SWAPPED` when the live start and end items were swapped, `EDGE_MOVED` when the
+ *     live end item was moved to the start, `EDGE_REMOVED` when the live start item looks removed
+ *     (nothing is done, the caller parks it) and `EDGE_NONE` otherwise.
+ */
+function reconcileEdges<T, V>(
+  liveCollection: LiveCollection<T, V>,
+  newItems: V[],
+  trackByFn: TrackByFunction<V>,
+  startIdx: number,
+  liveStartKey: unknown,
+  liveEndIdx: number,
+  newEndIdx: number,
+  parked: Map<unknown, T> | undefined,
+): number {
+  const newStartValue = newItems[startIdx];
+  const newStartKey = trackByFn(startIdx, newStartValue);
+  const liveEndKey = trackByFn(liveEndIdx, liveCollection.at(liveEndIdx));
+  // The live end item is the new start item: it can't stay in place together with any other item,
+  // moving it is minimal - unless it's the only item that stays. Only take these shortcuts when
+  // another item is confirmed to stay, the window solve is minimal in any case.
+  if (Object.is(newStartKey, liveEndKey) && startIdx < newEndIdx) {
+    const newEndValue = newItems[newEndIdx];
+    const newSecondKey = trackByFn(startIdx + 1, newItems[startIdx + 1]);
+    if (Object.is(trackByFn(newEndIdx, newEndValue), liveStartKey)) {
+      // swap on both ends: minimal if the ends are adjacent or the item after the start stays
+      if (
+        liveEndIdx - startIdx === 1 ||
+        Object.is(
+          trackByFn(startIdx + 1, liveCollection.at(startIdx + 1)),
+          newSecondKey,
+        )
+      ) {
+        liveCollection.swap(startIdx, liveEndIdx);
+        if (!Object.is(liveCollection.at(liveEndIdx), newEndValue)) {
+          liveCollection.updateValue(liveEndIdx, newEndValue);
+        }
+        if (!Object.is(liveCollection.at(startIdx), newStartValue)) {
+          liveCollection.updateValue(startIdx, newStartValue);
+        }
+        return EDGE_SWAPPED;
+      }
+    } else if (Object.is(liveStartKey, newSecondKey)) {
+      // the live end item moves forward, the live start item stays right after it
+      liveCollection.move(liveEndIdx, startIdx);
+      if (!Object.is(liveCollection.at(startIdx), newStartValue)) {
+        liveCollection.updateValue(startIdx, newStartValue);
+      }
+      return EDGE_MOVED;
+    }
+  }
+
+  // The next live item is the new start item: the current live item was removed or moved further
+  // back. Parking it is always a minimal choice: any item following it in the live collection can
+  // follow the new start item.
+  if (
+    startIdx < liveEndIdx &&
+    (parked === undefined || !parked.has(liveStartKey)) &&
+    Object.is(
+      trackByFn(startIdx + 1, liveCollection.at(startIdx + 1)),
+      newStartKey,
+    )
+  ) {
+    return EDGE_REMOVED;
+  }
+  return EDGE_NONE;
 }
 
 /**
@@ -87,6 +202,9 @@ function valuesMatching<V>(
  *
  * Complexity: O(n + m) when the collections differ only at their ends, O(n + m + k log k) otherwise
  * (k = number of retained items in the unsolved middle part). Memory: O(n + m) on the slow path.
+ *
+ * The scan from the end and the detection at the edges are separate functions on purpose: in one
+ * large function, the optimizing compile job of the JS engine starts late and takes long.
  *
  * @param liveCollection the current, live collection;
  * @param newCollection the new, incoming collection;
@@ -143,79 +261,45 @@ export function reconcile<T, V>(
     }
 
     // compare from the end, consume the whole matching tail at once
-    const prevLiveEndIdx = liveEndIdx;
-    while (liveEndIdx >= liveStartIdx && newEndIdx >= liveStartIdx) {
-      const newEndValue = newItems[newEndIdx];
-      const isEndMatching = valuesMatching(
-        liveEndIdx,
-        liveCollection.at(liveEndIdx),
-        newEndIdx,
-        newEndValue,
-        trackByFn,
-        trackByIsIndexIndependent,
-      );
-      if (isEndMatching === 0) {
+    const matchedAtEnd = matchFromEnd(
+      liveCollection,
+      newItems,
+      trackByFn,
+      trackByIsIndexIndependent,
+      liveStartIdx,
+      liveEndIdx,
+      newEndIdx,
+    );
+    if (matchedAtEnd > 0) {
+      liveEndIdx -= matchedAtEnd;
+      newEndIdx -= matchedAtEnd;
+      if (liveStartIdx > liveEndIdx || liveStartIdx > newEndIdx) {
         break;
       }
-      if (isEndMatching < 0) {
-        liveCollection.updateValue(liveEndIdx, newEndValue);
-      }
-      liveEndIdx--;
-      newEndIdx--;
-    }
-    if (liveEndIdx !== prevLiveEndIdx) {
-      continue;
     }
 
-    // Detect swap and moves. The live end item is the new start item: it can't stay in place
-    // together with any other item, moving it is minimal - unless it's the only item that stays.
-    // Only take these shortcuts when another item is confirmed to stay, the slow path is minimal.
+    // detect swaps, single moves and removals at the ends of the unmatched part
     const liveStartKey = trackByFn(liveStartIdx, liveStartValue);
-    const newStartKey = trackByFn(liveStartIdx, newStartValue);
-    const liveEndKey = trackByFn(liveEndIdx, liveCollection.at(liveEndIdx));
-    if (Object.is(newStartKey, liveEndKey) && liveStartIdx < newEndIdx) {
-      const newEndValue = newItems[newEndIdx];
-      const newSecondKey = trackByFn(
-        liveStartIdx + 1,
-        newItems[liveStartIdx + 1],
-      );
-      if (Object.is(trackByFn(newEndIdx, newEndValue), liveStartKey)) {
-        // swap on both ends: minimal if the ends are adjacent or the item after the start stays
-        if (
-          liveEndIdx - liveStartIdx === 1 ||
-          Object.is(
-            trackByFn(liveStartIdx + 1, liveCollection.at(liveStartIdx + 1)),
-            newSecondKey,
-          )
-        ) {
-          liveCollection.swap(liveStartIdx, liveEndIdx);
-          liveCollection.updateValue(liveEndIdx, newEndValue);
-          liveCollection.updateValue(liveStartIdx, newStartValue);
-          newEndIdx--;
-          liveEndIdx--;
-          liveStartIdx++;
-          continue;
-        }
-      } else if (Object.is(liveStartKey, newSecondKey)) {
-        // the live end item moves forward, the live start item stays right after it
-        liveCollection.move(liveEndIdx, liveStartIdx);
-        liveCollection.updateValue(liveStartIdx, newStartValue);
-        liveStartIdx++;
-        continue;
-      }
-    }
-
-    // The next live item is the new start item: the current live item was removed or moved
-    // further back. Park it, it is either re-attached or destroyed at the end. Parking it is always
-    // a minimal choice: any item following it in the live collection can follow the new start item.
-    if (
-      liveStartIdx < liveEndIdx &&
-      (parked === undefined || !parked.has(liveStartKey)) &&
-      Object.is(
-        trackByFn(liveStartIdx + 1, liveCollection.at(liveStartIdx + 1)),
-        newStartKey,
-      )
-    ) {
+    const edgeOperation = reconcileEdges(
+      liveCollection,
+      newItems,
+      trackByFn,
+      liveStartIdx,
+      liveStartKey,
+      liveEndIdx,
+      newEndIdx,
+      parked,
+    );
+    if (edgeOperation === EDGE_SWAPPED) {
+      newEndIdx--;
+      liveEndIdx--;
+      liveStartIdx++;
+      continue;
+    } else if (edgeOperation === EDGE_MOVED) {
+      liveStartIdx++;
+      continue;
+    } else if (edgeOperation === EDGE_REMOVED) {
+      // park the item, it is either re-attached or destroyed at the end
       (parked ??= new Map()).set(
         liveStartKey,
         liveCollection.detach(liveStartIdx),
@@ -408,23 +492,19 @@ function reportDuplicateKeys<V>(
   newItems: V[],
   trackByFn: TrackByFunction<V>,
 ): void {
-  const keyToIdx = new Map<unknown, number[]>();
+  // key -> last index it was seen at
+  const lastIdx = new Map<unknown, number>();
+  const duplicatedKeysMsg: string[] = [];
   for (let i = 0; i < newItems.length; i++) {
     const key = trackByFn(i, newItems[i]);
-    const idxSoFar = keyToIdx.get(key);
-    if (idxSoFar !== undefined) {
-      idxSoFar.push(i);
-    } else {
-      keyToIdx.set(key, [i]);
-    }
-  }
-  const duplicatedKeysMsg = [];
-  for (const [key, idx] of keyToIdx) {
-    for (let i = 1; i < idx.length; i++) {
+    const prevIdx = lastIdx.get(key);
+    if (prevIdx !== undefined) {
+      // `String`: a symbol can't be converted implicitly
       duplicatedKeysMsg.push(
-        `key "${key}" at index "${idx[i - 1]}" and "${idx[i]}"`,
+        `key "${String(key)}" at index "${prevIdx}" and "${i}"`,
       );
     }
+    lastIdx.set(key, i);
   }
   if (duplicatedKeysMsg.length > 0) {
     const message =

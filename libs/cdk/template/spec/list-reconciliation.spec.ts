@@ -126,8 +126,11 @@ describe('reconcile', () => {
       const devMode = (globalThis as any).ngDevMode;
       // the dev mode duplicate key check calls trackBy for every item
       (globalThis as any).ngDevMode = false;
-      reconcile(live, items.slice(1), trackBy, true);
-      (globalThis as any).ngDevMode = devMode;
+      try {
+        reconcile(live, items.slice(1), trackBy, true);
+      } finally {
+        (globalThis as any).ngDevMode = devMode;
+      }
       expect(live.values()).toEqual(items.slice(1));
       expect(live.ops.update).toBe(0);
       expect(trackBy.mock.calls.length).toBe(2);
@@ -142,6 +145,78 @@ describe('reconcile', () => {
       expect(live.values()[1]).toBe(next[1]);
       expect(live.ops.update).toBe(3);
     });
+  });
+
+  it('should not update shifted items that kept their identity for any trackBy', () => {
+    const items = range(100);
+    // every remaining item shifts by one
+    let live = new TestCollection<Item>(items);
+    reconcile(live, items.slice(1), trackById);
+    expect(live.values()).toEqual(items.slice(1));
+    expect(live.ops).toEqual({ create: 0, destroy: 1, moved: 0, update: 0 });
+
+    const next = [{ id: -1 }, ...items];
+    next.splice(50, 1);
+    live = new TestCollection<Item>(items);
+    reconcile(live, next, trackById);
+    expect(live.values()).toEqual(next);
+    expect(live.ops).toEqual({ create: 1, destroy: 1, moved: 0, update: 0 });
+  });
+
+  it('should not update swapped and moved items that kept their identity', () => {
+    const items = range(10);
+    const swapped = items.slice();
+    [swapped[0], swapped[9]] = [swapped[9], swapped[0]];
+    let live = new TestCollection<Item>(items);
+    reconcile(live, swapped, trackById);
+    expect(live.values()).toEqual(swapped);
+    expect(live.ops).toEqual({ create: 0, destroy: 0, moved: 2, update: 0 });
+
+    const moved = [items[9], ...items.slice(0, 9)];
+    live = new TestCollection<Item>(items);
+    reconcile(live, moved, trackById);
+    expect(live.values()).toEqual(moved);
+    expect(live.ops).toEqual({ create: 0, destroy: 0, moved: 1, update: 0 });
+
+    // a new identity is still applied
+    const updated = swapped.map((item) => ({ ...item }));
+    live = new TestCollection<Item>(items);
+    reconcile(live, updated, trackById);
+    live.values().forEach((value, i) => expect(value).toBe(updated[i]));
+  });
+
+  it('should call trackBy once for an item that looks removed', () => {
+    const items = range(10);
+    const live = new TestCollection<Item>(items);
+    const calls = new Map<Item, number>();
+    const devMode = (globalThis as any).ngDevMode;
+    (globalThis as any).ngDevMode = false;
+    try {
+      // the first item is parked, the last one is replaced: the tail doesn't match
+      reconcile(live, [...items.slice(1, 9), { id: 99 }], (_, item) => {
+        calls.set(item, (calls.get(item) ?? 0) + 1);
+        return item.id;
+      });
+    } finally {
+      (globalThis as any).ngDevMode = devMode;
+    }
+    expect(live.ops).toEqual({ create: 1, destroy: 2, moved: 0, update: 0 });
+    // start comparison + its key for the edge detection, where it is parked
+    expect(calls.get(items[0])).toBe(2);
+  });
+
+  it('should report duplicated keys, also symbols', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const key = Symbol('key');
+    const live = new TestCollection<number>([1]);
+    reconcile(live, [1, 2, 3, 4], (_, v) => (v > 1 ? key : v));
+    expect(live.values()).toEqual([1, 2, 3, 4]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(
+      'key "Symbol(key)" at index "1" and "2", \n' +
+        'key "Symbol(key)" at index "2" and "3".',
+    );
+    warn.mockRestore();
   });
 
   it('should treat equal values at different indices as different items for an index based trackBy', () => {
