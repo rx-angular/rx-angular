@@ -1,6 +1,6 @@
 # Scheduler benchmark
 
-Measures how the concurrent strategies of `@rx-angular/cdk` behave with native `scheduler.postTask()` scheduling, against the scheduler on `main`. It belongs to the netidee AP5 task "Integration of Native Scheduling Techniques".
+Measures how the concurrent strategies of `@rx-angular/cdk` behave with native `scheduler.postTask()` scheduling, against the scheduler on `main`.
 
 **Results: [results/results.md](results/results.md). Verdict: [Findings](#findings).**
 
