@@ -20,6 +20,7 @@ This will:
 
 - Determine version bumps from conventional commits
 - Update `package.json` versions
+- Raise the dependency range of the packages that depend on a released one, e.g. the peer dependency of `template` and `state` on `cdk` (`^22.0.0` becomes `^22.1.0` when `cdk` 22.1.0 is released)
 - Generate project changelogs
 - Commit, tag, and push
 - Create GitHub Releases
@@ -98,3 +99,4 @@ From then on the package is released with the two workflows above, like the othe
 - Both workflows are manually triggered (`workflow_dispatch`).
 - Always run **Release** first, then **Publish**.
 - For major version bumps, update peer dependencies (e.g. `template` depends on `cdk`) in a separate commit before releasing.
+- A package always requires at least the version of the other packages it was released with: `release.version.preserveMatchingDependencyRanges` is `false` in `nx.json`. Without it Nx keeps a range that the new version still matches, and e.g. a new `template` could be installed with an older `cdk` it was never built or tested with.
