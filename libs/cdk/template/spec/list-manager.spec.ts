@@ -68,6 +68,7 @@ class ListTemplateManagerSpecComponent implements AfterViewInit {
   values$ = new ReplaySubject<number[]>(1);
 
   latestRenderedValue: any;
+  renderedValues: any[] = [];
 
   constructor(
     private iterableDiffers: IterableDiffers,
@@ -102,6 +103,7 @@ class ListTemplateManagerSpecComponent implements AfterViewInit {
     });
     this.listManager.render(this.values$).subscribe((v: any) => {
       this.latestRenderedValue = v;
+      this.renderedValues.push(v);
     });
   }
 }
@@ -135,6 +137,7 @@ let componentInstance: {
   templateRef: TemplateRef<any>;
   values$: ReplaySubject<any[]>;
   latestRenderedValue: any;
+  renderedValues: any[];
 };
 let componentNativeElement: any;
 const setupListManagerComponent = (): void => {
@@ -182,6 +185,23 @@ describe('list-manager', () => {
     fixtureComponent.detectChanges();
     const componentContent = componentNativeElement.textContent;
     expect(componentContent).toEqual('1');
+  });
+
+  it('should emit the rendered items', () => {
+    fixtureComponent.detectChanges();
+    componentInstance.values$.next([1]);
+    fixtureComponent.detectChanges();
+    expect(componentInstance.latestRenderedValue).toEqual([1]);
+  });
+
+  it('should emit the rendered items when nothing changed', () => {
+    const items = [1];
+    fixtureComponent.detectChanges();
+    componentInstance.values$.next(items);
+    fixtureComponent.detectChanges();
+    componentInstance.values$.next(items);
+    fixtureComponent.detectChanges();
+    expect(componentInstance.renderedValues).toEqual([[1], [1]]);
   });
 
   describe('exception handling', () => {
