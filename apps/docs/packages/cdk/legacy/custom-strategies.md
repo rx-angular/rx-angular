@@ -40,7 +40,7 @@ import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 ```ts
 export type RxRenderWork = <T = unknown>(cdRef: ChangeDetectorRef, scope?: coalescingObj, notification?: RxNotification<T>) => void;
 
-export type RxRenderBehavior = <T = unknown>(params: { work: () => any; scope?: coalescingObj; ngZone?: NgZone }) => (o: Observable<T>) => Observable<T>;
+export type RxRenderBehavior = <T = unknown>(params: { work: () => any; scope?: coalescingObj; ngZone?: NgZone; pendingTasks?: PendingTasks }) => (o: Observable<T>) => Observable<T>;
 
 export interface RxStrategyCredentials<S = string> {
   name: S;
@@ -61,7 +61,7 @@ export type RxStrategies<T extends string> = RxCustomStrategyCredentials<RxStrat
 Two shapes are easy to get wrong:
 
 - **`behavior` takes a single params object**, not positional arguments. Its
-  parameter is `{ work, scope?, ngZone? }`; a `RxRenderBehavior` returns an
+  parameter is `{ work, scope?, ngZone?, pendingTasks? }`; a `RxRenderBehavior` returns an
   operator that pipes the source through your scheduling of `work()`.
 - **`RxStrategyNames<T>` is generic-defaulted** as `RxStrategyNames<T extends string = string>`.
   The built-in native names are exactly `native | local | noop`; there is **no**
@@ -110,6 +110,59 @@ export const appConfig: ApplicationConfig = {
   ],
 };
 ```
+
+## Keeping the app unstable until the work ran
+
+`RxStrategyProvider` passes the [`PendingTasks`](https://angular.dev/api/core/PendingTasks)
+of the application to every `behavior` as `pendingTasks`. The built-in concurrent
+strategies and `local` hold a task while their work is queued, so hydration,
+server-side rendering and `whenStable()` wait for it.
+
+A custom strategy that builds on a built-in one takes part by passing the params
+on as a whole instead of picking single properties:
+
+```ts
+import { RX_CONCURRENT_STRATEGIES } from '@rx-angular/cdk/render-strategies';
+
+const delayed: RxStrategyCredentials = {
+  name: 'delayed',
+  work: (cdRef) => cdRef.detectChanges(),
+  behavior: (params) => (o$) => o$.pipe(delay(200), RX_CONCURRENT_STRATEGIES.normal.behavior(params)),
+};
+```
+
+A strategy with its own scheduling holds the task itself. Angular does not notice
+the timer below when it runs outside of the zone, the task tells it about it:
+
+```ts
+const timer: RxStrategyCredentials = {
+  name: 'timer',
+  work: (cdRef) => cdRef.detectChanges(),
+  behavior:
+    ({ work, pendingTasks }) =>
+    (o$) =>
+      o$.pipe(
+        switchMap(
+          (v) =>
+            new Observable((subscriber) => {
+              const done = pendingTasks?.add();
+              const id = setTimeout(() => {
+                work();
+                subscriber.next(v);
+                done?.();
+              }, 100);
+              return () => {
+                clearTimeout(id);
+                done?.();
+              };
+            }),
+        ),
+      ),
+};
+```
+
+Release the task on every path, also when the work is canceled: a task that is
+never released keeps the app from ever getting stable.
 
 ## See also
 

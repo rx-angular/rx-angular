@@ -1,4 +1,4 @@
-import { NgZone } from '@angular/core';
+import { NgZone, PendingTasks } from '@angular/core';
 import { coalesceWith } from '@rx-angular/cdk/coalescing';
 import { getZoneUnPatchedApi } from '@rx-angular/cdk/internals/core';
 import { Observable } from 'rxjs';
@@ -9,8 +9,10 @@ import {
   RxStrategyCredentials,
 } from './model';
 
-const animationFrameTick = () =>
+const animationFrameTick = (pendingTasks?: PendingTasks) =>
   new Observable<number>((subscriber) => {
+    // the app is not stable as long as the work waits for the frame
+    const done = pendingTasks?.add();
     // use the unpatched API no avoid zone interference
     const id = getZoneUnPatchedApi('requestAnimationFrame')(() => {
       subscriber.next(0);
@@ -19,6 +21,7 @@ const animationFrameTick = () =>
     return () => {
       // use the unpatched API no avoid zone interference
       getZoneUnPatchedApi('cancelAnimationFrame')(id);
+      done?.();
     };
   });
 
@@ -28,10 +31,13 @@ const localCredentials: RxStrategyCredentials = {
     cdRef.detectChanges();
   },
   behavior:
-    ({ work, scope, ngZone }) =>
+    ({ work, scope, ngZone, pendingTasks }) =>
     (o$) =>
       o$.pipe(
-        coalesceWith(animationFrameTick(), scope as Record<string, unknown>),
+        coalesceWith(
+          animationFrameTick(pendingTasks),
+          scope as Record<string, unknown>,
+        ),
         tap(() => (ngZone ? ngZone.run(() => work()) : work())),
       ),
 };

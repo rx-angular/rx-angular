@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, NgZone } from '@angular/core';
+import { ChangeDetectorRef, NgZone, PendingTasks } from '@angular/core';
 import { coalescingObj } from '@rx-angular/cdk/coalescing';
 import { RxNotification } from '@rx-angular/cdk/notifications';
 import { Observable } from 'rxjs';
@@ -18,6 +18,12 @@ export type RxRenderBehavior = <T = unknown>(params: {
   work: () => any;
   scope?: coalescingObj;
   ngZone?: NgZone;
+  /**
+   * The pending tasks of the application the work is scheduled for, set by the `RxStrategyProvider`.
+   * A strategy that defers the work in a way Angular does not notice holds a task until the work ran,
+   * so the application is not stable before it is rendered.
+   */
+  pendingTasks?: PendingTasks;
 }) => (o: Observable<T>) => Observable<T>;
 
 export interface RxStrategyCredentials<S = string> {

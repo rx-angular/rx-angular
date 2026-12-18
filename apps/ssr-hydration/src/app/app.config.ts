@@ -35,18 +35,14 @@ export const appConfig: ApplicationConfig = {
             work: hydrationTracker.isFullyHydrated()
               ? RX_CONCURRENT_STRATEGIES[name].work
               : (cdRef) => cdRef.markForCheck(),
-            behavior: ({ work, scope, ngZone }) => {
+            behavior: (params) => {
               return (o$) =>
                 o$.pipe(
                   switchMap(() =>
                     hydrationTracker.isFullyHydrated$.pipe((o$) =>
                       hydrationTracker.isFullyHydrated()
-                        ? RX_CONCURRENT_STRATEGIES[name].behavior({
-                            work,
-                            scope,
-                            ngZone,
-                          })(o$)
-                        : o$.pipe(tap(work)),
+                        ? RX_CONCURRENT_STRATEGIES[name].behavior(params)(o$)
+                        : o$.pipe(tap(params.work)),
                     ),
                   ),
                 );
