@@ -430,9 +430,9 @@ describe('viewport', () => {
       // the rendered views are measured after the layout of their frame, the
       // renderCallback is called before
       cy.wrap(sentinel)
-        .should((element) => {
+        .should(() => {
           expect(renderedViews.size).to.be.greaterThan(0);
-          expect(element.style.transform).eq(
+          expect(sentinel.style.transform).eq(
             `translate(0px, ${runwayHeight() - 1}px)`,
           );
         })
