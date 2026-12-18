@@ -16,6 +16,7 @@ import {
   output,
   Renderer2,
   signal,
+  ViewRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -515,6 +516,20 @@ export class RxVirtualView
       );
   }
 
+  /**
+   * Runs the change detection of the view that was just taken out of the
+   * container. If its template throws, the error is reported here and the
+   * switch goes on: the view that comes in must not depend on the one that
+   * leaves.
+   */
+  #checkViewThatLeft(view: ViewRef) {
+    try {
+      view.detectChanges();
+    } catch (error) {
+      this.#errorHandler.handleError(error);
+    }
+  }
+
   #observeSize$() {
     return this.#observer!.observeElementSize(
       this.#elementRef.nativeElement,
@@ -567,7 +582,9 @@ export class RxVirtualView
       const contentTpl =
         cachedContent ??
         viewContainerRef.createEmbeddedView(this.#content()!.templateRef);
-      placeHolder?.detectChanges();
+      if (placeHolder) {
+        this.#checkViewThatLeft(placeHolder);
+      }
       this.#markServerContent();
       this.visibilityChanged.emit({ content: true, placeholder: false });
       return contentTpl;
@@ -617,7 +634,7 @@ export class RxVirtualView
         content.destroy();
       }
 
-      content?.detectChanges();
+      this.#checkViewThatLeft(content);
     }
 
     if (this.#placeholder()) {

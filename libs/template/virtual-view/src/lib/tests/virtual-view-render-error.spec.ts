@@ -169,4 +169,36 @@ describe('RxVirtualView render errors', () => {
     expect(handleError).toHaveBeenCalledTimes(1);
     expect(unhandledErrors).toEqual([]);
   });
+
+  it('should show the placeholder while the content that leaves still throws', async () => {
+    start();
+    host.failContent = true;
+    show(true);
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+
+    // the content is checked once more when it is taken out
+    show(false);
+    await vi.waitFor(() => expect(text()).toBe('placeholder'));
+    expect(handleError).toHaveBeenCalledTimes(2);
+    expect(handleError).toHaveBeenLastCalledWith(renderError);
+
+    host.failContent = false;
+    show(true);
+    await vi.waitFor(() => expect(text()).toBe('content'));
+    expect(handleError).toHaveBeenCalledTimes(2);
+    expect(unhandledErrors).toEqual([]);
+  });
+
+  it('should show the content while the placeholder that leaves still throws', async () => {
+    start();
+    show(false);
+    await vi.waitFor(() => expect(text()).toBe('placeholder'));
+
+    host.failPlaceholder = true;
+    show(true);
+    await vi.waitFor(() => expect(text()).toBe('content'));
+    expect(handleError).toHaveBeenCalledTimes(1);
+    expect(handleError).toHaveBeenCalledWith(renderError);
+    expect(unhandledErrors).toEqual([]);
+  });
 });
