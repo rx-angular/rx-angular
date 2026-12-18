@@ -826,7 +826,16 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                           ngZone: this.patchZone ? this.ngZone : undefined,
                           scope: (this.cdRef as any).context || this.cdRef,
                         },
-                      ).pipe(ignoreElements()),
+                      ).pipe(
+                        // every error of this stream is an `[error, value]`
+                        // tuple of `onStrategy`
+                        catchError((err) => {
+                          throw Array.isArray(err) && err.length === 2
+                            ? err[0]
+                            : err;
+                        }),
+                        ignoreElements(),
+                      ),
                     ),
                   )
                 : (o$) => o$,
@@ -868,22 +877,12 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
       o$.pipe(
         catchError((err: unknown) => {
           this.partiallyFinished = keepPartiallyFinished();
-          this.reportError(err);
+          // the `[error, value]` tuples of `onStrategy` are unwrapped where
+          // they are created, so this is what was thrown
+          this.errorHandler.handleError(err);
           return of(null);
         }),
       );
-  }
-
-  /**
-   * A failed work of a render strategy arrives as `[error, value]`. Hand the
-   * original error to the `ErrorHandler`.
-   */
-  private reportError(err: unknown): void {
-    this.errorHandler.handleError(
-      Array.isArray(err) && err.length === 2 && err[0] instanceof Error
-        ? err[0]
-        : err,
-    );
   }
 
   private getDiffer(values: NgIterable<T>): IterableDiffer<T> | null {
