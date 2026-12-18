@@ -1,6 +1,6 @@
 import { NgZone } from '@angular/core';
 import { RxCoalescingOptions } from '@rx-angular/cdk/coalescing';
-import { Observable, throwError } from 'rxjs';
+import { Observable } from 'rxjs';
 import { catchError, map, take } from 'rxjs/operators';
 import { RxRenderWork, RxStrategyCredentials } from './model';
 
@@ -30,7 +30,11 @@ export function onStrategy<T>(
       scope: (options.scope as Record<string, unknown>) || {},
       ngZone: options.ngZone,
     }),
-    catchError((error) => throwError(() => [error, value])),
+    catchError((error) => {
+      // thrown, as `throwError(() => ...)` only exists in rxjs 7: rxjs 6
+      // would hand the function itself to the subscriber
+      throw [error, value];
+    }),
     map(() => value),
     take(1),
   );
