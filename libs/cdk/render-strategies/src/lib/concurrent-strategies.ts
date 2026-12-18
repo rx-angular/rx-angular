@@ -1,4 +1,4 @@
-import { NgZone } from '@angular/core';
+import { NgZone, PendingTasks } from '@angular/core';
 import { coalescingManager, coalescingObj } from '@rx-angular/cdk/coalescing';
 import {
   cancelCallback,
@@ -20,13 +20,14 @@ forceFrameRate(60);
 const immediateStrategy: RxStrategyCredentials = {
   name: 'immediate',
   work: (cdRef) => cdRef.detectChanges(),
-  behavior: ({ work, scope, ngZone }) => {
+  behavior: ({ work, scope, ngZone, pendingTasks }) => {
     return (o$) =>
       o$.pipe(
         scheduleOnQueue(work, {
           ngZone,
           priority: PriorityLevel.ImmediatePriority,
           scope,
+          pendingTasks,
         }),
       );
   },
@@ -35,13 +36,14 @@ const immediateStrategy: RxStrategyCredentials = {
 const userBlockingStrategy: RxStrategyCredentials = {
   name: 'userBlocking',
   work: (cdRef) => cdRef.detectChanges(),
-  behavior: ({ work, scope, ngZone }) => {
+  behavior: ({ work, scope, ngZone, pendingTasks }) => {
     return (o$) =>
       o$.pipe(
         scheduleOnQueue(work, {
           ngZone,
           priority: PriorityLevel.UserBlockingPriority,
           scope,
+          pendingTasks,
         }),
       );
   },
@@ -50,13 +52,14 @@ const userBlockingStrategy: RxStrategyCredentials = {
 const normalStrategy: RxStrategyCredentials = {
   name: 'normal',
   work: (cdRef) => cdRef.detectChanges(),
-  behavior: ({ work, scope, ngZone }) => {
+  behavior: ({ work, scope, ngZone, pendingTasks }) => {
     return (o$) =>
       o$.pipe(
         scheduleOnQueue(work, {
           ngZone,
           priority: PriorityLevel.NormalPriority,
           scope,
+          pendingTasks,
         }),
       );
   },
@@ -65,13 +68,14 @@ const normalStrategy: RxStrategyCredentials = {
 const lowStrategy: RxStrategyCredentials = {
   name: 'low',
   work: (cdRef) => cdRef.detectChanges(),
-  behavior: ({ work, scope, ngZone }) => {
+  behavior: ({ work, scope, ngZone, pendingTasks }) => {
     return (o$) =>
       o$.pipe(
         scheduleOnQueue(work, {
           ngZone,
           priority: PriorityLevel.LowPriority,
           scope,
+          pendingTasks,
         }),
       );
   },
@@ -80,13 +84,14 @@ const lowStrategy: RxStrategyCredentials = {
 const idleStrategy: RxStrategyCredentials = {
   name: 'idle',
   work: (cdRef) => cdRef.detectChanges(),
-  behavior: ({ work, scope, ngZone }) => {
+  behavior: ({ work, scope, ngZone, pendingTasks }) => {
     return (o$) =>
       o$.pipe(
         scheduleOnQueue(work, {
           ngZone,
           priority: PriorityLevel.IdlePriority,
           scope,
+          pendingTasks,
         }),
       );
   },
@@ -99,6 +104,7 @@ function scheduleOnQueue<T>(
     scope: coalescingObj;
     delay?: number;
     ngZone: NgZone;
+    pendingTasks?: PendingTasks;
   },
 ): MonoTypeOperatorFunction<T> {
   const scope = (options.scope as Record<string, unknown>) || {};
@@ -108,6 +114,8 @@ function scheduleOnQueue<T>(
       switchMap((v) =>
         new Observable<T>((subscriber) => {
           coalescingManager.add(scope);
+          // the app is not stable as long as the work is queued
+          const done = options.pendingTasks?.add();
           // released once: by the work, or by the teardown if it comes first
           let released = false;
           const release = () => {
@@ -130,14 +138,19 @@ function scheduleOnQueue<T>(
               } finally {
                 release();
               }
-              if (failed) {
-                if (subscriber.closed) {
-                  // the work ended its own render: do not lose the error
-                  throw error;
+              try {
+                if (failed) {
+                  if (subscriber.closed) {
+                    // the work ended its own render: do not lose the error
+                    throw error;
+                  }
+                  subscriber.error(error);
+                } else {
+                  subscriber.next(v);
                 }
-                subscriber.error(error);
-              } else {
-                subscriber.next(v);
+              } finally {
+                // after the emission: a render it schedules takes over first
+                done?.();
               }
             },
             { delay: options.delay, ngZone: options.ngZone },
@@ -145,6 +158,7 @@ function scheduleOnQueue<T>(
           return () => {
             release();
             cancelCallback(task);
+            done?.();
           };
         }).pipe(mapTo(v)),
       ),

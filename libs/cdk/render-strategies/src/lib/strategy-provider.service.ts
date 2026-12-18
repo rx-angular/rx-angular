@@ -6,6 +6,7 @@ import {
   Injector,
   NgZone,
   Optional,
+  PendingTasks,
 } from '@angular/core';
 import {
   BehaviorSubject,
@@ -146,9 +147,16 @@ export class RxStrategyProvider<T extends string = string> {
     // looked up lazily: an ErrorHandler may depend on this service
     @Optional()
     private readonly injector?: Injector,
+    @Optional()
+    pendingTasks?: PendingTasks,
   ) {
     this._cfg = mergeDefaultConfig(cfg);
-    this._strategies$.next(this._cfg.customStrategies as any);
+    this._strategies$.next(
+      withPendingTasks(
+        this._cfg.customStrategies as RxStrategies<T>,
+        pendingTasks,
+      ),
+    );
     this.primaryStrategy = this.config.primaryStrategy;
   }
 
@@ -276,6 +284,28 @@ export class RxStrategyProvider<T extends string = string> {
       });
     return abC;
   }
+}
+
+/**
+ * Hands the pending tasks of the app to the behavior of every strategy.
+ * The strategies are shared between apps, the pending tasks are not.
+ */
+function withPendingTasks<T extends string>(
+  strategies: RxStrategies<T>,
+  pendingTasks?: PendingTasks,
+): RxStrategies<T> {
+  if (!pendingTasks) {
+    return strategies;
+  }
+  const bound = {} as RxStrategies<T>;
+  for (const name of Object.keys(strategies) as RxStrategyNames<T>[]) {
+    const strategy = strategies[name];
+    bound[name] = {
+      ...strategy,
+      behavior: (params) => strategy.behavior({ ...params, pendingTasks }),
+    };
+  }
+  return bound;
 }
 
 function getWork<T>(
