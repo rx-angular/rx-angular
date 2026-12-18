@@ -17,7 +17,6 @@ import {
   RxDefaultListViewContext,
   RxListViewComputedContext,
 } from './list-view-context';
-import { createErrorHandler } from './render-error';
 
 type View<T = unknown> = EmbeddedViewRef<RxDefaultListViewContext<T>> & {
   _tempView?: boolean;
@@ -117,11 +116,15 @@ class WorkQueue<T> {
     // With an error handler, a failing operation is reported and the other
     // operations still run. The live collection is rebuilt from the view
     // container on the next reconcile, so the next value repairs the list.
+    // `onStrategy` reports a failed operation as `[error, value]`: the error
+    // handler gets what the operation threw.
     const handleError = (o$: Observable<null>): Observable<null> =>
       errorHandler
         ? o$.pipe(
             catchError((error) => {
-              errorHandler.handleError(error);
+              errorHandler.handleError(
+                Array.isArray(error) && error.length === 2 ? error[0] : error,
+              );
               return of(null);
             }),
           )
@@ -169,7 +172,7 @@ export class RxLiveCollection<T> extends LiveCollection<View<T>, T> {
   private lastCount: number | undefined = undefined;
   private workQueue = new WorkQueue<T>(
     this.strategyProvider,
-    this.errorHandler ? createErrorHandler(this.errorHandler) : undefined,
+    this.errorHandler,
   );
   private _virtualViews: View<T>[];
 

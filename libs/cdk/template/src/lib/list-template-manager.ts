@@ -98,11 +98,16 @@ export function createListTemplateManager<
     },
   };
 
-  function handleError() {
+  /**
+   * @param keepPartiallyFinished whether the views may still differ from the
+   * differ after the error, so the next diff has to start from the rendered
+   * views
+   */
+  function handleError(keepPartiallyFinished: () => boolean = () => false) {
     return (o$) =>
       o$.pipe(
         catchError((err: Error) => {
-          partiallyFinished = false;
+          partiallyFinished = keepPartiallyFinished();
           errorHandler.handleError(err);
           return of(null);
         }),
@@ -173,7 +178,8 @@ export function createListTemplateManager<
               () => notifyParent,
               ngZone,
             ),
-            handleError(),
+            // the parent's change detection may fail after a change did
+            handleError(() => changeFailed),
             map(() => iterable),
           );
         }),
