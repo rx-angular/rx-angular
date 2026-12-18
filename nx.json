@@ -229,7 +229,6 @@
       "include": [
         ".oxlintrc.json",
         "apps/rebundle-demo/**/*",
-        "apps/rebundle-demo-e2e/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -250,7 +249,6 @@
       "include": [
         "eslint.config.mjs",
         "apps/rebundle-demo/**/*",
-        "apps/rebundle-demo-e2e/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -272,7 +270,7 @@
         "openTargetName": "open-cypress"
       },
       "include": [
-        "apps/rebundle-demo-e2e/**/*",
+        "apps/rebundle-demo/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*"
