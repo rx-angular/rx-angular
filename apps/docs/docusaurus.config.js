@@ -80,6 +80,7 @@ module.exports = {
       };
     },
     ...packageDocs(editUrl),
+    require.resolve('./plugins/site-navigation'),
     [
       require.resolve('@docusaurus/plugin-client-redirects'),
       {
@@ -179,72 +180,15 @@ module.exports = {
           alt: 'RxAngular',
           src: 'img/logo.svg',
         },
+        // The packages, Learn, Concepts and Demos live in the sidebar (see
+        // plugins/site-navigation.js), so every page is one click away.
         items: [
           {
-            type: 'dropdown',
+            // The way into the docs from pages without that sidebar (blog,
+            // contributing, not found). The phone menu leaves out the items
+            // on the left, since it shows the sidebar on every page.
+            to: '/docs',
             label: 'Docs',
-            position: 'left',
-            items: [
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'state',
-                label: 'State',
-              },
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'template',
-                label: 'Template',
-              },
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'cdk',
-                label: 'CDK',
-              },
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'isr',
-                label: 'ISR',
-              },
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'eslint-plugin',
-                label: 'ESLint plugin',
-              },
-              {
-                type: 'doc',
-                docId: 'overview',
-                docsPluginId: 'rebundle',
-                label: 'Rebundle',
-              },
-            ],
-          },
-          {
-            to: '/docs/tutorials',
-            label: 'Learn',
-            position: 'left',
-          },
-          {
-            to: '/docs/concepts',
-            label: 'Concepts',
-            position: 'left',
-          },
-          {
-            to: 'blog',
-            label: 'Blog',
-            position: 'left',
-          },
-          {
-            // `pathname://` links to the Angular demos app (served from the
-            // same Pages deployment at /demos/) without Docusaurus treating it
-            // as an internal route — avoids the onBrokenLinks check and forces
-            // a full-page navigation into the SPA.
-            href: 'pathname:///demos/',
-            label: 'Demos',
             position: 'left',
           },
           {

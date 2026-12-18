@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: 'How to pass observables directly into child state'
 package: state
-sidebar_label: 'Pass observables directly'
+sidebar_label: 'Pass observables directly (Zone.js)'
 tags: [state, guides]
 ---
 
