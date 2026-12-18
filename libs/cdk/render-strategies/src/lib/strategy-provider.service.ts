@@ -1,7 +1,9 @@
 import {
   ChangeDetectorRef,
+  ErrorHandler,
   Inject,
   Injectable,
+  Injector,
   NgZone,
   Optional,
 } from '@angular/core';
@@ -141,6 +143,9 @@ export class RxStrategyProvider<T extends string = string> {
     @Optional()
     @Inject(RX_RENDER_STRATEGIES_CONFIG)
     cfg: RxRenderStrategiesConfig<T>,
+    // looked up lazily: an ErrorHandler may depend on this service
+    @Optional()
+    private readonly injector?: Injector,
   ) {
     this._cfg = mergeDefaultConfig(cfg);
     this._strategies$.next(this._cfg.customStrategies as any);
@@ -247,7 +252,7 @@ export class RxStrategyProvider<T extends string = string> {
       if (options?.afterCD) {
         options.afterCD();
       }
-    }, options.patchZone);
+    }, options?.patchZone);
     onStrategy(
       null,
       strategy,
@@ -257,7 +262,18 @@ export class RxStrategyProvider<T extends string = string> {
       { scope, ngZone },
     )
       .pipe(takeUntil(fromEvent(abC.signal, 'abort')))
-      .subscribe();
+      .subscribe({
+        // `onStrategy` reports a failed work as `[error, value]`
+        error: (e) => {
+          const error = Array.isArray(e) && e.length === 2 ? e[0] : e;
+          const errorHandler = this.injector?.get(ErrorHandler, null);
+          if (errorHandler) {
+            errorHandler.handleError(error);
+          } else {
+            console.error(error);
+          }
+        },
+      });
     return abC;
   }
 }

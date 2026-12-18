@@ -766,6 +766,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
 
             const indicesToPosition = new Set<number>();
             const insertedOrRemoved = listChanges[1];
+            let changeFailed = false;
             const work$ = updates.map(([index, work, removed]) => {
               if (!removed) {
                 indicesToPosition.add(index);
@@ -780,6 +781,15 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                   }
                 },
                 { ngZone: this.patchZone ? this.ngZone : undefined },
+              ).pipe(
+                // a failed change does not cancel the others
+                catchError((err) => {
+                  changeFailed = true;
+                  this.errorHandler.handleError(
+                    Array.isArray(err) && err.length === 2 ? err[0] : err,
+                  );
+                  return of(null);
+                }),
               );
             });
             this.partiallyFinished = true;
@@ -790,6 +800,11 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
               work$.length > 0 ? work$ : [of(iterable)],
             ).pipe(
               tap(() => {
+                if (changeFailed) {
+                  // unfinished: the next pass diffs the rendered views
+                  this.reportRendered(items.length, true);
+                  return;
+                }
                 renderedRange = range;
                 this.reportRendered(items.length);
               }),
@@ -807,11 +822,19 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                           ngZone: this.patchZone ? this.ngZone : undefined,
                           scope: (this.cdRef as any).context || this.cdRef,
                         },
-                      ).pipe(ignoreElements()),
+                      ).pipe(
+                        // `onStrategy` reports a failed work as `[error, value]`
+                        catchError((err) => {
+                          throw Array.isArray(err) && err.length === 2
+                            ? err[0]
+                            : err;
+                        }),
+                        ignoreElements(),
+                      ),
                     ),
                   )
                 : (o$) => o$,
-              this.handleError(),
+              this.handleError(() => changeFailed),
               map(() => iterable),
             );
           }),
@@ -822,9 +845,9 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   }
 
   /** @internal */
-  private reportRendered(itemCount: number): void {
+  private reportRendered(itemCount: number, partiallyFinished = false): void {
     this.templateManager.setItemCount(itemCount);
-    this.partiallyFinished = false;
+    this.partiallyFinished = partiallyFinished;
     const viewsRendered = [];
     for (let i = 0, end = this.viewContainer.length; i < end; i++) {
       viewsRendered.push(this.viewContainer.get(i));
@@ -832,11 +855,13 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     this.viewsRendered$.next(viewsRendered as any);
   }
 
-  private handleError<T>(): MonoTypeOperatorFunction<T | null> {
+  private handleError<T>(
+    keepPartiallyFinished: () => boolean = () => false,
+  ): MonoTypeOperatorFunction<T | null> {
     return (o$) =>
       o$.pipe(
-        catchError((err: Error) => {
-          this.partiallyFinished = false;
+        catchError((err: unknown) => {
+          this.partiallyFinished = keepPartiallyFinished();
           this.errorHandler.handleError(err);
           return of(null);
         }),

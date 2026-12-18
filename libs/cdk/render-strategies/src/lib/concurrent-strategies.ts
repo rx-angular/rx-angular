@@ -108,17 +108,42 @@ function scheduleOnQueue<T>(
       switchMap((v) =>
         new Observable<T>((subscriber) => {
           coalescingManager.add(scope);
+          // released once: by the work, or by the teardown if it comes first
+          let released = false;
+          const release = () => {
+            if (!released) {
+              released = true;
+              coalescingManager.remove(scope);
+            }
+          };
           const task = scheduleCallback(
             options.priority,
             () => {
-              work();
-              coalescingManager.remove(scope);
-              subscriber.next(v);
+              // runs outside of the rxjs chain: hand an error to the subscriber
+              let failed = false;
+              let error: unknown;
+              try {
+                work();
+              } catch (e) {
+                failed = true;
+                error = e;
+              } finally {
+                release();
+              }
+              if (failed) {
+                if (subscriber.closed) {
+                  // the work ended its own render: do not lose the error
+                  throw error;
+                }
+                subscriber.error(error);
+              } else {
+                subscriber.next(v);
+              }
             },
             { delay: options.delay, ngZone: options.ngZone },
           );
           return () => {
-            coalescingManager.remove(scope);
+            release();
             cancelCallback(task);
           };
         }).pipe(mapTo(v)),

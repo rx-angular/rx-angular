@@ -98,11 +98,11 @@ export function createListTemplateManager<
     },
   };
 
-  function handleError() {
+  function handleError(keepPartiallyFinished: () => boolean = () => false) {
     return (o$) =>
       o$.pipe(
         catchError((err: Error) => {
-          partiallyFinished = false;
+          partiallyFinished = keepPartiallyFinished();
           errorHandler.handleError(err);
           return of(null);
         }),
@@ -152,24 +152,27 @@ export function createListTemplateManager<
           const listChanges = listViewHandler.getListChanges(changes, items);
           changesArr = listChanges[0];
           const insertedOrRemoved = listChanges[1];
+          let changeFailed = false;
           const applyChanges$ = getObservablesFromChangesArray(
             changesArr,
             strategy,
             items.length,
+            () => (changeFailed = true),
           );
           partiallyFinished = true;
           notifyParent = insertedOrRemoved && parent;
           return combineLatest(
             applyChanges$.length > 0 ? applyChanges$ : [of(null)],
           ).pipe(
-            tap(() => (partiallyFinished = false)),
+            // after a failed change, the next diff starts from the rendered views
+            tap(() => (partiallyFinished = changeFailed)),
             notifyAllParentsIfNeeded(
               injectingViewCdRef,
               strategy,
               () => notifyParent,
               ngZone,
             ),
-            handleError(),
+            handleError(() => changeFailed),
             map(() => iterable),
           );
         }),
@@ -192,7 +195,8 @@ export function createListTemplateManager<
     changes: RxListTemplateChange<T>[],
     strategy: RxStrategyCredentials,
     count: number,
-  ): Observable<RxListTemplateChangeType>[] {
+    onChangeError: () => void,
+  ): Observable<RxListTemplateChangeType | null>[] {
     return changes.length > 0
       ? changes.map((change) => {
           const payload = change[1];
@@ -228,6 +232,12 @@ export function createListTemplateManager<
               }
             },
             { ngZone },
+          ).pipe(
+            catchError((err) => {
+              onChangeError();
+              errorHandler.handleError(err);
+              return of(null);
+            }),
           );
         })
       : [of(null)];

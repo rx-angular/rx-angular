@@ -40,6 +40,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
           strategyProvider,
           createViewContext,
           updateViewContext,
+          errorHandler,
         );
         return combineLatest([
           values$,
@@ -79,8 +80,14 @@ export function provideExperimentalRxForReconciliation(): Provider {
                     )
                   : o$,
               map(() => iterable),
+              // caught inside the switchMap, so the next value still renders
+              catchError((e) => {
+                errorHandler.handleError(thrownByWork(e));
+                return of(null);
+              }),
             );
           }),
+          // e.g. a value that is not iterable
           catchError((e) => {
             errorHandler.handleError(e);
             return of(null);
@@ -88,4 +95,9 @@ export function provideExperimentalRxForReconciliation(): Provider {
         );
       },
   };
+}
+
+/** A failed work is reported as `[error, value]`. */
+function thrownByWork(e: unknown): unknown {
+  return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }

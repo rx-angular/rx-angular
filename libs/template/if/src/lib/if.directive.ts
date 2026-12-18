@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Directive,
+  ErrorHandler,
   inject,
   Injector,
   Input,
@@ -83,6 +84,8 @@ export class RxIf<T = unknown>
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
   private injector = inject(Injector);
+  /** @internal */
+  private errorHandler = inject(ErrorHandler);
   /** @internal */
   private subscription = new Subscription();
   /** @internal */
@@ -600,6 +603,7 @@ export class RxIf<T = unknown>
         patchZone: this.patchZone ? this.ngZone : false,
         defaultStrategyName: this.strategyProvider.primaryStrategy,
         strategies: this.strategyProvider.strategies,
+        errorHandler: this.errorHandler,
       },
       notificationToTemplateName: {
         [RxNotificationKind.Suspense]: (value) =>
