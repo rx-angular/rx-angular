@@ -25,6 +25,10 @@
   - changed-files:
       - any-glob-to-any-file: 'libs/isr/**'
 
+'🔗 Speculative Link':
+  - changed-files:
+      - any-glob-to-any-file: 'libs/speculative-link/**'
+
 '📐 ESLint plugin':
   - changed-files:
       - any-glob-to-any-file: 'libs/eslint-plugin/**'

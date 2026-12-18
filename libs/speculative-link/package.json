@@ -1,6 +1,6 @@
 {
   "name": "@rx-angular/speculative-link",
-  "version": "21.0.0",
+  "version": "22.0.0",
   "description": "Viewport-aware route preloading and pre-resolution for Angular applications.",
   "publishConfig": {
     "access": "public"
@@ -20,9 +20,9 @@
     "url": "https://github.com/rx-angular/rx-angular/tree/main/libs/speculative-link"
   },
   "peerDependencies": {
-    "@angular/common": "^21.0.0",
-    "@angular/core": "^21.0.0",
-    "@angular/router": "^21.0.0",
+    "@angular/common": ">=22.0.0",
+    "@angular/core": ">=22.0.0",
+    "@angular/router": ">=22.0.0",
     "rxjs": "^6.5.3 || ^7.4.0"
   },
   "dependencies": {
