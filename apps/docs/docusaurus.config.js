@@ -180,9 +180,17 @@ module.exports = {
           alt: 'RxAngular',
           src: 'img/logo.svg',
         },
-        // Docs, Learn, Concepts and Demos live in the sidebar (see
+        // The packages, Learn, Concepts and Demos live in the sidebar (see
         // plugins/site-navigation.js), so every page is one click away.
         items: [
+          {
+            // The way into the docs from pages without that sidebar (blog,
+            // contributing, not found). The phone menu leaves out the items
+            // on the left, since it shows the sidebar on every page.
+            to: '/docs',
+            label: 'Docs',
+            position: 'left',
+          },
           {
             // The versions of the package being read.
             type: 'custom-packageVersionDropdown',

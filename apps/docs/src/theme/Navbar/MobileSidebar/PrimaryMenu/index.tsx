@@ -9,13 +9,17 @@ import { useSiteSidebar } from '@site/src/components/SiteNavigation/useSiteSideb
 
 /**
  * The phone menu on pages without a docs sidebar (home, blog): the same
- * site-wide sidebar as the docs pages, then the navbar items (version, GitHub).
+ * site-wide sidebar as the docs pages, then the navbar items on the right
+ * (version, GitHub). The items on the left lead into the docs, which the
+ * sidebar above them already does.
  */
 export default function NavbarMobilePrimaryMenu(): React.ReactNode {
   const mobileSidebar = useNavbarMobileSidebar();
   const { pathname } = useLocation();
   const sidebar = useSiteSidebar();
-  const navbarItems = useThemeConfig().navbar.items as NavbarItemConfig[];
+  const navbarItems = (
+    useThemeConfig().navbar.items as NavbarItemConfig[]
+  ).filter((item) => item.position !== 'left');
   return (
     <>
       <ul className={clsx(ThemeClassNames.docs.docSidebarMenu, 'menu__list')}>
