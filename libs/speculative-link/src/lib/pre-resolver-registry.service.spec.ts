@@ -109,6 +109,26 @@ describe('PreResolverRegistry', () => {
     expect(found[0]?.injector().get(TOKEN)).toBe('lazy');
   });
 
+  it('creates the injector of a route with providers that the router has not used yet', async () => {
+    const { router, registry } = setup([
+      {
+        path: 'scoped',
+        providers: [{ provide: TOKEN, useValue: 'scoped' }],
+        data: { preResolve: vi.fn() },
+      },
+    ]);
+
+    // No navigation and no preload pass ran: the router has not created the route's injector.
+    const injector = collect(registry, router, '/scoped')[0]?.injector();
+    expect(injector?.get(TOKEN)).toBe('scoped');
+
+    // The router uses the same injector instead of creating a second one.
+    await router.navigateByUrl('/scoped');
+    expect((router.config[0] as { _injector?: unknown })._injector).toBe(
+      injector,
+    );
+  });
+
   it('only emits pre-resolvers that match the link', async () => {
     const { router, registry } = setup([
       { path: 'a', data: { preResolve: vi.fn() } },

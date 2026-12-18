@@ -1,12 +1,12 @@
-import { Injector } from '@angular/core';
+import { EnvironmentInjector } from '@angular/core';
 import { PRIMARY_OUTLET, Route, Routes } from '@angular/router';
 
 export const PATTERN_ALIAS = '__MatcherPlaceholder__';
 
 /** Fields the router sets on a route at runtime. They are not part of the public `Route` type. */
 export type InternalRoute = Route & {
-  _injector?: Injector;
-  _loadedInjector?: Injector;
+  _injector?: EnvironmentInjector;
+  _loadedInjector?: EnvironmentInjector;
   _loadedRoutes?: Routes;
 };
 

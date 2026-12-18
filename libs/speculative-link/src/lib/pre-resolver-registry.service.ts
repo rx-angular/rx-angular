@@ -1,4 +1,5 @@
 import {
+  createEnvironmentInjector,
   DestroyRef,
   EnvironmentInjector,
   inject,
@@ -49,7 +50,7 @@ export class PreResolverRegistry {
   readonly #registered$ = new ReplaySubject<RegisteredRoute>();
   readonly #registered = new WeakSet<Route>();
   /** Lazy, because the router creates route injectors on first use. */
-  readonly #parentInjectors = new WeakMap<Route, () => Injector>();
+  readonly #parentInjectors = new WeakMap<Route, () => EnvironmentInjector>();
 
   constructor() {
     const router = inject(Router);
@@ -95,10 +96,22 @@ export class PreResolverRegistry {
   }
 
   /** Same injector rules as the router's `RouterPreloader.processRoutes`. */
-  #register(routes: Routes, parentInjector: () => Injector): void {
+  #register(routes: Routes, parentInjector: () => EnvironmentInjector): void {
     for (const route of routes as InternalRoute[]) {
       this.#parentInjectors.set(route, parentInjector);
-      const injector = () => route._injector ?? parentInjector();
+      const injector = () => {
+        // The router creates the injector for a route's `providers` when it first matches
+        // or preloads the route. A preResolve can run before that: create it the same way,
+        // the router then uses this one.
+        if (route.providers && !route._injector) {
+          route._injector = createEnvironmentInjector(
+            route.providers,
+            parentInjector(),
+            `Route: ${route.path}`,
+          );
+        }
+        return route._injector ?? parentInjector();
+      };
       const children = route.children ?? route._loadedRoutes;
 
       if (hasPreResolver(route) && !this.#registered.has(route)) {
