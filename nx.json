@@ -238,6 +238,7 @@
         "libs/eslint-plugin/**/*",
         "libs/isr/**/*",
         "libs/rebundle/**/*",
+        "libs/speculative-link/**/*",
         "libs/state/**/*",
         "libs/template/**/*",
         "libs/test-helpers/**/*"
@@ -259,6 +260,7 @@
         "libs/eslint-plugin/**/*",
         "libs/isr/**/*",
         "libs/rebundle/**/*",
+        "libs/speculative-link/**/*",
         "libs/state/**/*",
         "libs/template/**/*",
         "libs/test-helpers/**/*"

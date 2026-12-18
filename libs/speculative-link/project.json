@@ -15,17 +15,10 @@
       "outputs": ["{workspaceRoot}/dist/libs/speculative-link"]
     },
     "test": {
-      "executor": "@nx/jest:jest",
+      "executor": "@nx/angular:unit-test",
       "options": {
-        "jestConfig": "libs/speculative-link/jest.config.ts",
-        "codeCoverage": true,
-        "tsConfig": "libs/speculative-link/tsconfig.spec.json"
-      },
-      "outputs": ["{workspaceRoot}/coverage/speculative-link"]
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+        "include": ["**/*.spec.ts"]
+      }
     }
   }
 }
