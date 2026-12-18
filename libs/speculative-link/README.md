@@ -2,9 +2,6 @@
 
 An Angular implementation of the [Speculation Rules API](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) inspired by [quicklink](https://github.com/GoogleChromeLabs/quicklink) and [ngx-quicklink](https://github.com/mgechev/ngx-quicklink).
 
-> **IMPORTANT**
-> This library is currently in **developer preview**. Expect changes to the underlying implementation and its APIs.
-
 ## Motivation
 
 In Single Page Applications (SPAs), subsequent navigations are handled client-side without full page reloads. While this is faster than traditional multi-page apps, fetching the JavaScript chunks for the new route and making the necessary API calls still takes time, leading to noticeable delays.
@@ -62,32 +59,35 @@ export const appConfig: ApplicationConfig = {
 
 ### 2. Use the Directive
 
-Add the `speculativeLink` directive to your links. Pass the target route path as the input.
+Add the `speculativeLink` directive to your router links. Pass the target route path as the input.
 
 ```html
 <!-- Static routes -->
-<a href="/dashboard" speculativeLink="/dashboard">Dashboard</a>
+<a routerLink="/dashboard" speculativeLink="/dashboard">Dashboard</a>
 
 <!-- Dynamic routes -->
-<a [href]="'/event/' + eventId" [speculativeLink]="'/event/' + eventId">View Event</a>
+<a [routerLink]="['/event', eventId]" [speculativeLink]="'/event/' + eventId">View Event</a>
 ```
+
+Same-origin absolute URLs work too. Links to other origins and non-HTTP links (`mailto:`, `tel:`) are ignored.
 
 ### 3. Add `preResolve` to your Routes (Optional)
 
 You can attach custom logic that runs as soon as a link pointing to the route enters the viewport. This is extremely useful for prefetching API data.
 
-The `preResolve` function receives an object containing the route's `data` and matched `params`. It runs in the route's injection context, meaning you can use the `inject()` function to access services.
+The `preResolve` function receives an object containing the route's `data` (read-only) and matched `params`. It runs in the route's injection context, meaning you can use the `inject()` function to access services, including the ones from the route's `providers`. It runs once per link and URL, when the link enters the viewport.
 
 ```ts
 import { Route } from '@angular/router';
 import { inject } from '@angular/core';
+import { PreResolveFn } from '@rx-angular/speculative-link';
 
 export const routes: Route[] = [
   {
     path: 'event/:id',
     loadComponent: () => import('./event.component').then((m) => m.EventComponent),
     data: {
-      preResolve: ({ params, data }) => {
+      preResolve: (({ params }) => {
         // This executes as soon as an <a [speculativeLink]="'/event/123'"> enters the viewport!
         const eventService = inject(EventService);
         const eventId = params['id'];
@@ -96,11 +96,44 @@ export const routes: Route[] = [
         // Note: Your service should cache this request so the actual
         // EventComponent can instantly access the prefetched data when the user navigates.
         eventService.preloadEvent(eventId);
-      },
+      }) satisfies PreResolveFn,
     },
   },
 ];
 ```
+
+### 4. Exclude Routes (Optional)
+
+Set `data: { preload: false }` on a route to keep it out: its chunk is not preloaded and its `preResolve` does not run.
+
+```ts
+{ path: 'admin', loadChildren: () => import('./admin.routes'), data: { preload: false } }
+```
+
+## Configuration
+
+By default, nothing is preloaded or pre-resolved when the browser has Save-Data turned on or reports a 2G connection, and scheduled work for a link is cancelled when the link leaves the viewport before it runs. Override the defaults with `provideSpeculativeLinkConfig`:
+
+```ts
+import { provideSpeculativeLinkConfig } from '@rx-angular/speculative-link';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(appRoutes, withSpeculativeLinkPreloading()),
+    provideSpeculativeLinkConfig({
+      // Keep running preload and preResolve calls that were scheduled before the link left the viewport.
+      cancelOnViewportExit: false,
+      // Decide per route whether to speculate. Replaces the Save-Data / 2G check.
+      shouldSpeculate: (route) => !route.path?.startsWith('reports'),
+    }),
+  ],
+};
+```
+
+| Option                 | Default                   | Description                                                                                           |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `cancelOnViewportExit` | `true`                    | Cancel a link's scheduled preload and `preResolve` calls when it leaves the viewport before they run. |
+| `shouldSpeculate`      | skips on Save-Data and 2G | Whether to preload a route and run its `preResolve`. `data: { preload: false }` always wins.          |
 
 ## Known Limitations
 
