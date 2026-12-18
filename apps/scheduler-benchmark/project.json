@@ -1,0 +1,52 @@
+{
+  "name": "scheduler-benchmark",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "bench",
+  "sourceRoot": "apps/scheduler-benchmark/src",
+  "tags": ["type:app"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/scheduler-benchmark",
+        "browser": "apps/scheduler-benchmark/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/scheduler-benchmark/tsconfig.app.json",
+        "styles": ["apps/scheduler-benchmark/src/styles.css"]
+      },
+      "configurations": {
+        "production": {
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "scheduler-benchmark:build:production"
+        },
+        "development": {
+          "buildTarget": "scheduler-benchmark:build:development"
+        }
+      },
+      "options": {
+        "port": 4210
+      }
+    },
+    "benchmark": {
+      "dependsOn": ["build"],
+      "command": "node apps/scheduler-benchmark/run-benchmark.mjs"
+    }
+  }
+}

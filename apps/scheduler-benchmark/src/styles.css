@@ -1,0 +1,23 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 4px;
+}
+.tile {
+  height: 24px;
+  font-size: 11px;
+  background: #e8eefc;
+  display: grid;
+  place-items: center;
+}
+#probe {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  width: 120px;
+  height: 40px;
+}
