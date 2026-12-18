@@ -144,7 +144,7 @@ export function createListTemplateManager<
         // Cancel old renders
         switchMap(({ changes, iterable, strategy }) => {
           if (!changes) {
-            return of([]);
+            return of(iterable);
           }
           const values = iterable || [];
           // TODO: we might want to treat other iterables in a more performant way than Array.from()
