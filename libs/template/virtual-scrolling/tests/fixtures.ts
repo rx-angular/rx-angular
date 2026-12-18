@@ -179,10 +179,6 @@ export function expectItemOffset(id: number, offset: number) {
   });
 }
 
-/**
- * A source error has to reach the `ErrorHandler` exactly once, and rxjs must
- * not report it as unhandled as well.
- */
 export function describeSourceError(
   mountList: (
     config: VirtualScrollMountConfig<Item>,
@@ -212,7 +208,6 @@ export function describeSourceError(
       rxjsConfig.onUnhandledError = previousOnUnhandledError;
     });
 
-    /** counts the subscriptions to `source` */
     function countSubscriptions<T>(source: Observable<T>) {
       const counter = { subscriptions: 0 };
       const counted$ = defer(() => {
@@ -242,7 +237,6 @@ export function describeSourceError(
       cy.then(() => items$.error(sourceError));
       expectReportedOnce(sourceError);
       cy.then(() => expect(counter.subscriptions).to.eq(1));
-      // the items that were rendered before the error stay
       cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
     });
 
@@ -302,12 +296,10 @@ export function describeSourceError(
       });
       cy.get('@renderCallback').should('have.been.called');
       cy.then(() => {
-        // an error while the items are compared stops the rendering for good
         failTrackBy = true;
         items$.next(generateItems(100));
       });
       cy.get('@handleError').should('have.been.calledWith', trackByError);
-      // nothing is left listening, so a later source error cannot get lost
       cy.then(() => expect(items$.observed).to.eq(false));
     });
 

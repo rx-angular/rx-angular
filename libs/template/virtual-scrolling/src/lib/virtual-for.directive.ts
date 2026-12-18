@@ -82,7 +82,6 @@ declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || !!ngDevMode;
 
-/** An error of the source, as a value of the shared stream. */
 class SourceError {
   constructor(readonly error: unknown) {}
 }
@@ -617,24 +616,20 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback?: Subject<U>;
 
-  /** @internal Emits when render() has stopped, also to late subscribers. */
+  /** @internal */
   private readonly _renderStopped$ = new ReplaySubject<void>(1);
 
-  /**
-   * @internal
-   * The values of the source, or its error as a `SourceError`: an error would
-   * reset the share, and late subscribers would run the source again.
-   */
+  /** @internal */
   private readonly source$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    // nothing reports a source error once render() has stopped
     takeUntil(this._renderStopped$),
+    // as a value: an error would reset the share
     catchError((error: unknown) => of(new SourceError(error))),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  /** @internal The values for the scroll strategy. It never errors. */
+  /** @internal */
   readonly values$ = this.source$.pipe(
     filter(
       (values): values is NgIterable<T> | null | undefined =>
@@ -689,7 +684,6 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     Promise.resolve().then(() => {
       this.render()
         .pipe(
-          // render() only ends after an error, or with the directive
           finalize(() => this._renderStopped$.next()),
           takeUntil(this._destroy$),
         )
