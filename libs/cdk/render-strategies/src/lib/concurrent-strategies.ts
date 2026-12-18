@@ -137,6 +137,12 @@ function scheduleOnQueue<T>(
                 release();
               }
               if (failed) {
+                if (subscriber.closed) {
+                  // The work ended its own render (it pushed the next value,
+                  // for example) before it threw. Nobody is left to receive
+                  // the error: throw it, so it does not get lost.
+                  throw error;
+                }
                 subscriber.error(error);
               } else {
                 subscriber.next(v);

@@ -100,6 +100,39 @@ describe('strategy error handling', () => {
         expect(remove).toHaveBeenCalledTimes(2);
         expect(coalescingManager.isCoalescing(scope)).toBe(false);
       });
+
+      it('should throw the error of a work that ended its own render', async () => {
+        const error = new Error('render error');
+        const scope = {};
+        const errors: unknown[] = [];
+        const uncaught: unknown[] = [];
+        // the test runner fails a run with an uncaught exception
+        const listeners = process.listeners('uncaughtException');
+        process.removeAllListeners('uncaughtException');
+        process.on('uncaughtException', (e) => uncaught.push(e));
+        try {
+          const subscription = onStrategy(
+            1,
+            strategy,
+            () => {
+              // what a switchMap does when the work pushes the next value
+              subscription.unsubscribe();
+              throw error;
+            },
+            { scope },
+          ).subscribe({ error: (e) => errors.push(e) });
+
+          // nobody is subscribed anymore, so the error must not get lost
+          await vi.waitFor(() => expect(uncaught).toEqual([error]));
+          expect(errors).toEqual([]);
+          expect(coalescingManager.isCoalescing(scope)).toBe(false);
+        } finally {
+          process.removeAllListeners('uncaughtException');
+          listeners.forEach((listener) =>
+            process.on('uncaughtException', listener),
+          );
+        }
+      });
     },
   );
 });
