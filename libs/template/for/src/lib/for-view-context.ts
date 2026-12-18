@@ -9,7 +9,8 @@ export class RxForViewContext<
   private _rxForOf: U | undefined;
 
   get rxForOf(): U {
-    this._markCollectionRead();
+    // `@rx-angular/cdk` versions that don't track the reads of a view don't have it
+    this._markCollectionRead?.();
     return this._collection ? this._collection() : this._rxForOf;
   }
   set rxForOf(rxForOf: U) {
