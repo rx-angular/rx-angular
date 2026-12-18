@@ -8,6 +8,10 @@ export const CDK_MENU = [
     link: 'strategy-provider',
   },
   {
+    label: 'Schedule task',
+    link: 'schedule-task',
+  },
+  {
     label: 'Coercing',
     link: 'coercing',
   },
