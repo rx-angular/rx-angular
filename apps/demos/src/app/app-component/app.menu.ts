@@ -1,7 +1,6 @@
 import { CDK_MENU } from '../features/cdk/cdk.menu';
 import { FUNDAMENTALS_MENU } from '../features/concepts/fundamentals.menu';
 import { INTEGRATIONS_MENU_ITEMS } from '../features/integrations/integrations-shell.menu';
-import { SPECULATIVE_LINK_MENU_ITEMS } from '../features/speculative-link/speculative-link.menu';
 import { STATE_MENU } from '../features/state/state-shell.menu';
 import { TEMPLATE_MENU } from '../features/template/template-shell.menu';
 import { TUTORIALS_MENU } from '../features/tutorials/tutorials-shell.menu';
@@ -25,12 +24,6 @@ export const MENU_ITEMS = [
     link: 'cdk',
     icon: { matIcon: 'build' },
     children: CDK_MENU,
-  },
-  {
-    label: 'Speculative Link',
-    link: 'speculative-link',
-    icon: { matIcon: 'rocket_launch' },
-    children: SPECULATIVE_LINK_MENU_ITEMS,
   },
   {
     label: 'Concepts',

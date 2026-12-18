@@ -4,7 +4,6 @@ import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { withSpeculativeLinkPreloading } from '@rx-angular/speculative-link';
 import { ROUTES } from './app/app-component/app.routes';
 import { AppComponent } from './app/app-component/index';
 import { ENVIRONMENT_SETTINGS } from './app/shared/environment.token';
@@ -29,7 +28,7 @@ mP.wrap(
         useValue: environment,
       },
       provideZonelessChangeDetection(),
-      provideRouter(ROUTES, withSpeculativeLinkPreloading()),
+      provideRouter(ROUTES),
     ],
   }),
 ).catch((err) => console.error(err));
