@@ -4,196 +4,123 @@ import {
   PRIMARY_OUTLET,
   Route,
   Router,
-  Routes,
-  UrlMatchResult,
-  UrlSegment,
   UrlSegmentGroup,
   UrlTree,
 } from '@angular/router';
 import { findPathDetails, PATTERN_ALIAS } from './util';
 
-type UrlSegmentWithRoute = UrlSegment & { route: Route };
+/** Returns the route params if the link navigates to (or through) the route, else `null`. */
+export type RouteMatcher = (link: UrlTree) => Params | null;
 
 @Injectable({ providedIn: 'root' })
 export class MatcherService {
   readonly #router = inject(Router);
 
-  matches(route: Route, tree: UrlTree): Params | null {
-    const routeTree = this.#getExtendedTree(route);
-    const matchingSegments = matchingSegmentGroups(
-      tree.root,
-      routeTree.root,
-      routeTree.root.segments,
-    );
-
-    if (matchingSegments) {
-      return matchResultToParams(matchingSegments);
-    }
-
-    return null;
-  }
-
-  #getExtendedTree(route: Route) {
+  /** Builds the matcher once per route: finding the route's path walks the whole config. */
+  matcher(route: Route): RouteMatcher {
     const { url, matcherRoutes } = findPathDetails(this.#router.config, route);
-
-    return extendTreeWithMatcherRoutes(
-      this.#router.parseUrl(url),
-      matcherRoutes,
-    );
+    const routeTree = this.#router.parseUrl(url);
+    return (link) => matchRoute(routeTree, matcherRoutes, route, link);
   }
 }
 
-export function matchResultToParams(
-  matches: boolean | UrlMatchResult[],
-): Params {
-  if (typeof matches === 'boolean') return {};
-  return Object.fromEntries(
-    matches
-      .flatMap(({ posParams }) => Object.entries(posParams || {}))
-      .map(([key, value]) => [key, value.path]),
-  );
+type MatchContext = {
+  params: Params;
+  matchers: Route[];
+  nextMatcher: number;
+  allowPrefix: boolean;
+};
+
+/**
+ * Matches a link against the path of a route, as built by `findPathDetails`.
+ *
+ * - `:param` segments of the route match any link segment and are returned as params.
+ * - `__MatcherPlaceholder__` segments run the route's custom `UrlMatcher` on the rest of the link's group.
+ * - Link segments are never treated as patterns.
+ * - Every outlet in the route must exist in the link. Extra outlets in the link are ignored.
+ * - A link that is longer than the route only matches if the route can have child routes, see `canMatchPrefix`.
+ */
+export function matchRoute(
+  routeTree: UrlTree,
+  matchers: Route[],
+  route: Route,
+  link: UrlTree,
+): Params | null {
+  const ctx: MatchContext = {
+    params: {},
+    matchers,
+    nextMatcher: 0,
+    allowPrefix: canMatchPrefix(route),
+  };
+  return matchGroup(link.root, 0, routeTree.root, ctx) ? ctx.params : null;
 }
 
-export function matchingSegmentGroups(
-  container: UrlSegmentGroup,
-  containee: UrlSegmentGroup,
-  containeePaths: UrlSegment[],
-): boolean | UrlMatchResult[] {
-  if (container.segments.length > containeePaths.length) {
-    const current = container.segments.slice(0, containeePaths.length);
-    return (
-      !containee.hasChildren() &&
-      matchesSegmentGroup(current, container, containeePaths)
-    );
-  }
-  if (container.segments.length !== containeePaths.length) {
-    const current = containeePaths.slice(0, container.segments.length);
-    const matchResults = matchesSegmentGroup(
-      container.segments,
-      container,
-      current,
-    );
-    if (!matchResults || !container.children[PRIMARY_OUTLET]) return false;
-    const next = containeePaths.slice(container.segments.length);
-    const matchedChildren = matchingSegmentGroups(
-      container.children[PRIMARY_OUTLET],
-      containee,
-      next,
-    ); //@TODO needs to concat results
-    if (matchedChildren) {
-      if (matchResults === true) {
-        return matchedChildren;
-      }
-      if (matchedChildren === true) {
-        return matchedChildren;
-      }
-      return matchResults.concat(matchedChildren);
+/**
+ * A route with child routes is part of the navigation to a longer URL: `products`
+ * with `children: [{ path: ':id' }]` activates for `/products/42`.
+ * A leaf route, or one with `pathMatch: 'full'`, only matches its own URL.
+ * Without this rule a `path: ''` home route would match every link.
+ */
+function canMatchPrefix(route: Route): boolean {
+  return route.pathMatch !== 'full' && !!(route.children || route.loadChildren);
+}
+
+function matchGroup(
+  link: UrlSegmentGroup,
+  index: number,
+  route: UrlSegmentGroup,
+  ctx: MatchContext,
+): boolean {
+  for (const { path: pattern } of route.segments) {
+    // The link's group has no segments left: continue in its primary child.
+    while (index >= link.segments.length) {
+      const next = link.children[PRIMARY_OUTLET];
+      if (!next) return false;
+      link = next;
+      index = 0;
     }
-  }
-  const matchResults = matchesSegmentGroup(
-    container.segments,
-    container,
-    containeePaths,
-  );
-  if (!matchResults) return false;
-  if (!containee.hasChildren()) return matchResults;
 
-  const results: UrlMatchResult[] =
-    typeof matchResults === 'boolean' ? [] : matchResults;
-  let result = false;
-  for (const c in containee.children) {
-    if (!container.children[c]) break;
-    const matchedChildren = matchingSegmentGroups(
-      container.children[c]!,
-      containee.children[c]!,
-      containee.children[c]!.segments,
-    );
-    if (typeof matchedChildren !== 'boolean') {
-      results.push(...matchedChildren);
-    } else if (matchedChildren) {
-      result = matchedChildren;
-    }
-  }
-  if (results.length > 0) {
-    return results;
-  }
-  return result;
-}
-
-function matchesSegmentGroup(
-  registered: UrlSegment[],
-  registeredGroup: UrlSegmentGroup,
-  current: (UrlSegment | UrlSegmentWithRoute)[],
-): boolean | UrlMatchResult[] {
-  if (registered.length !== current.length) return false;
-
-  return registered.reduce<true | UrlMatchResult[] | false>(
-    (accumulator, registeredItem, index) => {
-      if (accumulator === false) return false; // Early termination
-
-      const currentItem = current[index]!;
-
-      if (registeredItem.path === currentItem.path) return accumulator;
-
-      if (
-        currentItem.path.startsWith(':') ||
-        registeredItem.path.startsWith(':')
-      ) {
-        const urlMatch: UrlMatchResult = {
-          consumed: [registeredItem],
-          posParams: { [currentItem.path.replace(':', '')]: registeredItem },
-        };
-        if (typeof accumulator === 'boolean') {
-          return [urlMatch];
-        }
-        accumulator.push(urlMatch);
-        return accumulator;
-      }
-
-      if (currentItem.path !== PATTERN_ALIAS) return false;
-
-      const urlMatch: UrlMatchResult | null = (<UrlSegmentWithRoute>(
-        currentItem
-      ))['route'].matcher!(
-        [registeredItem],
-        registeredGroup,
-        (<UrlSegmentWithRoute>currentItem)['route'],
+    if (pattern === PATTERN_ALIAS) {
+      const matcherRoute = ctx.matchers[ctx.nextMatcher++];
+      const result = matcherRoute?.matcher?.(
+        link.segments.slice(index),
+        link,
+        matcherRoute,
       );
+      if (!result) return false;
+      for (const [key, segment] of Object.entries(result.posParams ?? {})) {
+        ctx.params[key] = segment.path;
+      }
+      index += result.consumed.length;
+      continue;
+    }
 
-      if (!urlMatch) return false;
-
-      return accumulator === true ? [urlMatch] : [...accumulator, urlMatch];
-    },
-    true,
-  );
-}
-
-export function extendTreeWithMatcherRoutes(
-  tree: UrlTree,
-  matcherRoutes: Routes,
-) {
-  if (!matcherRoutes.length) return tree;
-
-  extendUrlSegmentGroup(tree.root, matcherRoutes);
-
-  return tree;
-}
-
-function extendUrlSegmentGroup(
-  group: UrlSegmentGroup,
-  matcherRoutes: Routes,
-  currentMatcher = 0,
-) {
-  for (const segment of group.segments) {
-    if (segment.path === PATTERN_ALIAS) {
-      (<UrlSegment & { route: Route | undefined }>segment)['route'] =
-        matcherRoutes[currentMatcher];
-      currentMatcher++;
+    const segment = link.segments[index++]?.path;
+    if (pattern.startsWith(':')) {
+      ctx.params[pattern.slice(1)] = segment;
+    } else if (pattern !== segment) {
+      return false;
     }
   }
-  if (group.hasChildren()) {
-    Object.values(group.children).forEach((child) =>
-      extendUrlSegmentGroup(child, matcherRoutes, currentMatcher),
+
+  const rest = link.segments.length - index;
+
+  if (!route.hasChildren()) {
+    return (rest === 0 && !link.hasChildren()) || ctx.allowPrefix;
+  }
+
+  if (rest > 0) {
+    // The rest of the link's segments sit in this group, so the route can only continue in its primary outlet.
+    const child = route.children[PRIMARY_OUTLET];
+    return (
+      !!child &&
+      route.numberOfChildren === 1 &&
+      matchGroup(link, index, child, ctx)
     );
   }
+
+  return Object.entries(route.children).every(([outlet, child]) => {
+    const linkChild = link.children[outlet];
+    return !!linkChild && matchGroup(linkChild, 0, child, ctx);
+  });
 }

@@ -1,36 +1,33 @@
+import { Injector } from '@angular/core';
 import { PRIMARY_OUTLET, Route, Routes } from '@angular/router';
 
 export const PATTERN_ALIAS = '__MatcherPlaceholder__';
 
+/** Fields the router sets on a route at runtime. They are not part of the public `Route` type. */
+export type InternalRoute = Route & {
+  _injector?: Injector;
+  _loadedInjector?: Injector;
+  _loadedRoutes?: Routes;
+};
+
 export type PathDetails = { url: string; matcherRoutes: Routes };
 
-// copy-paste of ngx-quicklink
+// Based on ngx-quicklink
 export const findPathDetails = (config: Routes, route: Route): PathDetails => {
-  config = config.slice();
+  const queue: InternalRoute[] = config.slice();
   const parent = new Map<Route, Route>();
   const visited = new Set<Route>();
-  while (config.length) {
-    const el = config.shift();
-    if (!el) {
-      continue;
-    }
+  while (queue.length) {
+    const el = queue.shift();
+    if (!el) continue;
     visited.add(el);
     if (el === route) break;
 
-    let children = el.children ?? (el as any)._loadedRoutes ?? [];
-
-    const lazyChildren = (el as any)._loadedRoutes || [];
-
-    for (const lazyChild of lazyChildren) {
-      if (lazyChild && lazyChild.children) {
-        children = children.concat(lazyChild.children);
-      }
+    for (const child of el.children ?? el._loadedRoutes ?? []) {
+      if (visited.has(child)) continue;
+      parent.set(child, el);
+      queue.push(child);
     }
-    children.forEach((r: Route) => {
-      if (visited.has(r)) return;
-      parent.set(r, el);
-      config.push(r);
-    });
   }
   let path = '';
   let current: Route | undefined = route;

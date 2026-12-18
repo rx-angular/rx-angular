@@ -1,9 +1,8 @@
-import { DOCUMENT, isPlatformServer } from '@angular/common';
+import { DOCUMENT, isPlatformServer, Location } from '@angular/common';
 import {
   computed,
   DestroyRef,
   Directive,
-  effect,
   ElementRef,
   inject,
   input,
@@ -12,14 +11,20 @@ import {
   runInInjectionContext,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Router, RouterPreloader } from '@angular/router';
-import { filter, switchMap, tap } from 'rxjs';
+import { Route, Router, RouterPreloader } from '@angular/router';
+import { EMPTY, switchMap, tap } from 'rxjs';
+import { canSpeculate, SPECULATIVE_LINK_CONFIG } from './config';
 import {
   PreResolver,
   PreResolverRegistry,
 } from './pre-resolver-registry.service';
-import schedule from './schedule';
+import { schedule } from './schedule';
 import { SpeculativeLinkObserver } from './speculative-link-observer.service';
+
+/** Absolute URL: starts with a scheme (`https:`, `mailto:`) or is protocol-relative (`//host`). */
+const ABSOLUTE_URL = /^([a-z][a-z\d+\-.]*:|\/\/)/i;
+
+const PRELOAD = Symbol('preload');
 
 /**
  *
@@ -28,100 +33,141 @@ import { SpeculativeLinkObserver } from './speculative-link-observer.service';
  * @whatItDoes When the link is observed in the viewport it will preload its route and execute its preResolvers.
  *
  */
-
 @Directive({
-  standalone: true,
   selector: '[speculativeLink]',
 })
 export class SpeculativeLink {
   readonly ref = input.required<string>({ alias: 'speculativeLink' });
 
   readonly #router = inject(Router);
+  readonly #location = inject(Location);
   readonly #ngZone = inject(NgZone);
   readonly #document = inject(DOCUMENT);
   readonly #platformId = inject(PLATFORM_ID);
   readonly #loader = inject(RouterPreloader);
+  readonly #config = inject(SPECULATIVE_LINK_CONFIG);
   public readonly element: HTMLElement = inject(ElementRef).nativeElement;
 
   readonly #observer = inject(SpeculativeLinkObserver);
   readonly #preResolverRegistry = inject(PreResolverRegistry);
 
-  constructor(destroyRef: DestroyRef) {
-    toObservable(this.urlTree)
-      .pipe(
-        tap(() => this.#preResolvers.clear()),
-        filter(Boolean),
-        switchMap((urlTree) => {
-          return this.#preResolverRegistry.matchingPreResolver(urlTree);
-        }),
-        tap((preResolver) => this.#addPreResolver(preResolver)),
-        takeUntilDestroyed(),
-      )
-      .subscribe();
+  /** Pre-resolvers that match the current URL. */
+  readonly #preResolvers = new Map<Route, PreResolver>();
+  /** Routes whose `preResolve` already ran for the current URL: it runs once per link and URL. */
+  readonly #resolved = new Set<Route>();
+  /** Scheduled work that has not run yet, with its cancel function. */
+  readonly #pending = new Map<unknown, () => void>();
+  #inViewport = false;
 
-    destroyRef.onDestroy(() => {
-      this.#observer.unregister(this);
-    });
-
-    effect(() => {
-      const tree = this.urlTree();
-
-      if (!tree) {
-        this.#observer.unregister(this);
-        return;
-      }
-
-      this.#observer.register(this);
-    });
-  }
-
-  readonly #preResolvers = new Set<PreResolver>();
-
-  onEnterViewport() {
-    this.#loader.preload().subscribe(() => void 0);
-
-    this.#preResolvers.forEach((preResolver) => {
-      this.#executePreResolver(preResolver);
-    });
-  }
-
-  onExitViewport(): void {
-    return;
-  }
-
-  urlTree = computed(() => {
+  readonly urlTree = computed(() => {
     if (isPlatformServer(this.#platformId)) {
       return null;
     }
     const href = this.ref();
-    if (href === null) {
+    if (!href) {
       return null;
     }
-    if (!href.includes('http')) {
+    if (!ABSOLUTE_URL.test(href)) {
       return this.#router.parseUrl(href);
     }
-    const url = new URL(href);
-    if (this.#document.location.hostname !== url.hostname) {
+    let url: URL;
+    try {
+      url = new URL(href, this.#document.baseURI);
+    } catch {
       return null;
     }
-    return this.#router.parseUrl(url.pathname);
+    // Also rejects other protocols and ports, and `mailto:` or `tel:` links (their origin is "null").
+    if (url.origin !== this.#document.location.origin) {
+      return null;
+    }
+    return this.#router.parseUrl(
+      this.#location.normalize(url.pathname) + url.search + url.hash,
+    );
   });
 
-  #addPreResolver(preResolver: PreResolver): void {
-    this.#preResolvers.add(preResolver);
-    this.#executePreResolver(preResolver);
+  constructor() {
+    toObservable(this.urlTree)
+      .pipe(
+        tap((tree) => {
+          this.#reset();
+          if (tree) {
+            this.#observer.register(this);
+          } else {
+            this.#observer.unregister(this);
+          }
+        }),
+        switchMap((tree) =>
+          tree ? this.#preResolverRegistry.matchingPreResolver(tree) : EMPTY,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((preResolver) => {
+        this.#preResolvers.set(preResolver.route, preResolver);
+        this.#preResolve(preResolver);
+      });
+
+    inject(DestroyRef).onDestroy(() => {
+      this.#observer.unregister(this);
+      this.#cancelPending();
+    });
   }
 
-  #executePreResolver(preResolver: PreResolver): void {
-    schedule(() => {
-      runInInjectionContext(preResolver.injector, () => {
+  onEnterViewport(): void {
+    this.#inViewport = true;
+    this.#schedule(PRELOAD, () => this.#loader.preload().subscribe());
+    this.#preResolvers.forEach((preResolver) => this.#preResolve(preResolver));
+  }
+
+  onExitViewport(): void {
+    this.#inViewport = false;
+    if (this.#config.cancelOnViewportExit) {
+      this.#cancelPending();
+    }
+  }
+
+  #preResolve(preResolver: PreResolver): void {
+    const { route } = preResolver;
+    // Pre-resolvers can arrive while the link is off-screen: they wait for onEnterViewport.
+    if (!this.#inViewport || this.#resolved.has(route)) {
+      return;
+    }
+    this.#schedule(route, () => {
+      if (!canSpeculate(this.#config, route)) {
+        return;
+      }
+      this.#resolved.add(route);
+      runInInjectionContext(preResolver.injector(), () => {
         this.#ngZone.run(() => {
-          preResolver.route.data.preResolve({
-            data: preResolver.route.data,
+          route.data.preResolve({
+            data: route.data,
             params: preResolver.params,
           });
         });
       });
     });
+  }
+
+  #schedule(key: unknown, task: () => void): void {
+    if (this.#pending.has(key)) {
+      return;
+    }
+    this.#pending.set(
+      key,
+      schedule(() => {
+        this.#pending.delete(key);
+        task();
+      }),
+    );
+  }
+
+  #cancelPending(): void {
+    this.#pending.forEach((cancel) => cancel());
+    this.#pending.clear();
+  }
+
+  #reset(): void {
+    this.#cancelPending();
+    this.#preResolvers.clear();
+    this.#resolved.clear();
   }
 }

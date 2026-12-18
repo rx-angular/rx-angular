@@ -1,7 +1,12 @@
 import { isPlatformBrowser } from '@angular/common';
-import { inject, Injectable, NgZone, PLATFORM_ID } from '@angular/core';
-import type { SpeculativeLink } from '../index';
-import schedule from './schedule';
+import {
+  DestroyRef,
+  inject,
+  Injectable,
+  NgZone,
+  PLATFORM_ID,
+} from '@angular/core';
+import type { SpeculativeLink } from './speculative-link.directive';
 import { SpeculativeLinkRegistry } from './speculative-link-registry.service';
 
 @Injectable({ providedIn: 'root' })
@@ -11,6 +16,10 @@ export class SpeculativeLinkObserver {
   readonly #linkRegistry = inject(SpeculativeLinkRegistry);
 
   readonly observer = this.#createObserver();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.observer?.disconnect());
+  }
 
   register(el: SpeculativeLink): void {
     if (!this.observer) {
@@ -24,6 +33,7 @@ export class SpeculativeLinkObserver {
         this.observer?.observe(el.element);
       });
     } else if (this.#linkRegistry.intersectingElements.has(el)) {
+      // Already visible, but its URL changed.
       el.onEnterViewport();
     }
   }
@@ -32,9 +42,7 @@ export class SpeculativeLinkObserver {
     this.observer?.unobserve(el.element);
     this.#linkRegistry.registeredElements.delete(el.element);
 
-    if (this.#linkRegistry.intersectingElements.has(el)) {
-      this.#linkRegistry.intersectingElements.delete(el);
-
+    if (this.#linkRegistry.intersectingElements.delete(el)) {
       el.onExitViewport();
     }
   }
@@ -47,6 +55,7 @@ export class SpeculativeLinkObserver {
       return null;
     }
 
+    // The link schedules its own work, so its callbacks run right away.
     return new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -59,13 +68,12 @@ export class SpeculativeLinkObserver {
           }
 
           if (entry.isIntersecting) {
-            this.#linkRegistry.intersectingElements.add(target);
-
-            schedule(() => target.onEnterViewport());
-          } else if (this.#linkRegistry.intersectingElements.has(target)) {
-            this.#linkRegistry.intersectingElements.delete(target);
-
-            schedule(() => target.onExitViewport());
+            if (!this.#linkRegistry.intersectingElements.has(target)) {
+              this.#linkRegistry.intersectingElements.add(target);
+              target.onEnterViewport();
+            }
+          } else if (this.#linkRegistry.intersectingElements.delete(target)) {
+            target.onExitViewport();
           }
         });
       },

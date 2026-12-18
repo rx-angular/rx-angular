@@ -5,8 +5,6 @@
   "rules": {
     "@angular-eslint/directive-selector": "off",
     "@angular-eslint/directive-class-suffix": "off",
-    "@angular-eslint/no-input-rename": "off",
-    "@angular-eslint/prefer-standalone": "off",
-    "@angular-eslint/prefer-inject": "off"
+    "@angular-eslint/no-input-rename": "off"
   }
 }

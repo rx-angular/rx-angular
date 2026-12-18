@@ -1,4 +1,10 @@
-import { inject, Injectable, Injector } from '@angular/core';
+import {
+  EnvironmentInjector,
+  inject,
+  Injectable,
+  Injector,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Data,
   Params,
@@ -8,89 +14,104 @@ import {
   Routes,
   UrlTree,
 } from '@angular/router';
-import { filter, map, Observable, ReplaySubject, tap } from 'rxjs';
-import { MatcherService } from './matcher.service';
-import schedule from './schedule';
+import { filter, map, Observable, ReplaySubject } from 'rxjs';
+import { MatcherService, RouteMatcher } from './matcher.service';
+import { schedule } from './schedule';
+import { InternalRoute } from './util';
+
+/** Runs when a link to the route enters the viewport, in the route's injection context. */
+export type PreResolveFn = (route: {
+  data: Readonly<Data>;
+  params: Params;
+}) => void;
+
+export type RouteWithPreResolver = Route & {
+  data: Data & { preResolve: PreResolveFn };
+};
 
 export type PreResolver = {
   route: RouteWithPreResolver;
   params: Params;
-  injector: Injector;
+  injector: () => Injector;
 };
 
-export type RouteWithPreResolver = Route & {
-  data: {
-    preResolve: (route: { data: Data; params: Params }) => void;
-  };
-  _injector?: Injector;
+type RegisteredRoute = {
+  route: RouteWithPreResolver;
+  injector: () => Injector;
+  match: RouteMatcher;
 };
 
 @Injectable({ providedIn: 'root' })
 export class PreResolverRegistry {
-  readonly #injector = inject(Injector);
-
   readonly #matcher = inject(MatcherService);
 
-  readonly #loaded$ = new ReplaySubject<RouteWithPreResolver>();
-  readonly loadedPreResolvers$ = this.#loaded$.asObservable();
-  readonly #preResolverRoutes = new Set<RouteWithPreResolver>();
+  readonly #registered$ = new ReplaySubject<RegisteredRoute>();
+  readonly #registered = new WeakSet<Route>();
+  /** Lazy, because the router creates route injectors on first use. */
+  readonly #parentInjectors = new WeakMap<Route, () => Injector>();
 
-  constructor(router: Router) {
+  constructor() {
+    const router = inject(Router);
+    const root = inject(EnvironmentInjector);
+
+    // Routes that are eager or were loaded before this service was created.
+    this.#register(router.config, () => root);
+
     router.events
       .pipe(
         filter(
           (event): event is RouteConfigLoadEnd =>
             event instanceof RouteConfigLoadEnd,
         ),
-        tap(({ route }) => {
-          /**
-           * The idleCallback is necessary because routes have loaded but not yet processed, the fields we
-           * access to load the preResolvers and the required data like _loadRoutes are only present after
-           * it's done processing.
-           */
-          schedule(() => {
-            // Check if preResolver already loaded to prevent over execution due to scheduling
-            if (!this.#preResolverRoutes.has(route as any)) {
-              this.#registerPreResolverRoutes(route);
-            }
-          });
-        }),
+        takeUntilDestroyed(),
       )
-      .subscribe();
-  }
-
-  #registerPreResolverRoutes(route: Route): void {
-    if (this.#routeHasPreResolver(route)) {
-      this.#preResolverRoutes.add(route);
-      this.#loaded$.next(route);
-    }
-
-    // @TODO note about missing type...
-    const children: Routes = route.children ?? (<any>route)['_loadedRoutes'];
-    if (children?.length) {
-      children.forEach((child) => {
-        this.#registerPreResolverRoutes(child);
+      .subscribe(({ route }) => {
+        // The router sets `_loadedRoutes` and `_loadedInjector` only after it emits RouteConfigLoadEnd.
+        schedule(() =>
+          this.#register(
+            [route],
+            this.#parentInjectors.get(route) ?? (() => root),
+          ),
+        );
       });
-    }
-  }
-
-  #routeHasPreResolver(route: Route): route is RouteWithPreResolver {
-    return (
-      route.data?.['preResolve'] &&
-      typeof route.data['preResolve'] === 'function'
-    );
   }
 
   matchingPreResolver(tree: UrlTree): Observable<PreResolver> {
-    return this.loadedPreResolvers$.pipe(
-      map((route: RouteWithPreResolver) => ({
+    return this.#registered$.pipe(
+      map(({ route, injector, match }) => ({
         route,
-        params: this.#matcher.matches(route, tree),
-        injector: route['_injector'] ?? this.#injector,
+        injector,
+        params: match(tree),
       })),
       filter((preResolver): preResolver is PreResolver => {
         return preResolver.params !== null;
       }),
     );
   }
+
+  /** Same injector rules as the router's `RouterPreloader.processRoutes`. */
+  #register(routes: Routes, parentInjector: () => Injector): void {
+    for (const route of routes as InternalRoute[]) {
+      this.#parentInjectors.set(route, parentInjector);
+      const injector = () => route._injector ?? parentInjector();
+      const children = route.children ?? route._loadedRoutes;
+
+      if (hasPreResolver(route) && !this.#registered.has(route)) {
+        this.#registered.add(route);
+        this.#registered$.next({
+          route,
+          injector,
+          match: this.#matcher.matcher(route),
+        });
+      }
+
+      if (children?.length) {
+        this.#register(children, () => route._loadedInjector ?? injector());
+      }
+    }
+  }
+}
+
+function hasPreResolver(route: Route): route is RouteWithPreResolver {
+  return typeof route.data?.['preResolve'] === 'function';
 }

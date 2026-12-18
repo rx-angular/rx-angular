@@ -1,37 +1,31 @@
 import { inject, Injectable } from '@angular/core';
 import { PreloadingStrategy, Route } from '@angular/router';
-import { EMPTY, Observable } from 'rxjs';
+import { catchError, EMPTY, Observable } from 'rxjs';
+import { canSpeculate, SPECULATIVE_LINK_CONFIG } from './config';
 import { SpeculativeLinkRegistry } from './speculative-link-registry.service';
 
 @Injectable({ providedIn: 'root' })
 export class SpeculativeLinkPreloader implements PreloadingStrategy {
-  #loading = new Set<Route>();
-  #registry = inject(SpeculativeLinkRegistry);
+  readonly #loading = new Set<Route>();
+  readonly #registry = inject(SpeculativeLinkRegistry);
+  readonly #config = inject(SPECULATIVE_LINK_CONFIG);
 
-  preload(route: Route, load: () => Observable<void>): Observable<void> {
-    if (this.#loading.has(route)) {
-      // Don't preload the same route twice
+  preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+    if (
+      this.#loading.has(route) ||
+      !canSpeculate(this.#config, route) ||
+      !this.#registry.shouldPrefetch(route)
+    ) {
       return EMPTY;
     }
-    const conn =
-      typeof navigator !== 'undefined'
-        ? (navigator as any).connection
-        : undefined;
-    if (conn) {
-      // Don't preload if the user is on 2G. or if Save-Data is enabled.
-      if ((conn.effectiveType || '').includes('2g') || conn.saveData)
+
+    this.#loading.add(route);
+    return load().pipe(
+      // Like PreloadAllModules: a failed preload must not break the others. Forget the route so it can be retried.
+      catchError(() => {
+        this.#loading.delete(route);
         return EMPTY;
-    }
-    // Prevent from preloading
-    if (route.data && route.data['preload'] === false) {
-      return EMPTY;
-    }
-
-    if (this.#registry.shouldPrefetch(route)) {
-      this.#loading.add(route);
-      return load();
-    }
-
-    return EMPTY;
+      }),
+    );
   }
 }
