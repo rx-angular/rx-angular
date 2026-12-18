@@ -79,18 +79,22 @@ The unmodified state exposed as `Observable<State>`. It is **not** shared, disti
 
 ### `connect`
 
-Connect an `Observable` or `Signal` source to the state; every emission is merged in. Subscription handling is automatic. **8 overloads** cover whole-slice source, single-key source, and single-key-with-projection, each in an `Observable` and a `Signal` variant.
+Connect a `Signal` or an `Observable` source to the state; every new value is merged in. Subscription handling is automatic. **8 overloads** cover a whole-slice source, a source with a state projection, a single-key source, and a single-key source with a projection, each in a `Signal` and an `Observable` variant.
 
 ```ts
-// whole-slice observable
-state.connect(sliceToAdd$);
-// single key
-state.connect('timer', interval(250));
-// single-key signal
+// one key from a signal, like an input()
 state.connect('currentTime', currentTimeSignal);
-// single key with projection
+// one key from an observable
+state.connect('timer', interval(250));
+// one key with a projection
 state.connect('timer', interval(250), (s, tick) => s.timer + tick);
+// several keys from a signal or an observable of a partial state
+state.connect(sliceToAdd$);
+// several keys with a projection
+state.connect(count$, (s, count) => ({ count, total: s.total + count }));
 ```
+
+A signal source is read by an effect: its value arrives when Angular runs effects, not during the `connect` call, and only its latest value arrives. See [`rxState` → `connect`](./rx-state.md#connect).
 
 ### `set`
 
@@ -134,30 +138,44 @@ const bar = state.get('bar');
 
 _typeof:_ `signal<Key extends keyof State>(key: Key): Signal<State[Key]>`
 
-Returns a `Signal` of the given key. Its initial value is the current key value; it updates whenever the key changes. This is the signals-first read surface.
+Returns a read-only `Signal` of the given key, the default way to read state. It starts with the current value of the key and changes whenever the key changes. There is one signal per key: repeated calls return the same instance.
 
 ```ts
 readonly foo = this.state.signal('foo');
 ```
 
+Until the key is set, the signal returns `undefined`. A write of `undefined` doesn't reach it. See [`rxState` → `signal`](./rx-state.md#signal) for the details.
+
 ### `computed`
 
-Create a computed `Signal` from multiple keys via a signal-state proxy: each key of the proxy is a `Signal` of that key.
+_typeof:_ `computed<ComputedType>(fn: (slice: SignalStateProxy<State>) => ComputedType): Signal<ComputedType>`
+
+Create a computed `Signal` from one or more keys. `fn` receives the state as an object of signals: each key of the proxy is the `Signal` of that key. The result is a plain Angular `computed()`, so it can read signals from outside the state too.
 
 ```ts
 readonly total = this.state.computed((s) => s.foo() + s.bar());
+
+// or destructured
+readonly label = this.state.computed(({ foo, bar }) => `${foo()} of ${bar()}`);
 ```
+
+See [`rxState` → `computed`](./rx-state.md#computed).
 
 ### `computedFrom`
 
-Create a computed `Signal` derived from state through RxJS operators. Throws if there is no synchronous initial value; use `startWith()` to seed one.
+_typeof:_ `computedFrom<TypeA = State>(op1: OperatorFunction<State, TypeA>): Signal<TypeA>`
+
+Create a `Signal` derived from the state through RxJS operators, for derivations that need time or an async step. The operators receive the whole state. It throws Angular's `NG0601` error if the pipeline has no synchronous first value; add `startWith()` as the last operator to seed one.
 
 ```ts
 readonly bigFoo = this.state.computedFrom(
   map((s) => s.foo),
   filter((foo) => foo > 5),
+  startWith(0),
 );
 ```
+
+See [`rxState` → `computedFrom`](./rx-state.md#computedfrom).
 
 ### `asReadOnly`
 
@@ -192,7 +210,7 @@ Customize the accumulation function (e.g. to implement deep updates).
 
 ## Reading state in the signal era
 
-On modern, zoneless apps prefer the signal accessors (`signal('key')`, `computed(...)`, `computedFrom(...)`) for template bindings, and reserve `$` / `select()` for RxJS pipelines. `toSignal()` also works on any `select()` observable.
+Signals are the default way to read state: `signal('key')` for one key, `computed(...)` for a derived value and `computedFrom(...)` for a value derived through RxJS operators. Reserve `$` / `select()` for RxJS pipelines. [Signal interop](./rx-state.md#signal-interop) on the `rxState` page explains each of them with examples; they behave the same on the class.
 
 ## Minimal example
 

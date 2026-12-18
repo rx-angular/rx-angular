@@ -244,8 +244,8 @@ export class ChecklistComponent {
     connect(toObservable(this.id).pipe(switchMap((id) => this.api.get(id))));
   });
 
-  readonly name = this.state.computed(({ name }) => name());
-  readonly tasks = this.state.computed(({ tasks }) => tasks());
+  readonly name = this.state.signal('name');
+  readonly tasks = this.state.signal('tasks');
 
   answerTask(id: string): void {
     this.api.answerTask(id).subscribe(() => {
@@ -255,7 +255,7 @@ export class ChecklistComponent {
 }
 ```
 
-`connect()` loads the checklist for the current `id`, loads it again when `id` changes, and merges every result into state. `state.computed()`
+`connect()` loads the checklist for the current `id`, loads it again when `id` changes, and merges every result into state. `state.signal()`
 exposes `name` and `tasks` as signals for the template. The subscription is managed for you
 and torn down with the component: no `ngOnInit`, no `ngOnDestroy`, no `| async`.
 
