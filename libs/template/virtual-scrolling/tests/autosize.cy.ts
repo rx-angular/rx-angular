@@ -138,6 +138,41 @@ class AutoSizeTestComponent {
 class AutoSizeCustomScrollElementTestComponent extends AutoSizeTestComponent {}
 
 @Component({
+  template: `<rx-virtual-scroll-viewport
+    (scrolledIndexChange)="scrolledIndex.emit($event)"
+    (viewRange)="viewRange.emit($event)"
+    (visibleRange)="visibleRange.emit($event)"
+    data-cy="viewport"
+    [style.height.px]="containerHeight()"
+    [runwayItems]="runwayItems()"
+    [runwayItemsOpposite]="runwayItemsOpposite()"
+    [tombstoneSize]="tombstoneSize()"
+    [keepScrolledIndexOnPrepend]="keepScrolledIndexOnPrepend()"
+    autosize
+  >
+    <div
+      [style.height.px]="dynamicSize()(item)"
+      [style.display]="hiddenItem()(item) ? 'none' : null"
+      *rxVirtualFor="
+        let item of items();
+        renderCallback: renderCallback();
+        templateCacheSize: viewCache();
+        strategy: strategy();
+        trackBy: trackBy()
+      "
+      [attr.data-cy]="'item'"
+    >
+      <div>{{ item.id }}</div>
+    </div>
+  </rx-virtual-scroll-viewport>`,
+  imports: testComponentImports,
+})
+class AutoSizeHiddenItemTestComponent extends AutoSizeTestComponent {
+  /** items rendered with `display: none`, they never get measured */
+  hiddenItem = input<(item: Item) => boolean>(() => false);
+}
+
+@Component({
   template: `<div [style.display]="isHidden() ? 'none' : 'block'">
     <rx-virtual-scroll-viewport
       (scrolledIndexChange)="scrolledIndex.emit($event)"
@@ -1731,6 +1766,130 @@ describe('measuring after layout', () => {
           expect(sentinelHeight()).to.be.greaterThan(100 * 50);
         });
         cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 60);
+      });
+    });
+  });
+});
+
+describe('scrollToIndex and kept items that wait for measurements', () => {
+  /** the rendered element of the item with the given id */
+  const itemElement = (id: number) =>
+    Cypress.$('[data-cy=item]')
+      .toArray()
+      .find((element) => parseInt(element.textContent!.trim()) === id);
+  const runwayTop = () =>
+    Cypress.$('.rx-virtual-scroll__runway')[0].getBoundingClientRect().top;
+  const settled = (viewport: { getScrollTop(): number }) =>
+    waitUntilStable(() => [
+      viewport.getScrollTop(),
+      Cypress.$('[data-cy=item]')
+        .toArray()
+        .map((element) => element.style.transform),
+    ]);
+  const fixedSize = {
+    showItemDescription: false,
+    containerHeight: 200,
+    tombstoneSize: 50,
+    dynamicSize: () => 50,
+  };
+
+  it('settles scrollToIndex when a rendered item is not displayed', () => {
+    mountAutoSize(
+      {
+        ...fixedSize,
+        items: new BehaviorSubject(generateItems(100)),
+        runwayItems: 2,
+        runwayItemsOpposite: 2,
+      },
+      AutoSizeHiddenItemTestComponent,
+      { hiddenItem: (item: Item) => item.id === 52 },
+    ).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      cy.then(() => viewport.scrollToIndex(50));
+      cy.get('@scrolledIndex').its('lastCall.args.0').should('eq', 50);
+      settled(viewport).then(() => {
+        expect(viewport.getScrollTop()).to.eq(2500);
+        // not a scroll event: only handled when no scrollToIndex is pending
+        fixture.componentRef.setInput('runwayItems', 10);
+        fixture.detectChanges();
+        cy.get('@viewRange')
+          .its('lastCall.args.0.end')
+          .should('be.greaterThan', 60);
+      });
+    });
+  });
+
+  it('scrolls to the last item when a rendered item is not displayed', () => {
+    mountAutoSize(
+      {
+        ...fixedSize,
+        containerHeight: 300,
+        dynamicSize: () => 100,
+        items: new BehaviorSubject(generateItems(100)),
+      },
+      AutoSizeHiddenItemTestComponent,
+      { hiddenItem: (item: Item) => item.id === 95 },
+    ).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      cy.then(() => viewport.scrollToIndex(99));
+      cy.wrap(null).should(() => {
+        const element = itemElement(99);
+        expect(element, 'item 99 is rendered').to.be.instanceOf(HTMLElement);
+        expect(
+          Math.round(element!.getBoundingClientRect().bottom - runwayTop()),
+          'item 99 ends at the bottom edge of the viewport',
+        ).to.eq(300);
+      });
+    });
+  });
+
+  it('releases the kept item when an item above it is not displayed', () => {
+    const items$ = new BehaviorSubject(generateItems(50));
+    mountAutoSize(
+      {
+        ...fixedSize,
+        items: items$,
+        trackBy: 'id',
+        keepScrolledIndexOnPrepend: true,
+      },
+      AutoSizeHiddenItemTestComponent,
+      { hiddenItem: (item: Item) => item.id === 4 },
+    ).then(({ fixture }) => {
+      fixture.detectChanges();
+      const viewport = getViewportComponent(fixture);
+      cy.get('[data-cy=item]').should('have.length.greaterThan', 0);
+      // item 2 at the top of the viewport
+      cy.then(() => viewport.scrollTo(100));
+      settled(viewport).then(() => {
+        expect(viewport.getScrollTop()).to.eq(100);
+        items$.next([...generateItems(5, 10000), ...items$.value]);
+        cy.wrap(null).should(() => {
+          expect(viewport.getScrollTop()).to.eq(350);
+        });
+        settled(viewport).then(() => {
+          // no scroll in between: the item grows, the ones below it move
+          const element = itemElement(2)!;
+          element.style.height = '150px';
+          cy.wrap(null).should(() => {
+            expect(
+              extractTranslateYValue(itemElement(3)!.getAttribute('style')),
+              'item 3 moved',
+            ).to.eq(
+              extractTranslateYValue(element.getAttribute('style')) + 150,
+            );
+          });
+          settled(viewport).then(() => {
+            expect(viewport.getScrollTop(), 'scroll position').to.eq(350);
+            expect(
+              Math.round(element.getBoundingClientRect().top - runwayTop()),
+              'item 2 stays at the top of the viewport',
+            ).to.eq(0);
+          });
+        });
       });
     });
   });

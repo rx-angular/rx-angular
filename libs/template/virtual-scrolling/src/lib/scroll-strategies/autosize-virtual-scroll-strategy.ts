@@ -790,6 +790,8 @@ export class AutoSizeVirtualScrollStrategy<
     const viewsToObserve$ = new Subject<
       EmbeddedViewRef<RxVirtualForViewContext<T, U>>
     >();
+    /** asks for `settleMeasuredSizes` once the rendered views were laid out */
+    const settleAfterLayout$ = new Subject<void>();
     let observeNextFrameViews: EmbeddedViewRef<
       RxVirtualForViewContext<T, U>
     >[] = [];
@@ -929,6 +931,10 @@ export class AutoSizeVirtualScrollStrategy<
             ) {
               this.settleScrollToIndex(scrollToAnchorPosition);
             }
+            if (this._scrollToIndex !== null || this.keptItem) {
+              // in case the ResizeObserver has nothing to report
+              settleAfterLayout$.next();
+            }
           }),
         );
       }),
@@ -948,20 +954,21 @@ export class AutoSizeVirtualScrollStrategy<
       ),
       this.resizeObserver.batchEnd$.pipe(
         tap(() => {
-          if (this.pendingContentSizeDiff !== 0) {
-            this.applyContentSizeDiff(this.pendingContentSizeDiff);
-            this.pendingContentSizeDiff = 0;
-          }
-          // a pending scrollToIndex is settled by the measured sizes, even
-          // if they are equal to the estimated ones
-          if (repositionAfterBatch || this._scrollToIndex !== null) {
-            repositionAfterBatch = false;
-            this.positionRenderedViews();
-            // sizes that sum up to the same content size still move the
-            // items within the viewport
-            this.recalculateRange$.next();
-          }
+          const reposition = repositionAfterBatch;
+          repositionAfterBatch = false;
+          this.settleMeasuredSizes(reposition);
         }),
+      ),
+      // two frames after the last render pass every rendered view went
+      // through a layout, the ResizeObserver reported what it reports
+      settleAfterLayout$.pipe(
+        filter(() => this.withResizeObserver),
+        switchMap(() =>
+          unpatchedAnimationFrameTick().pipe(
+            switchMap(() => unpatchedAnimationFrameTick()),
+          ),
+        ),
+        tap(() => this.settleMeasuredSizes(false)),
       ),
     );
     merge(positionByIterableChange$, positionByResizeObserver$)
@@ -1011,6 +1018,73 @@ export class AutoSizeVirtualScrollStrategy<
       return;
     }
     this.contentSize = size;
+  }
+
+  /**
+   * @internal
+   * Applies the sizes measured after a layout: updates the content size and
+   * positions the rendered views, once for all of them.
+   */
+  private settleMeasuredSizes(reposition: boolean): void {
+    if (
+      (this._scrollToIndex !== null || this.keptItem) &&
+      this.measureUnreportedViews()
+    ) {
+      reposition = true;
+    }
+    if (this.pendingContentSizeDiff !== 0) {
+      this.applyContentSizeDiff(this.pendingContentSizeDiff);
+      this.pendingContentSizeDiff = 0;
+    }
+    // a pending scrollToIndex is settled by the measured sizes, even if they
+    // are equal to the estimated ones
+    if (reposition || this._scrollToIndex !== null) {
+      this.positionRenderedViews();
+      // sizes that sum up to the same content size still move the items
+      // within the viewport
+      this.recalculateRange$.next();
+    }
+  }
+
+  /**
+   * @internal
+   * The ResizeObserver reports no view without a size: one that is not
+   * displayed (`display: none`) or renders nothing. A pending scrollToIndex
+   * or kept item waits until the rendered views are measured, it would wait
+   * for such a view forever. After a layout, the views that are still not
+   * measured get measured here. A view that is not displayed keeps its
+   * estimated size.
+   *
+   * @returns whether a view got measured
+   */
+  private measureUnreportedViews(): boolean {
+    const length = this.viewRepeater!.viewContainer.length;
+    let measured = false;
+    for (let viewIdx = 0; viewIdx < length; viewIdx++) {
+      const view = this.getViewRef(viewIdx);
+      const index = this.resolveItemIndex(view);
+      const item = this._virtualItems[index];
+      if (!item || item.cached) {
+        continue;
+      }
+      const element = this.getElement(view);
+      // the viewport itself is not displayed, nothing can be measured
+      if (!element.parentElement?.getClientRects().length) {
+        return measured;
+      }
+      const estimatedSize = this.virtualItemSize(item);
+      const size = element.getClientRects().length
+        ? this.getElementSize(element)
+        : estimatedSize;
+      item.size = size;
+      item.cached = true;
+      if (size !== estimatedSize) {
+        this.sizeTree.set(index, size);
+        this.pendingContentSizeDiff += size - estimatedSize;
+      }
+      measured = true;
+    }
+    return measured;
   }
 
   /**
