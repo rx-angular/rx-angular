@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  inject,
   signal,
   ViewEncapsulation,
 } from '@angular/core';
@@ -15,6 +17,9 @@ import { filter, firstValueFrom, Subject } from 'rxjs';
 /**
  * Deterministic rxFor reconciliation benchmark, see `rx-for-benchmark.md`.
  * Configured through query params, driven through `window.__rxForBench`.
+ *
+ * The params are read once, when this file is loaded: the reconciler is a provider of the
+ * component. Another configuration needs a page load.
  */
 const params = new URLSearchParams(location.search);
 const ITEMS = Number(params.get('items') ?? 1000);
@@ -175,13 +180,20 @@ export class RxForBenchmarkComponent {
   private staleCallbacks = 0;
 
   constructor() {
-    (window as any).__rxForBench = {
+    const api = {
       scenarios: Object.keys(SCENARIOS),
       run: (name: string, reps?: number) => this.run(name, reps),
       runAll: (reps?: number) => this.runAll(reps),
     };
+    (window as any).__rxForBench = api;
     this.rendered$.subscribe((rendered) => {
       if (rendered !== this.items()) this.staleCallbacks++;
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.rendered$.complete();
+      if ((window as any).__rxForBench === api) {
+        delete (window as any).__rxForBench;
+      }
     });
   }
 

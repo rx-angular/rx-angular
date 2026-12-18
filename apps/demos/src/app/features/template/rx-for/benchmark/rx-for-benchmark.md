@@ -15,6 +15,9 @@ change, so runs are comparable across builds.
 | `strategy`   | `normal` | render strategy                                                  |
 | `reconciler` | `new`    | `new` (`provideExperimentalRxForReconciliation`) or `legacy`     |
 
+The params are read once, when the page loads. Load the page again to change the
+configuration, navigating inside the app doesn't apply it.
+
 ## Scenarios
 
 `append`, `prepend`, `insertMiddle`, `removeFirst`, `removeMiddle`,
