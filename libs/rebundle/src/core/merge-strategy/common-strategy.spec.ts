@@ -18,6 +18,7 @@ describe('createCommonMergeGroups', () => {
           },
           {
             assigned: new Set(),
+            entryPointChunk: 'dist/main.js',
             graph,
             metafile,
           },
@@ -40,6 +41,7 @@ describe('createCommonMergeGroups', () => {
           },
           {
             assigned: new Set(['dist/common-a.js']),
+            entryPointChunk: 'dist/main.js',
             graph,
             metafile,
           },
@@ -61,6 +63,7 @@ describe('createCommonMergeGroups', () => {
         },
         {
           assigned: new Set(),
+          entryPointChunk: 'dist/main.js',
           graph,
           metafile,
         },
