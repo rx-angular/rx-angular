@@ -242,8 +242,7 @@ export class RxPush implements PipeTransform, OnDestroy {
               },
             )
             .pipe(
-              // Report a failed render and keep the pipe alive, so the next
-              // value is rendered again.
+              // keep the pipe alive, so the next value still renders
               catchError((e) => {
                 this.errorHandler.handleError(thrownByWork(e));
                 return EMPTY;
@@ -287,10 +286,7 @@ function onlyValues<T>(): MonoTypeOperatorFunction<RxNotification<T>> {
     );
 }
 
-/**
- * `RxStrategyProvider#schedule` reports a failed work as `[error, value]`,
- * whatever the work threw. Returns what it threw, for the `ErrorHandler`.
- */
+/** A failed work is reported as `[error, value]`. */
 function thrownByWork(e: unknown): unknown {
   return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }

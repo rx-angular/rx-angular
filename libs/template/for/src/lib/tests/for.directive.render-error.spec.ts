@@ -112,8 +112,7 @@ describe('rxFor render errors', () => {
       fixture.detectChanges();
       await vi.waitFor(() => expect(text()).toBe('1;'));
 
-      // The view of item 2 is never inserted, so the rendered views and the
-      // list are out of step. Item 3 cannot be inserted behind the gap either.
+      // the view of item 2 is never inserted, and item 3 cannot follow it
       fixture.componentInstance.failNextCreation = true;
       fixture.componentInstance.items$.next([1, 2, 3]);
       await vi.waitFor(() =>

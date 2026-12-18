@@ -98,11 +98,6 @@ export function createListTemplateManager<
     },
   };
 
-  /**
-   * @param keepPartiallyFinished whether the views may still differ from the
-   * differ after the error, so the next diff has to start from the rendered
-   * views
-   */
   function handleError(keepPartiallyFinished: () => boolean = () => false) {
     return (o$) =>
       o$.pipe(
@@ -169,8 +164,7 @@ export function createListTemplateManager<
           return combineLatest(
             applyChanges$.length > 0 ? applyChanges$ : [of(null)],
           ).pipe(
-            // If a change failed, the views may not match the differ anymore.
-            // Keep the flag so the next diff starts from the rendered views.
+            // after a failed change, the next diff starts from the rendered views
             tap(() => (partiallyFinished = changeFailed)),
             notifyAllParentsIfNeeded(
               injectingViewCdRef,
@@ -178,7 +172,6 @@ export function createListTemplateManager<
               () => notifyParent,
               ngZone,
             ),
-            // the parent's change detection may fail after a change did
             handleError(() => changeFailed),
             map(() => iterable),
           );
@@ -194,13 +187,9 @@ export function createListTemplateManager<
    * viewContainer.
    * I
    *
-   * A change that throws is reported to the error handler and does not
-   * cancel the other changes of the same render.
-   *
    * @param changes
    * @param strategy
    * @param count
-   * @param onChangeError
    */
   function getObservablesFromChangesArray(
     changes: RxListTemplateChange<T>[],

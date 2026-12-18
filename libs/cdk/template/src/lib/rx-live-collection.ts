@@ -113,11 +113,7 @@ class WorkQueue<T> {
   flush(strategy: RxStrategyNames, ngZone?: NgZone) {
     // console.log('operations', this.length);
     const errorHandler = this.errorHandler;
-    // With an error handler, a failing operation is reported and the other
-    // operations still run. The live collection is rebuilt from the view
-    // container on the next reconcile, so the next value repairs the list.
-    // `onStrategy` reports a failed operation as `[error, value]`: the error
-    // handler gets what the operation threw.
+    // a failed operation is reported and the others still run
     const handleError = (o$: Observable<null>): Observable<null> =>
       errorHandler
         ? o$.pipe(

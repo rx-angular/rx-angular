@@ -94,8 +94,7 @@ describe('strategy error handling', () => {
         });
 
         await vi.waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
-        // Each render releases the scope once. A second release by the failed
-        // render would have dropped the scope while the recovery was pending.
+        // each render releases the scope once
         expect(add).toHaveBeenCalledTimes(2);
         expect(remove).toHaveBeenCalledTimes(2);
         expect(coalescingManager.isCoalescing(scope)).toBe(false);

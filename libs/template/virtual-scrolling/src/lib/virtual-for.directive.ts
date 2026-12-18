@@ -782,12 +782,9 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                 },
                 { ngZone: this.patchZone ? this.ngZone : undefined },
               ).pipe(
-                // a change that throws is reported and does not cancel the
-                // other changes of this pass
+                // a failed change does not cancel the others
                 catchError((err) => {
                   changeFailed = true;
-                  // every error of this stream is an `[error, value]` tuple
-                  // of `onStrategy`, whatever the change threw
                   this.errorHandler.handleError(
                     Array.isArray(err) && err.length === 2 ? err[0] : err,
                   );
@@ -804,8 +801,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
             ).pipe(
               tap(() => {
                 if (changeFailed) {
-                  // the views may not match the differ anymore: leave the
-                  // pass unfinished, so the next one diffs the rendered views
+                  // unfinished: the next pass diffs the rendered views
                   this.reportRendered(items.length, true);
                   return;
                 }
@@ -827,8 +823,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                           scope: (this.cdRef as any).context || this.cdRef,
                         },
                       ).pipe(
-                        // every error of this stream is an `[error, value]`
-                        // tuple of `onStrategy`
+                        // `onStrategy` reports a failed work as `[error, value]`
                         catchError((err) => {
                           throw Array.isArray(err) && err.length === 2
                             ? err[0]
@@ -839,7 +834,6 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                     ),
                   )
                 : (o$) => o$,
-              // the parent's change detection may fail after a change did
               this.handleError(() => changeFailed),
               map(() => iterable),
             );
@@ -850,12 +844,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     );
   }
 
-  /**
-   * @internal
-   * @param partiallyFinished whether the views may differ from the differ,
-   * because a change of this pass failed. Set before the rendered views are
-   * emitted, so a pass that an observer of them starts already knows.
-   */
+  /** @internal */
   private reportRendered(itemCount: number, partiallyFinished = false): void {
     this.templateManager.setItemCount(itemCount);
     this.partiallyFinished = partiallyFinished;
@@ -866,10 +855,6 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     this.viewsRendered$.next(viewsRendered as any);
   }
 
-  /**
-   * @param keepPartiallyFinished whether the views may still differ from the
-   * differ after the error, so the next pass has to diff the rendered views
-   */
   private handleError<T>(
     keepPartiallyFinished: () => boolean = () => false,
   ): MonoTypeOperatorFunction<T | null> {
@@ -877,8 +862,6 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
       o$.pipe(
         catchError((err: unknown) => {
           this.partiallyFinished = keepPartiallyFinished();
-          // the `[error, value]` tuples of `onStrategy` are unwrapped where
-          // they are created, so this is what was thrown
           this.errorHandler.handleError(err);
           return of(null);
         }),

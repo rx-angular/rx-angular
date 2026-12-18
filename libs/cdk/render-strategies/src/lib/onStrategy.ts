@@ -31,8 +31,7 @@ export function onStrategy<T>(
       ngZone: options.ngZone,
     }),
     catchError((error) => {
-      // thrown, as `throwError(() => ...)` only exists in rxjs 7: rxjs 6
-      // would hand the function itself to the subscriber
+      // not `throwError(() => ...)`: that form is rxjs 7 only
       throw [error, value];
     }),
     map(() => value),

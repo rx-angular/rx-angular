@@ -143,9 +143,7 @@ export class RxStrategyProvider<T extends string = string> {
     @Optional()
     @Inject(RX_RENDER_STRATEGIES_CONFIG)
     cfg: RxRenderStrategiesConfig<T>,
-    // The ErrorHandler is looked up when an error happens, not injected:
-    // a custom ErrorHandler that depends on this service would otherwise
-    // create a circular dependency.
+    // looked up lazily: an ErrorHandler may depend on this service
     @Optional()
     private readonly injector?: Injector,
   ) {
@@ -265,10 +263,7 @@ export class RxStrategyProvider<T extends string = string> {
     )
       .pipe(takeUntil(fromEvent(abC.signal, 'abort')))
       .subscribe({
-        // Nobody else subscribes to this stream: report a failed change
-        // detection like the template directives do, with what the work threw
-        // instead of the `[error, value]` tuple of `onStrategy`. Every error
-        // of this stream is such a tuple, whatever was thrown.
+        // `onStrategy` reports a failed work as `[error, value]`
         error: (e) => {
           const error = Array.isArray(e) && e.length === 2 ? e[0] : e;
           const errorHandler = this.injector?.get(ErrorHandler, null);

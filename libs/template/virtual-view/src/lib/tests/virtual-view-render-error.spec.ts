@@ -69,11 +69,6 @@ class RenderErrorHost {
   }
 }
 
-/**
- * A content or placeholder template that throws while it renders. The virtual
- * view schedules both on concurrent strategies, which hand the error to the
- * view's rendering stream.
- */
 describe('RxVirtualView render errors', () => {
   let restoreObservers: () => void;
   let fixture: ComponentFixture<RenderErrorHost>;
@@ -128,9 +123,8 @@ describe('RxVirtualView render errors', () => {
   });
 
   it('should report a content that throws while it is created and keep switching', async () => {
-    // Without the cache, the content is created again each time it is shown.
-    // The first creation succeeds: Angular renders nothing for a template
-    // whose very first creation threw, whoever creates it afterwards.
+    // No cache: the content is created again each time. Its first creation
+    // has to succeed, or Angular renders nothing for the template afterwards.
     host.cacheEnabled = false;
     start();
     show(true);

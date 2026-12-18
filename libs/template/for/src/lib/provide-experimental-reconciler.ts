@@ -80,18 +80,14 @@ export function provideExperimentalRxForReconciliation(): Provider {
                     )
                   : o$,
               map(() => iterable),
-              // Catch inside the switchMap, so a failed render does not end
-              // the stream and the next value is rendered again. What fails
-              // here is the change detection of the host, scheduled with
-              // `onStrategy`.
+              // caught inside the switchMap, so the next value still renders
               catchError((e) => {
                 errorHandler.handleError(thrownByWork(e));
                 return of(null);
               }),
             );
           }),
-          // Errors thrown before the render starts, e.g. a value that is not
-          // iterable.
+          // e.g. a value that is not iterable
           catchError((e) => {
             errorHandler.handleError(e);
             return of(null);
@@ -101,10 +97,7 @@ export function provideExperimentalRxForReconciliation(): Provider {
   };
 }
 
-/**
- * `onStrategy` reports a failed work as `[error, value]`, whatever the work
- * threw. Returns what it threw, for the `ErrorHandler`.
- */
+/** A failed work is reported as `[error, value]`. */
 function thrownByWork(e: unknown): unknown {
   return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }

@@ -108,10 +108,7 @@ function scheduleOnQueue<T>(
       switchMap((v) =>
         new Observable<T>((subscriber) => {
           coalescingManager.add(scope);
-          // Release the scope once per task. The work releases it, and so does
-          // the teardown that follows: a second release would undo the `add`
-          // of a render that an error or next callback scheduled on the same
-          // scope in between, and that render would no longer coalesce.
+          // released once: by the work, or by the teardown if it comes first
           let released = false;
           const release = () => {
             if (!released) {
@@ -122,10 +119,7 @@ function scheduleOnQueue<T>(
           const task = scheduleCallback(
             options.priority,
             () => {
-              // The scheduler runs this callback outside of the rxjs chain:
-              // an error thrown here would otherwise escape as an uncaught
-              // exception, never reach the subscriber (and Angular's
-              // ErrorHandler), and leave the scope marked as coalescing.
+              // runs outside of the rxjs chain: hand an error to the subscriber
               let failed = false;
               let error: unknown;
               try {
@@ -138,9 +132,7 @@ function scheduleOnQueue<T>(
               }
               if (failed) {
                 if (subscriber.closed) {
-                  // The work ended its own render (it pushed the next value,
-                  // for example) before it threw. Nobody is left to receive
-                  // the error: throw it, so it does not get lost.
+                  // the work ended its own render: do not lose the error
                   throw error;
                 }
                 subscriber.error(error);

@@ -463,9 +463,7 @@ export class RxVirtualView
         distinctUntilChanged(),
         switchMap((visible) =>
           this.#renderForVisibility$(visible).pipe(
-            // A template that throws is reported, and this view keeps reacting
-            // to its visibility. Without this, the error ends the stream: the
-            // view would never switch between placeholder and content again.
+            // report it and keep reacting to the visibility
             catchError((error) => {
               this.#errorHandler.handleError(error);
               return EMPTY;
@@ -501,11 +499,7 @@ export class RxVirtualView
     return this.#placeholderVisible() ? NEVER : this.showPlaceholder$();
   }
 
-  /**
-   * Schedules work on a render strategy. If the work throws, the returned
-   * stream errors with what it threw: the strategy provider reports it as an
-   * `[error, value]` tuple.
-   */
+  /** Errors with what the work threw, not the `[error, value]` tuple. */
   #schedule<R>(work: () => R, strategy: RxStrategyNames<string>) {
     return this.#strategyProvider
       .schedule(work, { scope: this, strategy })
@@ -516,12 +510,7 @@ export class RxVirtualView
       );
   }
 
-  /**
-   * Runs the change detection of the view that was just taken out of the
-   * container. If its template throws, the error is reported here and the
-   * switch goes on: the view that comes in must not depend on the one that
-   * leaves.
-   */
+  /** A view that leaves and throws must not stop the incoming one. */
   #checkViewThatLeft(view: ViewRef) {
     try {
       view.detectChanges();
