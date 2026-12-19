@@ -7,6 +7,7 @@ import {
   NgZone,
   Optional,
 } from '@angular/core';
+import { setPostTaskScheduling } from '@rx-angular/cdk/internals/scheduler';
 import {
   BehaviorSubject,
   fromEvent,
@@ -75,6 +76,7 @@ export class RxStrategyProvider<T extends string = string> {
    * - strategy that currently in use - `primaryStrategy`
    * - array of custom user defined strategies - `customStrategies`
    * - setting that is responsible for running in our outside of the zone.js - `patchZone`
+   * - whether the concurrent strategies use native `scheduler.postTask()` - `usePostTask`
    */
   get config(): Required<RxRenderStrategiesConfig<T>> {
     return this._cfg;
@@ -148,6 +150,11 @@ export class RxStrategyProvider<T extends string = string> {
     private readonly injector?: Injector,
   ) {
     this._cfg = mergeDefaultConfig(cfg);
+    if (this._cfg.usePostTask) {
+      // Only switches it on: a provider with the default config, for example
+      // one of a component, does not switch it off for the app.
+      setPostTaskScheduling(true);
+    }
     this._strategies$.next(this._cfg.customStrategies as any);
     this.primaryStrategy = this.config.primaryStrategy;
   }
