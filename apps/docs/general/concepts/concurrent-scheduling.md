@@ -57,11 +57,12 @@ Two refinements make it usable rather than merely clever:
   hover must feel instant; painting the two-hundredth row of a list can wait a
   few frames. Concurrent scheduling exposes a small ladder of named priorities
   so that urgent work jumps ahead of background work in the queue.
-- **Render deadlines.** Yielding forever would mean low-priority work might never
-  finish. Each priority therefore carries a deadline. If a queue of work has not
-  drained within that window, the scheduler stops chunking and flushes the
-  remainder in one synchronous block, accepting a possible single frame drop in
-  exchange for a guarantee that the work eventually completes.
+- **Render deadlines.** Without them, a steady stream of urgent work could hold
+  back low-priority work forever. Each priority therefore carries a deadline.
+  Work that passes its deadline goes ahead of everything scheduled after it, so
+  it is guaranteed to finish, but it still renders in chunks and still yields to
+  the browser between them. Only the most urgent tier skips the chunking: its
+  deadline has already passed when it is scheduled.
 
 The named priorities range from the most urgent, which runs almost immediately
 and is meant for work the user is actively waiting to see, down to a background

@@ -15,6 +15,8 @@ describe('Scheduler', () => {
   let performance: typeof global.performance;
   let schedulingMessageEvent: LogEvent;
 
+  const ImmediatePriority = 1;
+  const UserBlockingPriority = 2;
   const NormalPriority = 3;
   let scheduleCallback: typeof import('./scheduler').scheduleCallback;
   let cancelCallback: typeof import('./scheduler').cancelCallback;
@@ -98,6 +100,40 @@ describe('Scheduler', () => {
       ]);
       runtime.fireMessageEvent();
       runtime.assertLog([LogEvent.MessageEvent, 'B']);
+    });
+
+    it('keeps yielding once a task is overdue', () => {
+      scheduleCallback(UserBlockingPriority, () => {
+        runtime.log('A');
+        // past the 250ms timeout of user-blocking tasks
+        runtime.advanceTime(300);
+      });
+      scheduleCallback(UserBlockingPriority, () => {
+        runtime.log('B');
+      });
+      runtime.assertLog([schedulingMessageEvent]);
+      runtime.fireMessageEvent();
+      runtime.assertLog([
+        LogEvent.MessageEvent,
+        'A',
+        // B is overdue, but still waits for the next event
+        schedulingMessageEvent,
+      ]);
+      runtime.fireMessageEvent();
+      runtime.assertLog([LogEvent.MessageEvent, 'B']);
+    });
+
+    it('runs immediate tasks without yielding', () => {
+      scheduleCallback(ImmediatePriority, () => {
+        runtime.log('A');
+        runtime.advanceTime(100);
+      });
+      scheduleCallback(ImmediatePriority, () => {
+        runtime.log('B');
+      });
+      runtime.assertLog([schedulingMessageEvent]);
+      runtime.fireMessageEvent();
+      runtime.assertLog([LogEvent.MessageEvent, 'A', 'B']);
     });
 
     it('cancels tasks', () => {

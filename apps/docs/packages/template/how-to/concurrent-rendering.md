@@ -74,9 +74,11 @@ export class ItemImageComponent {
 ```
 
 :::warning
-Do not schedule large or non-urgent work at `immediate` (or `userBlocking`):
-those priorities block rendering to hit their deadline. Heavy, waited-on work
-belongs at `normal`; background work at `low`/`idle`.
+Do not schedule large or non-urgent work at `immediate` (or `userBlocking`).
+`immediate` renders everything without yielding, and `userBlocking` work goes
+ahead of almost everything else, so a large render there holds back the rest of
+your UI. Heavy, waited-on work belongs at `normal`; background work at
+`low`/`idle`.
 :::
 
 ## Schedule inside a stream with `scheduleWith`
