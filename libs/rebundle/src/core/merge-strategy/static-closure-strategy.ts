@@ -1,5 +1,5 @@
 import { findOutputForEntryPoint } from './graph';
-import { getStaticClosure } from './graph-queries';
+import { getTargetedStaticClosure } from './graph-queries';
 import type {
   MergeStrategy,
   MergeStrategyContext,
@@ -8,7 +8,7 @@ import type {
 
 export function createStaticClosureMergeGroups(
   strategy: StaticClosureStrategyDefinition,
-  context: Pick<MergeStrategyContext, 'graph' | 'metafile'>,
+  context: Pick<MergeStrategyContext, 'entryPointChunk' | 'graph' | 'metafile'>,
 ): MergeStrategy {
   const entryPointChunk = findOutputForEntryPoint(
     strategy.entryPoint,
@@ -24,7 +24,7 @@ export function createStaticClosureMergeGroups(
   return new Map([
     [
       entryPointChunk,
-      [entryPointChunk, ...getStaticClosure(context, entryPointChunk)],
+      [entryPointChunk, ...getTargetedStaticClosure(context, entryPointChunk)],
     ],
   ]);
 }

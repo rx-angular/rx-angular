@@ -135,8 +135,16 @@ order. `verbose` is reserved for more detailed diagnostics.
 
 Strategies are intentionally order-dependent. Each strategy assigns one or more
 emitted JavaScript chunks to a merge group. Once a chunk has been assigned, later
-strategies cannot assign it again. Any JavaScript chunks left unassigned after
-all configured strategies run are kept as their own chunks.
+strategies cannot move it to another group. A later strategy can add chunks to
+the group an earlier strategy created for the same entry point.
+
+JavaScript chunks no strategy assigned are not forced into a file of their own.
+They are left to the default chunking of the bundler, which keeps chunks together
+that are loaded by the same set of entry points.
+
+Targeted strategies never claim a chunk the application entry needs at startup
+for a lazy entry point. Otherwise the application entry would have to import the
+group of that lazy entry point, and the lazy code would be loaded at startup.
 
 Entry point values in strategy config refer to esbuild metafile entry points, not
 emitted output filenames. In practice, that usually means source paths such as
@@ -151,7 +159,10 @@ For detailed strategy behavior, see:
 - [Static closure](../reference/static-closure.md)
 - [Common](../reference/common.md)
 
-Example with reachability plus one explicit static closure:
+Example with reachability plus one explicit static closure. Reachability creates
+a group for the admin route with the chunks only that route can reach. The static
+closure then adds the remaining static dependencies of the route to that group,
+including chunks it shares with other lazy routes:
 
 ```ts title="esbuild.plugins.ts"
 import optimizeChunksPlugin from '@rx-angular/rebundle';

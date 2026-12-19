@@ -24,7 +24,8 @@ selected entry points.
 
 It resolves each configured source entry point to its emitted output chunk,
 computes static closures for those entry points, excludes chunks already assigned
-by earlier strategies, and places the remaining dependencies into a shared group.
+by earlier strategies and chunks the application entry needs at startup, and
+places the remaining dependencies into a shared group.
 
 ## What it does
 
@@ -62,9 +63,10 @@ It is not an emitted chunk filename.
 ## Behavior
 
 - Every configured entry point must resolve to an emitted esbuild entry chunk.
-- Entry point chunks already assigned by earlier strategies are rejected.
 - Dependencies already assigned by earlier strategies are excluded from the
   common group.
+- Dependencies in the static closure of the application entry are excluded from
+  the common group. See [Startup chunks](./merge-strategies.md#startup-chunks).
 - Entry point chunks themselves are not included as shared dependencies.
 - The strategy creates a single group from the remaining selected dependencies.
 
