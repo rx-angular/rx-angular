@@ -25,6 +25,10 @@ export function createSignalStateProxy<State extends object>(
       target: SignalStateProxy<State>,
       p: K | string | symbol,
     ): Signal<State[K]> {
+      // symbols (e.g. Symbol.toStringTag) are never state keys
+      if (typeof p === 'symbol') {
+        return target[p as K];
+      }
       let _signal = target[p as K];
       if (!_signal) {
         const val = stateFn(p as K);

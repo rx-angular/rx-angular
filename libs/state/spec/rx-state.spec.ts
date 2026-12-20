@@ -161,6 +161,18 @@ describe(rxState, () => {
       expect(count === count2).toBe(true);
     });
 
+    it('should not read symbol keys from state', () => {
+      const { component } = setupComponent<{ count: number }>(({ set }) => {
+        set({ count: 1337 });
+      });
+      // Object.prototype.toString reads Symbol.toStringTag, as lodash cloneDeep does
+      const tag = component.state.computed((s) =>
+        Object.prototype.toString.call(s),
+      );
+
+      expect(tag()).toBe('[object Object]');
+    });
+
     it('signal should get updated', () => {
       const { component } = setupComponent<{ count: number }>(({ set }) => {
         set({ count: 1337 });
