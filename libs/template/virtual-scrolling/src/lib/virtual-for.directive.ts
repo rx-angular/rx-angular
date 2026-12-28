@@ -45,6 +45,8 @@ import {
 import {
   catchError,
   distinctUntilChanged,
+  filter,
+  finalize,
   ignoreElements,
   map,
   shareReplay,
@@ -79,6 +81,10 @@ import {
 declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || !!ngDevMode;
+
+class SourceError {
+  constructor(readonly error: unknown) {}
+}
 
 /**
  * A data source is anything that can be connected and disconnected, except for
@@ -541,6 +547,10 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
    * updates passed are rendered to the DOM.
    * The `renderCallback` is useful in situations where you rely on specific DOM
    * properties like the `height` of a table after all items got rendered.
+   * Note: the `autosize` strategy measures the rendered views after the layout
+   * of the frame they got rendered in. The `renderCallback` emits before that,
+   * the positions of the views and the size of the runway can still be based
+   * on the `tombstoneSize` by then. They are final with the next frame.
    * It is also possible to use the renderCallback in order to determine if a
    * view should be visible or not. This way developers can hide a list as
    * long as it has not finished rendering.
@@ -611,10 +621,24 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private _renderCallback?: Subject<U>;
 
   /** @internal */
-  readonly values$ = this.observables$.pipe(
+  private readonly _renderStopped$ = new ReplaySubject<void>(1);
+
+  /** @internal */
+  private readonly source$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
+    takeUntil(this._renderStopped$),
+    // as a value: an error would reset the share
+    catchError((error: unknown) => of(new SourceError(error))),
     shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /** @internal */
+  readonly values$ = this.source$.pipe(
+    filter(
+      (values): values is NgIterable<T> | null | undefined =>
+        !(values instanceof SourceError),
+    ),
   );
 
   /** @internal */
@@ -663,7 +687,10 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     // let the scroll strategy initialize before
     Promise.resolve().then(() => {
       this.render()
-        .pipe(takeUntil(this._destroy$))
+        .pipe(
+          finalize(() => this._renderStopped$.next()),
+          takeUntil(this._destroy$),
+        )
         .subscribe((v) => {
           this._renderCallback?.next(v as U);
         });
@@ -696,14 +723,17 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   private render() {
     let renderedRange: ListRange = { start: 0, end: 0 };
     return combineLatest<[T[], ListRange, RxStrategyCredentials]>([
-      this.values$.pipe(
-        map((values) =>
-          Array.isArray(values)
+      this.source$.pipe(
+        map((values) => {
+          if (values instanceof SourceError) {
+            throw values.error;
+          }
+          return Array.isArray(values)
             ? values
             : values != null
               ? Array.from(values)
-              : [],
-        ),
+              : [];
+        }),
       ),
       this.scrollStrategy.renderedRange$.pipe(
         distinctUntilChanged(
@@ -766,6 +796,7 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
 
             const indicesToPosition = new Set<number>();
             const insertedOrRemoved = listChanges[1];
+            let changeFailed = false;
             const work$ = updates.map(([index, work, removed]) => {
               if (!removed) {
                 indicesToPosition.add(index);
@@ -780,6 +811,15 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                   }
                 },
                 { ngZone: this.patchZone ? this.ngZone : undefined },
+              ).pipe(
+                // a failed change does not cancel the others
+                catchError((err) => {
+                  changeFailed = true;
+                  this.errorHandler.handleError(
+                    Array.isArray(err) && err.length === 2 ? err[0] : err,
+                  );
+                  return of(null);
+                }),
               );
             });
             this.partiallyFinished = true;
@@ -790,6 +830,11 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
               work$.length > 0 ? work$ : [of(iterable)],
             ).pipe(
               tap(() => {
+                if (changeFailed) {
+                  // unfinished: the next pass diffs the rendered views
+                  this.reportRendered(items.length, true);
+                  return;
+                }
                 renderedRange = range;
                 this.reportRendered(items.length);
               }),
@@ -807,11 +852,19 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
                           ngZone: this.patchZone ? this.ngZone : undefined,
                           scope: (this.cdRef as any).context || this.cdRef,
                         },
-                      ).pipe(ignoreElements()),
+                      ).pipe(
+                        // `onStrategy` reports a failed work as `[error, value]`
+                        catchError((err) => {
+                          throw Array.isArray(err) && err.length === 2
+                            ? err[0]
+                            : err;
+                        }),
+                        ignoreElements(),
+                      ),
                     ),
                   )
                 : (o$) => o$,
-              this.handleError(),
+              this.handleError(() => changeFailed),
               map(() => iterable),
             );
           }),
@@ -822,9 +875,9 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
   }
 
   /** @internal */
-  private reportRendered(itemCount: number): void {
+  private reportRendered(itemCount: number, partiallyFinished = false): void {
     this.templateManager.setItemCount(itemCount);
-    this.partiallyFinished = false;
+    this.partiallyFinished = partiallyFinished;
     const viewsRendered = [];
     for (let i = 0, end = this.viewContainer.length; i < end; i++) {
       viewsRendered.push(this.viewContainer.get(i));
@@ -832,11 +885,13 @@ export class RxVirtualFor<T, U extends NgIterable<T> = NgIterable<T>>
     this.viewsRendered$.next(viewsRendered as any);
   }
 
-  private handleError<T>(): MonoTypeOperatorFunction<T | null> {
+  private handleError<T>(
+    keepPartiallyFinished: () => boolean = () => false,
+  ): MonoTypeOperatorFunction<T | null> {
     return (o$) =>
       o$.pipe(
-        catchError((err: Error) => {
-          this.partiallyFinished = false;
+        catchError((err: unknown) => {
+          this.partiallyFinished = keepPartiallyFinished();
           this.errorHandler.handleError(err);
           return of(null);
         }),

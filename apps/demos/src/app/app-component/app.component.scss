@@ -23,3 +23,14 @@
 .app-shell-header-spacer {
   flex: 1 1 auto;
 }
+
+// Embedded in a docs page: the demo fills the iframe and scrolls inside it,
+// like the content area of the app shell does.
+// Embedded, the iframe takes the demo's height (see AppComponent), so the
+// demo grows with its content instead of scrolling inside the frame.
+.rxa-embed {
+  display: block;
+  overflow-x: clip;
+  padding: 1rem;
+  background: var(--rxa-bg);
+}

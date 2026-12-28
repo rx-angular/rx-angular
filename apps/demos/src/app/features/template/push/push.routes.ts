@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const PUSH_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'basic-example',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/push-essentials.component').then(
+        (m) => m.PushEssentialsComponent,
+      ),
   },
   {
     path: 'basic-example',

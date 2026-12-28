@@ -1,3 +1,42 @@
+## 22.0.1 (2026-12-18)
+
+### 🩹 Fixes
+
+- **template:** report what the parent of rxVirtualFor threw, whatever its type ([2ab8136b](https://github.com/rx-angular/rx-angular/commit/2ab8136b))
+- **template:** switch rxVirtualView while the view that leaves still throws ([e549a847](https://github.com/rx-angular/rx-angular/commit/e549a847))
+- **template:** report rxIf render errors to the ErrorHandler ([b6cfcf81](https://github.com/rx-angular/rx-angular/commit/b6cfcf81))
+- **template:** keep the rxVirtualFor source released after render stopped ([be4e7f78](https://github.com/rx-angular/rx-angular/commit/be4e7f78))
+- **template:** share the rxVirtualFor source in a way rxjs 6 supports ([23a811fe](https://github.com/rx-angular/rx-angular/commit/23a811fe))
+- **template:** report what a render threw, whatever its type ([3a7a9862](https://github.com/rx-angular/rx-angular/commit/3a7a9862))
+- **template:** keep rxVirtualView switching after a template threw ([b691923c](https://github.com/rx-angular/rx-angular/commit/b691923c))
+- **template:** keep rxVirtualFor rendering after a render error ([3b0b2fd0](https://github.com/rx-angular/rx-angular/commit/3b0b2fd0))
+- **template:** replay a source error to late rxVirtualFor subscribers ([a4c15011](https://github.com/rx-angular/rx-angular/commit/a4c15011))
+- **template:** only catch the source error in virtual scroll strategies ([9d7a8dff](https://github.com/rx-angular/rx-angular/commit/9d7a8dff))
+- **template:** report push pipe render errors and keep updating ([1a73b555](https://github.com/rx-angular/rx-angular/commit/1a73b555))
+- **template:** keep rxFor rendering after a render error ([42d59140](https://github.com/rx-angular/rx-angular/commit/42d59140))
+- **template:** keep a single rxFor subscription to the source ([2aa9a86c](https://github.com/rx-angular/rx-angular/commit/2aa9a86c))
+- **template:** stop rxVirtualFor reporting a source error as unhandled ([85288f40](https://github.com/rx-angular/rx-angular/commit/85288f40))
+- **template:** stop rxFor from reporting a source error as unhandled ([97861155](https://github.com/rx-angular/rx-angular/commit/97861155))
+- **template:** claim server content of virtual views created after hydration ([#2012](https://github.com/rx-angular/rx-angular/pull/2012))
+
+### 🔥 Performance
+
+- **template:** faster rxFor reconciliation with minimal moves and targeted rendering ([#1976](https://github.com/rx-angular/rx-angular/pull/1976))
+- **template:** measure autosize views after layout, sum sizes faster ([#1973](https://github.com/rx-angular/rx-angular/pull/1973))
+
+### Documentation Changes
+
+- **template:** say why the rxFor source has a single subscriber ([d19febba](https://github.com/rx-angular/rx-angular/commit/d19febba))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 22.1.0
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+- Julian Jandl @hoebbelsB
+
 # 22.0.0 (2026-11-02)
 
 ### 🚀 Features

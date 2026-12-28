@@ -1,12 +1,12 @@
 import type { Metafile } from 'esbuild';
 import type { OutputPath } from '../../core';
-import { hashFromOutputPaths, importsInEntryPoint } from './esbuild';
+import { importsInEntryPoint } from './esbuild';
 import { toEsbuildOutputFile } from './output-file';
 
 export function initialChunks(
   entryChunk: OutputPath,
   outputs: Metafile['outputs'],
-  filename: string,
+  path: string,
 ) {
   const chunks = [
     ...new Set(
@@ -16,11 +16,7 @@ export function initialChunks(
     ),
   ];
   const content = JSON.stringify(chunks);
-  const initialChunksFile = toEsbuildOutputFile(
-    filename,
-    content,
-    hashFromOutputPaths(chunks),
-  );
+  const initialChunksFile = toEsbuildOutputFile(path, content);
   const initialChunksFileMeta: Metafile['outputs'][string] = {
     imports: [],
     exports: [],

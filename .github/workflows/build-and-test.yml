@@ -72,6 +72,9 @@ jobs:
       - name: Set up dependencies
         uses: ./.github/actions/setup
 
+      - name: Check that every how-to and reference page has a demo
+        run: yarn nx run docs:check-demos
+
       - name: Build docs
         run: yarn nx build docs
 

@@ -18,8 +18,27 @@ const ROUTES: Routes = [
   },
   {
     path: 'rx-if',
-    loadComponent: () =>
-      import('./rx-if/rx-if-basic.component').then((m) => m.RxIfBasicComponent),
+    children: [
+      {
+        path: '',
+        redirectTo: 'essentials',
+        pathMatch: 'full',
+      },
+      {
+        path: 'essentials',
+        loadComponent: () =>
+          import('./rx-if/essentials/rx-if-essentials.component').then(
+            (m) => m.RxIfEssentialsComponent,
+          ),
+      },
+      {
+        path: 'basic',
+        loadComponent: () =>
+          import('./rx-if/rx-if-basic.component').then(
+            (m) => m.RxIfBasicComponent,
+          ),
+      },
+    ],
   },
   {
     path: 'rx-for',

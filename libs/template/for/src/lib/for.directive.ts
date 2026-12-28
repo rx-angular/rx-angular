@@ -34,7 +34,7 @@ import {
   Subject,
   Subscription,
 } from 'rxjs';
-import { shareReplay, switchAll } from 'rxjs/operators';
+import { switchAll, tap } from 'rxjs/operators';
 import { RxForViewContext } from './for-view-context';
 import { injectReconciler } from './inject-reconciler';
 
@@ -364,6 +364,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
           ? (i, a) => a[trackByFnOrKey]
           : trackByFnOrKey;
     }
+    // only a user provided function may depend on the index
+    this._trackByIsIndexIndependent = typeof trackByFnOrKey !== 'function';
   }
 
   /**
@@ -428,15 +430,21 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private _renderCallback: Subject<any>;
 
-  /** @internal */
+  /**
+   * @internal
+   * Not shared: the reconciler is its only subscriber.
+   */
   private readonly values$ = this.observables$.pipe(
     coerceObservableWith(),
     switchAll(),
-    shareReplay({ refCount: true, bufferSize: 1 }),
+    tap((values) => (this.values = values)),
   );
 
   /** @internal */
   private values: U | undefined | null = null;
+
+  /** @internal shared by the contexts of all views */
+  private readonly getValues = () => this.values;
 
   /** @internal */
   private readonly strategy$ = this.strategyInput$.pipe(coerceDistinctWith());
@@ -446,6 +454,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   _trackBy: TrackByFunction<T> = this.defaultTrackBy;
+  /** @internal `_trackBy` doesn't depend on the index */
+  _trackByIsIndexIndependent = true;
   /** @internal */
   _distinctBy = (a: T, b: T) => a === b;
 
@@ -457,7 +467,6 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    this._subscription.add(this.values$.subscribe((v) => (this.values = v)));
     this._subscription.add(
       this.reconciler({
         values$: this.values$,
@@ -468,6 +477,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
         errorHandler: this.errorHandler,
         cdRef: this.cdRef,
         trackBy: this._trackBy,
+        trackByIsIndexIndependent: this._trackByIsIndexIndependent,
         createViewContext: this.createViewContext.bind(this),
         updateViewContext: this.updateViewContext.bind(this),
         parent: !!this.renderParent,
@@ -481,7 +491,12 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
     item: T,
     computedContext: RxListViewComputedContext,
   ): RxForViewContext<T, U> {
-    return new RxForViewContext<T, U>(item, this.values, computedContext);
+    return new RxForViewContext<T, U>(
+      item,
+      this.values,
+      computedContext,
+      this.getValues,
+    );
   }
 
   /** @internal */
@@ -490,8 +505,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
     view: EmbeddedViewRef<RxForViewContext<T>>,
     computedContext: RxListViewComputedContext,
   ): void {
+    // `rxForOf` reads the current values, it doesn't have to be set for each view
     view.context.updateContext(computedContext);
-    view.context.rxForOf = this.values;
     view.context.$implicit = item;
   }
 

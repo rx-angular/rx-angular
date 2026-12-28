@@ -1,3 +1,32 @@
+## 22.1.0 (2026-12-18)
+
+### 🚀 Features
+
+- **cdk:** add rxScheduleTask function ([#1633](https://github.com/rx-angular/rx-angular/pull/1633))
+- **cdk/transformations:** support key selector function in toDictionary ([#1056](https://github.com/rx-angular/rx-angular/issues/1056))
+
+### 🩹 Fixes
+
+- **cdk:** emit the rendered items when the list has no changes ([#2034](https://github.com/rx-angular/rx-angular/pull/2034))
+- **cdk:** do not lose the error of a render that ended itself ([3727bf19](https://github.com/rx-angular/rx-angular/commit/3727bf19))
+- **cdk:** hand over the render error on rxjs 6 too ([48f1e62b](https://github.com/rx-angular/rx-angular/commit/48f1e62b))
+- **cdk:** keep a failed list render unfinished when the parent fails too ([416c4708](https://github.com/rx-angular/rx-angular/commit/416c4708))
+- **cdk:** release the coalescing scope once per render ([6af0c686](https://github.com/rx-angular/rx-angular/commit/6af0c686))
+- **cdk:** let scheduleCD run without options ([3055dc9d](https://github.com/rx-angular/rx-angular/commit/3055dc9d))
+- **cdk:** report scheduleCD errors to the ErrorHandler ([2f84361f](https://github.com/rx-angular/rx-angular/commit/2f84361f))
+- **template:** keep rxFor rendering after a render error ([42d59140](https://github.com/rx-angular/rx-angular/commit/42d59140))
+- **cdk:** forward errors thrown during concurrent strategy work ([102142a5](https://github.com/rx-angular/rx-angular/commit/102142a5))
+
+### 🔥 Performance
+
+- **template:** faster rxFor reconciliation with minimal moves and targeted rendering ([#1976](https://github.com/rx-angular/rx-angular/pull/1976))
+
+### ❤️ Thank You
+
+- Enea Jahollari @eneajaho
+- Julian Jandl @hoebbelsB
+- Kirill
+
 # 22.0.0 (2026-11-02)
 
 ### 🚀 Features

@@ -12,6 +12,19 @@
   --rxa-brand-dark: #c02196;
   --rxa-accent: #8b2fd6;
   --rxa-accent-dark: #7626b8;
+  // The bright brand is for accents only. White text on it and brand-coloured
+  // text both fail 4.5:1, so filled buttons and brand text use these.
+  --rxa-brand-strong: #c02196; // white on it: 5.4:1
+  --rxa-brand-strong-hover: #a3187e;
+  --rxa-brand-text: #c02196; // on white: 5.4:1, on surface-3: 4.8:1
+  --rxa-code-text: var(--rxa-accent-dark); // on surface-3: 6.9:1
+  --rxa-accent-strong: #8b2fd6; // white on it: 6:1
+  --rxa-accent-strong-hover: #7626b8;
+  // Fills behind white text, the same in both themes (white on each: 5:1+)
+  --rxa-success-strong: #1a7f37;
+  --rxa-info-strong: #0969da;
+  --rxa-danger-strong: #cf222e;
+  --rxa-neutral-strong: #5b6573;
 
   // Surfaces & text
   --rxa-bg: #f5f6f8;
@@ -28,7 +41,7 @@
   --rxa-success-bg: #dafbe1;
   --rxa-info: #0969da;
   --rxa-info-bg: #ddf4ff;
-  --rxa-warn: #9a6700;
+  --rxa-warn: #8a5d00; // on surface-3: 5.2:1
   --rxa-warn-bg: #fff8c5;
   --rxa-danger: #cf222e;
   --rxa-danger-bg: #ffebe9;
@@ -60,6 +73,12 @@
   --rxa-brand-dark: #f02abc;
   --rxa-accent: #b07cf0;
   --rxa-accent-dark: #9047e0;
+  --rxa-brand-strong: #c02196; // white on it: 5.4:1
+  --rxa-brand-strong-hover: #a3187e;
+  --rxa-brand-text: #ff4fcf; // on surface: 6:1
+  --rxa-code-text: #b07cf0; // on surface-3: 5.1:1
+  --rxa-accent-strong: #7626b8; // white on it: 7.7:1
+  --rxa-accent-strong-hover: #6420a0;
 
   // Surfaces & text
   --rxa-bg: #0d1117;
@@ -78,8 +97,8 @@
   --rxa-info-bg: rgba(88, 166, 255, 0.15);
   --rxa-warn: #d29922;
   --rxa-warn-bg: rgba(210, 153, 34, 0.15);
-  --rxa-danger: #f85149;
-  --rxa-danger-bg: rgba(248, 81, 73, 0.15);
+  --rxa-danger: #ff7b72; // on its tint over surface-3: 4.7:1
+  --rxa-danger-bg: rgba(255, 123, 114, 0.15);
 
   // Depth — deeper shadows read better against dark backgrounds
   --rxa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -113,11 +132,20 @@ h6 {
 }
 
 a {
-  color: var(--rxa-brand);
+  color: var(--rxa-brand-text);
   text-decoration: none;
 }
 a:hover {
   text-decoration: underline;
+}
+
+// Show code as typed: no "=>" turned into an arrow by font ligatures
+code,
+kbd,
+samp,
+pre,
+rxa-code {
+  font-variant-ligatures: none;
 }
 
 code,
@@ -126,7 +154,7 @@ samp {
   font-family: var(--rxa-mono);
   font-size: 0.875em;
   background: var(--rxa-surface-3);
-  color: var(--rxa-accent-dark);
+  color: var(--rxa-code-text);
   padding: 0.1em 0.4em;
   border-radius: 5px;
 }
@@ -224,8 +252,27 @@ pre code {
   transform: translateY(1px);
 }
 .btn:focus-visible {
-  outline: none;
-  box-shadow: var(--rxa-ring);
+  // a solid outline: the faint ring alone falls under 3:1 against the page
+  outline: 2px solid var(--rxa-brand-text);
+  outline-offset: 2px;
+}
+
+// A checkbox's label is its target: at least 24px tall (WCAG 2.5.8).
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  min-height: 24px;
+}
+
+// Touch screens get 44px targets; a mouse keeps the compact sizes.
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm {
+    min-height: 44px;
+  }
+  label:has(> input[type='checkbox']),
+  label:has(> input[type='radio']) {
+    min-height: 44px;
+  }
 }
 .btn:disabled,
 .btn.disabled {
@@ -248,33 +295,39 @@ pre code {
   border-color: var(--rxa-border-strong);
   color: $color;
   &:hover {
-    background: rgba($color, 0.06);
+    background: color-mix(in srgb, #{$color} 8%, transparent);
     border-color: $color;
     color: $color;
   }
 }
 
 .btn-primary {
-  @include rxa-btn-solid(var(--rxa-brand), var(--rxa-brand-dark));
+  @include rxa-btn-solid(
+    var(--rxa-brand-strong),
+    var(--rxa-brand-strong-hover)
+  );
 }
 .btn-secondary {
-  @include rxa-btn-solid(#5b6573, #474f5c);
+  @include rxa-btn-solid(var(--rxa-neutral-strong), #474f5c);
 }
 .btn-success {
-  @include rxa-btn-solid(var(--rxa-success), #136a2c);
+  @include rxa-btn-solid(var(--rxa-success-strong), #136a2c);
 }
 .btn-info {
-  @include rxa-btn-solid(var(--rxa-info), #0757b3);
+  @include rxa-btn-solid(var(--rxa-info-strong), #0757b3);
 }
 .btn-danger {
-  @include rxa-btn-solid(var(--rxa-danger), #a40e19);
+  @include rxa-btn-solid(var(--rxa-danger-strong), #a40e19);
 }
 .btn-accent {
-  @include rxa-btn-solid(var(--rxa-accent), var(--rxa-accent-dark));
+  @include rxa-btn-solid(
+    var(--rxa-accent-strong),
+    var(--rxa-accent-strong-hover)
+  );
 }
 
 .btn-outline-primary {
-  @include rxa-btn-outline(var(--rxa-brand));
+  @include rxa-btn-outline(var(--rxa-brand-text));
 }
 .btn-outline-secondary {
   background: transparent;
@@ -294,6 +347,40 @@ pre code {
 .btn-sm {
   font-size: 0.8rem;
   padding: 0.3rem 0.65rem;
+}
+// A quiet text action (Reset, Clear) that still has a button's target size
+.btn-link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--rxa-brand-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  &:hover {
+    background: var(--rxa-surface-3);
+  }
+}
+// Buttons joined into one segmented control
+.btn-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  > .btn {
+    border-radius: 0;
+  }
+  > .btn:first-child {
+    border-start-start-radius: var(--rxa-radius-sm);
+    border-end-start-radius: var(--rxa-radius-sm);
+  }
+  > .btn:last-child {
+    border-start-end-radius: var(--rxa-radius-sm);
+    border-end-end-radius: var(--rxa-radius-sm);
+  }
+  > .btn + .btn {
+    margin-inline-start: -1px;
+  }
+  > .btn:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -315,11 +402,11 @@ pre code {
   font-size: 0.85rem;
 }
 .bg-primary {
-  background: var(--rxa-brand) !important;
+  background: var(--rxa-brand-strong) !important;
   color: #fff !important;
 }
 .bg-secondary {
-  background: #5b6573 !important;
+  background: var(--rxa-neutral-strong) !important;
   color: #fff !important;
 }
 .bg-info {

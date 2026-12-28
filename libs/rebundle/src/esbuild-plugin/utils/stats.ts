@@ -3,10 +3,13 @@ import { basename } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import type { OutputPath } from '../../core';
-import { importsInEntryPoint } from './esbuild';
+import { importsInEntryPoint, isJavaScriptOutputFile } from './esbuild';
 
-export interface RebundleStats {
+export interface RebundleStats extends RebundleFileStats {
   durationMs: number;
+}
+
+export interface RebundleFileStats {
   initialBefore: FileStats;
   initialAfter: FileStats;
   totalBefore: FileStats;
@@ -19,30 +22,36 @@ export interface FileStats {
   transferBytes: number;
 }
 
+export interface BuildOutputs {
+  /** The entry chunk has a different file name before and after. */
+  entryChunk: OutputPath;
+  metafileOutputs: Metafile['outputs'];
+  outputFiles: OutputFile[];
+}
+
+/**
+ * Compares the JavaScript output before and after the rebundle. Source maps
+ * and other files the build emits are not part of the comparison.
+ *
+ * The transfer sizes are what makes this expensive: every file is compressed
+ * once to get them.
+ */
 export function createRebundleStats(
-  entryChunk: OutputPath,
-  beforeMetafileOutputs: Metafile['outputs'],
-  beforeOutputFiles: OutputFile[],
-  afterMetafileOutputs: Metafile['outputs'],
-  afterOutputFiles: OutputFile[],
-  durationMs: number,
-): RebundleStats {
+  before: BuildOutputs,
+  after: BuildOutputs,
+): RebundleFileStats {
+  const transferSizes: TransferSizes = new WeakMap();
+
   return {
-    durationMs,
-    initialBefore: getInitialStats(
-      entryChunk,
-      beforeMetafileOutputs,
-      beforeOutputFiles,
-    ),
-    initialAfter: getInitialStats(
-      entryChunk,
-      afterMetafileOutputs,
-      afterOutputFiles,
-    ),
-    totalBefore: getOutputFileStats(beforeOutputFiles),
-    totalAfter: getOutputFileStats(afterOutputFiles),
+    initialBefore: getInitialStats(before, transferSizes),
+    initialAfter: getInitialStats(after, transferSizes),
+    totalBefore: getOutputFileStats(before.outputFiles, transferSizes),
+    totalAfter: getOutputFileStats(after.outputFiles, transferSizes),
   };
 }
+
+/** Compressed size per file, so that no file is compressed twice. */
+type TransferSizes = WeakMap<OutputFile, number>;
 
 export function formatRebundleStats(
   stats: RebundleStats,
@@ -60,24 +69,34 @@ export function formatRebundleStats(
 }
 
 function getInitialStats(
-  entryChunk: OutputPath,
-  outputs: Metafile['outputs'],
-  outputFiles: OutputFile[],
+  { entryChunk, metafileOutputs: outputs, outputFiles }: BuildOutputs,
+  transferSizes: TransferSizes,
 ): FileStats {
   const initialFiles = importsInEntryPoint(entryChunk, outputs);
 
   return {
     files: initialFiles.length,
     bytes: sumMetafileOutputBytes(initialFiles, outputs),
-    transferBytes: sumOutputFileTransferBytes(initialFiles, outputFiles),
+    transferBytes: sumOutputFileTransferBytes(
+      initialFiles,
+      outputFiles,
+      transferSizes,
+    ),
   };
 }
 
-function getOutputFileStats(outputFiles: OutputFile[]): FileStats {
+function getOutputFileStats(
+  outputFiles: OutputFile[],
+  transferSizes: TransferSizes,
+): FileStats {
+  const scripts = outputFiles.filter(
+    (file) => isJavaScriptOutputFile(file.path) && !file.path.endsWith('.map'),
+  );
+
   return {
-    files: outputFiles.length,
-    bytes: outputFiles.reduce((total, file) => total + file.contents.length, 0),
-    transferBytes: sumTransferBytes(outputFiles),
+    files: scripts.length,
+    bytes: scripts.reduce((total, file) => total + file.contents.length, 0),
+    transferBytes: sumTransferBytes(scripts, transferSizes),
   };
 }
 
@@ -113,7 +132,7 @@ function createComparisonRows(
       colors,
     ),
     [],
-    ...createScopeRows('Total', stats.totalBefore, stats.totalAfter, colors),
+    ...createScopeRows('Total JS', stats.totalBefore, stats.totalAfter, colors),
   ];
 }
 
@@ -161,6 +180,7 @@ function createMetricRow(
 function sumOutputFileTransferBytes(
   outputPaths: string[],
   outputFiles: OutputFile[],
+  transferSizes: TransferSizes,
 ): number {
   const outputFilesByPath = createOutputFilesByPath(outputFiles);
 
@@ -172,6 +192,7 @@ function sumOutputFileTransferBytes(
           outputFilesByPath.get(basename(outputPath)),
       )
       .filter((file): file is OutputFile => Boolean(file)),
+    transferSizes,
   );
 }
 
@@ -186,11 +207,20 @@ function createOutputFilesByPath(
   );
 }
 
-function sumTransferBytes(outputFiles: OutputFile[]): number {
-  return outputFiles.reduce(
-    (total, outputFile) => total + gzipSync(outputFile.contents).length,
-    0,
-  );
+function sumTransferBytes(
+  outputFiles: OutputFile[],
+  transferSizes: TransferSizes,
+): number {
+  return outputFiles.reduce((total, outputFile) => {
+    let transferSize = transferSizes.get(outputFile);
+
+    if (transferSize === undefined) {
+      transferSize = gzipSync(outputFile.contents).length;
+      transferSizes.set(outputFile, transferSize);
+    }
+
+    return total + transferSize;
+  }, 0);
 }
 
 function getColumnWidths(rows: TableRow[]): number[] {

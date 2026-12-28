@@ -1,3 +1,25 @@
+## 1.1.0 (2026-12-18)
+
+### 🚀 Features
+
+- **rebundle:** add an option to turn off the stats table ([#1998](https://github.com/rx-angular/rx-angular/pull/1998), [#2010](https://github.com/rx-angular/rx-angular/issues/2010))
+
+### 🩹 Fixes
+
+- **rebundle:** declare needed dependencies and add an ESM entry ([#1997](https://github.com/rx-angular/rx-angular/pull/1997), [#2009](https://github.com/rx-angular/rx-angular/issues/2009))
+- **rebundle:** keep chunks with top-level await out of merge groups ([#1994](https://github.com/rx-angular/rx-angular/pull/1994), [#2008](https://github.com/rx-angular/rx-angular/issues/2008))
+- **rebundle:** return output files the way esbuild reports them ([#1993](https://github.com/rx-angular/rx-angular/pull/1993), [#2003](https://github.com/rx-angular/rx-angular/issues/2003))
+- **rebundle:** carry over source map, license and chunk name settings ([#1992](https://github.com/rx-angular/rx-angular/pull/1992), [#2004](https://github.com/rx-angular/rx-angular/issues/2004), [#2006](https://github.com/rx-angular/rx-angular/issues/2006))
+- **rebundle:** keep outputs and imports outside of the rebundle ([#1991](https://github.com/rx-angular/rx-angular/pull/1991), [#2001](https://github.com/rx-angular/rx-angular/issues/2001), [#2002](https://github.com/rx-angular/rx-angular/issues/2002))
+
+### 🔥 Performance
+
+- **rebundle:** plan reachability merge groups with a dominator tree ([#1995](https://github.com/rx-angular/rx-angular/pull/1995), [#2007](https://github.com/rx-angular/rx-angular/issues/2007))
+
+### ❤️ Thank You
+
+- Julian Jandl @hoebbelsB
+
 ## 1.0.2 (2026-11-02)
 
 ### 🚀 Features

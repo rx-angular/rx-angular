@@ -14,6 +14,7 @@ import {
 import {
   defaultItemLength,
   defaultMountConfig,
+  describeSourceError,
   expectItemOffset,
   expectVisibleRangeStartToEqualScrolledIndex,
   generateItems,
@@ -1425,3 +1426,5 @@ describe('layout integrity on range shift', () => {
     });
   });
 });
+
+describeSourceError((config) => mountDynamicSize(config));

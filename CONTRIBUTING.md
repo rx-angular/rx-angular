@@ -76,7 +76,7 @@ Any line of the commit message cannot be longer than 100 characters.
   │       │             │
   │       │             └─⫸ Summary in present tense. Not capitalized. No period at the end.
   │       │
-  │       └─⫸ Commit Scope: cdk|template|state|isr|eslint-plugin|rebundle|docs|demos|...
+  │       └─⫸ Commit Scope: cdk|template|state|isr|eslint-plugin|rebundle|speculative-link|docs|demos|...
   │
   └─⫸ Commit Type: fix|feat|perf|docs|refactor|test|chore
 ```
@@ -107,6 +107,7 @@ The following is the list of supported scopes:
 - `isr`
 - `eslint-plugin`
 - `rebundle`
+- `speculative-link`
 - `docs`
 - `demos`
 - `schematics`

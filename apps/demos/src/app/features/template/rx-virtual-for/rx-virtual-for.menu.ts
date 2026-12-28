@@ -1,5 +1,9 @@
 export const RX_VIRTUAL_FOR_MENU_ITEMS = [
   {
+    label: 'Essentials',
+    link: 'essentials',
+  },
+  {
     label: 'Feature Showcase',
     link: 'showcase',
   },
@@ -26,5 +30,9 @@ export const RX_VIRTUAL_FOR_MENU_ITEMS = [
   {
     label: 'Scroll To',
     link: 'scroll-to',
+  },
+  {
+    label: 'Benchmark',
+    link: 'benchmark',
   },
 ];

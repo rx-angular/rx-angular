@@ -1,652 +1,522 @@
-import { ChangeDetectionStrategy, Component, ViewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxEffects } from '@rx-angular/state/effects';
 import {
   AutoSizeVirtualScrollStrategy,
   RxVirtualFor,
   RxVirtualScrollViewportComponent,
 } from '@rx-angular/template/virtual-scrolling';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, debounceTime, Subject } from 'rxjs';
+import { CodeHighlightComponent } from '../../../../shared/code-highlight';
 import { DocsLinkComponent } from '../../../../shared/docs-link';
+import { DemoItem, makeItems, VF_DEMO_STYLES } from './vf-demo-kit';
+
+type OperationName = 'generate-items' | 'reset' | 'scroll' | 'random-scroll';
+
+interface Operation {
+  op: OperationName;
+  /** Rows to generate, or the row to scroll to. */
+  num: number;
+  /** Go on with the next operation right away, without `delay`. */
+  immediate: boolean;
+  /** Pause after the operation, in ms. */
+  delay: number;
+}
+
+const RANDOM_RUN_LENGTH = 100;
+const MAX_DELAY = 400;
+const IMMEDIATE_SHARE = 0.2;
+
+/** A recorded run that once broke the autosize strategy, kept as a regression test. */
+const RECORDED_RUN: Operation[] = [
+  { op: 'reset', immediate: true, delay: 0, num: 0 },
+  { op: 'scroll', immediate: true, delay: 3, num: 907 },
+  { op: 'reset', immediate: true, delay: 9, num: 0 },
+  { op: 'scroll', immediate: true, delay: 9, num: 753 },
+  { op: 'random-scroll', immediate: true, delay: 5, num: 3470 },
+  { op: 'reset', immediate: true, delay: 1, num: 0 },
+  { op: 'random-scroll', immediate: true, delay: 6, num: 505 },
+  { op: 'reset', immediate: false, delay: 0, num: 0 },
+  { op: 'random-scroll', immediate: true, delay: 2, num: 4948 },
+  { op: 'scroll', immediate: true, delay: 6, num: 505 },
+  { op: 'scroll', immediate: false, delay: 8, num: 545 },
+  { op: 'random-scroll', immediate: true, delay: 5, num: 3571 },
+  { op: 'generate-items', immediate: true, delay: 9, num: 1934 },
+  { op: 'generate-items', immediate: true, delay: 1, num: 1480 },
+  { op: 'reset', immediate: false, delay: 3, num: 0 },
+  { op: 'generate-items', immediate: true, delay: 5, num: 3049 },
+  { op: 'scroll', immediate: true, delay: 2, num: 121 },
+  { op: 'random-scroll', immediate: true, delay: 0, num: 984 },
+  { op: 'generate-items', immediate: false, delay: 4, num: 4803 },
+  { op: 'reset', immediate: true, delay: 1, num: 0 },
+  { op: 'random-scroll', immediate: true, delay: 1, num: 293 },
+  { op: 'generate-items', immediate: false, delay: 0, num: 4441 },
+  { op: 'random-scroll', immediate: true, delay: 10, num: 3257 },
+  { op: 'generate-items', immediate: true, delay: 6, num: 3981 },
+  { op: 'random-scroll', immediate: false, delay: 9, num: 4796 },
+  { op: 'scroll', immediate: false, delay: 8, num: 388 },
+  { op: 'generate-items', immediate: true, delay: 7, num: 2050 },
+  { op: 'random-scroll', immediate: true, delay: 7, num: 66 },
+  { op: 'reset', immediate: false, delay: 1, num: 0 },
+  { op: 'generate-items', immediate: false, delay: 9, num: 471 },
+  { op: 'generate-items', immediate: true, delay: 7, num: 2204 },
+  { op: 'scroll', immediate: true, delay: 1, num: 939 },
+  { op: 'reset', immediate: true, delay: 0, num: 0 },
+  { op: 'generate-items', immediate: false, delay: 9, num: 1000 },
+  { op: 'scroll', immediate: false, delay: 9, num: 847 },
+];
+
+// Shown verbatim on the page via <rxa-code>. Flush-left so it renders cleanly.
+const MONKEY_CODE = `@Component({
+  imports: [
+    RxVirtualScrollViewportComponent,
+    RxVirtualFor,
+    AutoSizeVirtualScrollStrategy,
+  ],
+  template: \`
+    <rx-virtual-scroll-viewport autosize [tombstoneSize]="40">
+      <div
+        class="row"
+        *rxVirtualFor="let item of items$; renderCallback: rendered$"
+      >
+        {{ item.title }}
+      </div>
+    </rx-virtual-scroll-viewport>
+  \`,
+})
+export class MonkeyTestComponent {
+  readonly items$ = new BehaviorSubject<DemoItem[]>(makeItems(1_000));
+  // after each render: check that the rows touch, without gaps or overlaps
+  readonly rendered$ = new Subject<DemoItem[]>();
+  private readonly viewport = viewChild.required(
+    RxVirtualScrollViewportComponent,
+  );
+
+  async run(operations: Operation[]) {
+    for (const { op, num, immediate, delay } of operations) {
+      if (op === 'generate-items') this.items$.next(makeItems(num));
+      if (op === 'reset') this.items$.next([]);
+      if (op === 'scroll' || op === 'random-scroll') {
+        this.viewport().scrollToIndex(num);
+      }
+      if (!immediate) await new Promise((done) => setTimeout(done, delay));
+    }
+  }
+}`;
+
+function randomRun(length: number): Operation[] {
+  const names: OperationName[] = [
+    'generate-items',
+    'random-scroll',
+    'scroll',
+    'reset',
+  ];
+  const run: Operation[] = [
+    { op: 'generate-items', num: 1000, immediate: false, delay: MAX_DELAY },
+  ];
+  let count = 1000;
+  for (let i = 0; i < length - 1; i++) {
+    const op = names[Math.floor(Math.random() * names.length)];
+    const immediate = Math.random() < IMMEDIATE_SHARE;
+    const delay = Math.round(Math.random() * MAX_DELAY);
+    let num = 0;
+    if (op === 'generate-items') {
+      num = count = Math.round(Math.random() * 5000);
+    } else if (op === 'reset') {
+      count = 0;
+    } else if (op === 'random-scroll') {
+      // may point past the end of the list on purpose
+      num = Math.round(Math.random() * 5000);
+    } else {
+      num = Math.round(Math.random() * count);
+    }
+    run.push({ op, num, immediate, delay });
+  }
+  return run;
+}
+
+function describe({ op, num }: Operation): string {
+  switch (op) {
+    case 'generate-items':
+      return `Generate ${num.toLocaleString('en-US')} rows`;
+    case 'reset':
+      return 'Empty the list';
+    default:
+      return `Scroll to row ${num.toLocaleString('en-US')}`;
+  }
+}
 
 @Component({
   selector: 'rxa-virtual-for-monkey-test',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
+    DecimalPipe,
     RxVirtualFor,
     RxVirtualScrollViewportComponent,
     AutoSizeVirtualScrollStrategy,
+    CodeHighlightComponent,
     DocsLinkComponent,
   ],
   template: `
-    <div class="container">
-      <header class="rxa-demo-header">
-        <div>
-          <h2>Virtual Scroll Monkey Test</h2>
-          <p class="rxa-demo-subtitle">
-            Stress-tests <code>*rxVirtualFor</code> autosize by replaying
-            randomized scroll, reset and generate operations to reproduce
-            edge-case bugs.
-          </p>
+    <rxa-docs-link
+      docs="packages/template/reference/rx-virtual-for"
+      source="apps/demos/src/app/features/template/rx-virtual-for/virtual-rendering"
+    />
+
+    <h2>rxVirtualFor: autosize monkey test</h2>
+    <p class="text-muted">
+      Autosize is the hardest strategy to get right: a row's height is only
+      known after it renders. This stress test fires {{ runLength }} random
+      operations at the list, often with no pause between them: new data with up
+      to 5,000 rows, an empty list, scrolls to random rows. Run it and watch the
+      layout check: the rendered rows must always touch, with no gaps or
+      overlaps.
+    </p>
+
+    <div class="card p-3 mb-3">
+      <div class="vf-toolbar">
+        @if (running()) {
+          <button type="button" class="btn btn-sm btn-danger" (click)="stop()">
+            Stop
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            (click)="runRandom()"
+          >
+            Run monkey test
+          </button>
+        }
+        <form
+          class="vf-scroll-to"
+          (submit)="$event.preventDefault(); generate(count.valueAsNumber)"
+        >
+          <label for="monkey-count">Rows</label>
+          <span class="vf-scroll-to__row">
+            <input
+              #count
+              id="monkey-count"
+              class="rxa-demo-input"
+              type="number"
+              min="0"
+              max="5000"
+              value="1000"
+              [disabled]="running()"
+            />
+            <button
+              type="submit"
+              class="btn btn-sm btn-outline-primary"
+              [disabled]="running()"
+            >
+              Generate
+            </button>
+          </span>
+        </form>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="running()"
+            (click)="items$.next([])"
+          >
+            Empty the list
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="running()"
+            (click)="scrollTo(100)"
+          >
+            Scroll to row 100
+          </button>
         </div>
-        <rxa-docs-link
-          docs="packages/template/reference/rx-virtual-for"
-          source="apps/demos/src/app/features/template/rx-virtual-for"
-        />
-      </header>
-      <div class="rxa-demo-toolbar">
-        <section class="rxa-demo-group rxa-demo-group--wide">
-          <span class="rxa-demo-label">Monkey script (JSON)</span>
-          <textarea
-            class="rxa-demo-input monkey-json"
-            [(ngModel)]="monkeyJsonTxt"
-          ></textarea>
-        </section>
-        <section class="rxa-demo-group">
-          <span class="rxa-demo-label">Items</span>
-          <div class="rxa-demo-controls">
-            <button
-              class="btn btn-outline-secondary btn-sm"
-              (click)="resetItems()"
-            >
-              Reset items
-            </button>
-            <button
-              class="btn btn-outline-primary btn-sm"
-              (click)="generateItems(generateNItems)"
-            >
-              Generate {{ generateNItems }} items
-            </button>
-            <label class="field">
-              <span class="rxa-demo-label">Count</span>
-              <input
-                class="rxa-demo-input field-input"
-                type="number"
-                [(ngModel)]="generateNItems"
-              />
-            </label>
-          </div>
-        </section>
-        <section class="rxa-demo-group">
-          <span class="rxa-demo-label">Actions</span>
-          <div class="rxa-demo-controls">
-            <button
-              class="btn btn-outline-secondary btn-sm"
-              (click)="scrollTo(100)"
-            >
-              Scroll to 100
-            </button>
-            <button class="btn btn-outline-primary btn-sm" (click)="monkey()">
-              Monkey test
-            </button>
-            <button
-              class="btn btn-outline-primary btn-sm"
-              (click)="monkeyFromJson()"
-            >
-              Monkey test from JSON
-            </button>
-          </div>
-        </section>
       </div>
-      <!-- <rx-virtual-scroll-viewport [dynamic]="fn"> -->
-      <rx-virtual-scroll-viewport
-        class="viewport-card"
-        autosize
-        [tombstoneSize]="40"
-      >
-        <div class="item" *rxVirtualFor="let item of items$">
-          {{ item.name }}
+
+      <details class="script">
+        <summary>Replay a script</summary>
+        <label class="script__label" for="monkey-script">
+          Operations as JSON. A random run writes its script here, so a run that
+          fails can be replayed.
+        </label>
+        <textarea
+          id="monkey-script"
+          class="rxa-demo-input script__text"
+          rows="6"
+          spellcheck="false"
+          [value]="script()"
+          (change)="script.set($any($event.target).value)"
+        ></textarea>
+        <div class="script__actions">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            [disabled]="running()"
+            (click)="runScript()"
+            aria-label="Run script"
+          >
+            Run script
+          </button>
+          @if (scriptError()) {
+            <span class="script__error" role="alert">{{ scriptError() }}</span>
+          }
         </div>
-      </rx-virtual-scroll-viewport>
+      </details>
+
+      <dl class="vf-stats">
+        <div class="rxa-stat">
+          <dt>Operations</dt>
+          <dd>
+            {{ done() }} <small>of {{ total() }}</small>
+          </dd>
+        </div>
+        <div class="rxa-stat">
+          <dt>Last operation</dt>
+          <dd class="last-op">{{ lastOperation() }}</dd>
+        </div>
+        <div class="rxa-stat">
+          <dt>Rows in the source</dt>
+          <dd>{{ rowCount() | number }}</dd>
+        </div>
+        <div
+          class="rxa-stat layout"
+          [class.layout--ok]="layoutOk()"
+          [class.layout--bad]="!layoutOk()"
+        >
+          <dt>Layout check</dt>
+          <dd role="status">{{ layoutCheck() }}</dd>
+        </div>
+      </dl>
+
+      <div class="rxa-viewport-card list">
+        <rx-virtual-scroll-viewport autosize [tombstoneSize]="40">
+          <div
+            class="vrow vrow--auto"
+            *rxVirtualFor="let item of items$; renderCallback: rendered$"
+          >
+            <span class="vrow__id">#{{ item.id }}</span>
+            <span class="vrow__title">{{ item.title }}</span>
+            @if (item.note) {
+              <span class="vrow__body">{{ item.body }}</span>
+            }
+          </div>
+        </rx-virtual-scroll-viewport>
+      </div>
     </div>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code title="monkey-test.component.ts" [code]="exampleCode" />
+    </section>
   `,
   styles: [
+    VF_DEMO_STYLES,
     `
-      :host {
-        display: contents;
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
       }
-      rx-virtual-scroll-viewport {
-        flex-grow: 1;
-      }
-      .viewport-card {
-        box-sizing: border-box;
+      .script {
+        margin-bottom: 0.25rem;
         border: 1px solid var(--rxa-border);
         border-radius: var(--rxa-radius-sm);
-        box-shadow: var(--rxa-shadow-sm);
-        background: var(--rxa-surface);
+        background: var(--rxa-surface-2);
       }
-      .field {
+      .script summary {
         display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
+        align-items: center;
+        min-height: 32px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        border-radius: var(--rxa-radius-sm);
       }
-      .field-input {
-        width: 90px;
+      .script summary:focus-visible {
+        outline: 2px solid var(--rxa-brand-text);
+        outline-offset: 1px;
       }
-      .monkey-json {
-        width: 100%;
-        min-width: 260px;
-        min-height: 72px;
+      .script__label {
+        display: block;
+        padding: 0 0.75rem 0.4rem;
+        font-size: 0.8125rem;
+        color: var(--rxa-text-muted);
+      }
+      .script__text {
+        display: block;
+        box-sizing: border-box;
+        width: calc(100% - 1.5rem);
+        margin: 0 0.75rem;
         resize: vertical;
         font-family: var(--rxa-mono);
         font-size: 0.75rem;
       }
-      .item {
-        box-sizing: border-box;
-        overflow: hidden;
-        will-change: transform;
-        padding: 8px 12px;
-        border-bottom: 1px solid var(--rxa-border);
-        border-left: 3px solid rgba(var(--rxa-brand-rgb), 0.45);
-        background: var(--rxa-surface);
-        color: var(--rxa-text);
-        font-size: 0.85rem;
+      .script__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem 0.75rem 0.75rem;
       }
-      .item:hover {
-        background: var(--rxa-surface-3);
+      .script__error {
+        font-size: 0.8125rem;
+        color: var(--rxa-danger);
       }
-      .container {
-        height: calc(100vh - 64px);
-        overflow: hidden;
+      .last-op {
+        font-size: 0.9rem;
+      }
+      .layout--ok {
+        background: var(--rxa-success-bg);
+      }
+      .layout--ok dd {
+        color: var(--rxa-success);
+      }
+      .layout--bad {
+        background: var(--rxa-danger-bg);
+      }
+      .layout--bad dd {
+        color: var(--rxa-danger);
+      }
+      .layout dd {
+        font-size: 0.9rem;
+      }
+      .list {
+        position: relative;
+        height: 400px;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VirtualForMonkeyTestComponent {
-  items$ = new BehaviorSubject([
-    { id: 1, name: 'test' },
-    { id: 2, name: 'test' },
-  ]);
-  fn = (a: any) => 40;
+  protected readonly exampleCode = MONKEY_CODE;
+  protected readonly runLength = RANDOM_RUN_LENGTH;
 
-  generateNItems = 100;
+  protected readonly items$ = new BehaviorSubject<DemoItem[]>(makeItems(1000));
+  protected readonly rendered$ = new Subject<DemoItem[]>();
 
-  monkeyJsonTxt = `[
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 0,
-      "num": 0
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 3,
-      "num": 907
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 9,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 9,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 8,
-      "num": 0
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 9,
-      "num": 753
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 5,
-      "num": 3470
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 1,
-      "num": 0
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 6,
-      "num": 505
-  },
-  {
-      "op": "reset",
-      "immediate": false,
-      "delay": 0,
-      "num": 0
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 2,
-      "num": 4948
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 6,
-      "num": 505
-  },
-  {
-      "op": "scroll",
-      "immediate": false,
-      "delay": 8,
-      "num": 545
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 7,
-      "num": 848
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 5,
-      "num": 730
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 5,
-      "num": 3571
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 9,
-      "num": 1934
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 1,
-      "num": 1480
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 4,
-      "num": 1658
-  },
-  {
-      "op": "reset",
-      "immediate": false,
-      "delay": 3,
-      "num": 0
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 5,
-      "num": 3049
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 2,
-      "num": 121
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 0,
-      "num": 984
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 7,
-      "num": 761
-  },
-  {
-      "op": "generate-items",
-      "immediate": false,
-      "delay": 4,
-      "num": 4803
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 1,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 1,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 3,
-      "num": 0
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 1,
-      "num": 293
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 0,
-      "num": 4082
-  },
-  {
-      "op": "generate-items",
-      "immediate": false,
-      "delay": 0,
-      "num": 4441
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 4,
-      "num": 2539
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 1,
-      "num": 4725
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 10,
-      "num": 3257
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 2,
-      "num": 4992
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 1,
-      "num": 976
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 6,
-      "num": 3981
-  },
-  {
-      "op": "random-scroll",
-      "immediate": false,
-      "delay": 9,
-      "num": 4796
-  },
-  {
-      "op": "scroll",
-      "immediate": false,
-      "delay": 8,
-      "num": 388
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 9,
-      "num": 3032
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 7,
-      "num": 2050
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 7,
-      "num": 66
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 1,
-      "num": 3829
-  },
-  {
-      "op": "random-scroll",
-      "immediate": true,
-      "delay": 1,
-      "num": 153
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 8,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": false,
-      "delay": 1,
-      "num": 0
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 4,
-      "num": 117
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 8,
-      "num": 0
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 9,
-      "num": 779
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 8,
-      "num": 0
-  },
-  {
-      "op": "generate-items",
-      "immediate": false,
-      "delay": 9,
-      "num": 471
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 5,
-      "num": 0
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 2,
-      "num": 0
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 7,
-      "num": 2204
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 6,
-      "num": 644
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 1,
-      "num": 939
-  },
-  {
-      "op": "generate-items",
-      "immediate": true,
-      "delay": 7,
-      "num": 2205
-  },
-  {
-      "op": "reset",
-      "immediate": true,
-      "delay": 0,
-      "num": 0
-  },
-  {
-      "op": "scroll",
-      "immediate": true,
-      "delay": 5,
-      "num": 847
-  },
-  {
-      "op": "reset",
-      "immediate": false,
-      "delay": 9,
-      "num": 0
-  }
-]`;
+  protected readonly running = signal(false);
+  protected readonly done = signal(0);
+  protected readonly total = signal(0);
+  protected readonly lastOperation = signal('None yet');
+  protected readonly rowCount = signal(1000);
+  protected readonly layoutOk = signal(true);
+  protected readonly layoutCheck = signal('Not checked yet');
+  protected readonly script = signal(JSON.stringify(RECORDED_RUN, null, 2));
+  protected readonly scriptError = signal('');
 
-  @ViewChild(RxVirtualScrollViewportComponent)
-  viewport!: RxVirtualScrollViewportComponent;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly viewport = viewChild.required(
+    RxVirtualScrollViewportComponent,
+  );
+  /** Bumped by "Stop" and on destroy, ends the running loop. */
+  private runId = 0;
 
   constructor() {
-    this.generateItems();
-  }
-
-  generateItems(n = 1000) {
-    const items = [];
-    for (let id = 0; id < n; id++) {
-      items.push({ id, name: `test ${id}` });
-    }
-
-    this.items$.next(items);
-  }
-
-  monkeyFromJson() {
-    const json = JSON.parse(this.monkeyJsonTxt);
-    this.monkey(json);
-  }
-
-  generateMonkeyJson(
-    iterations = 1000,
-    maxOpDelay = 1000,
-    immediateProb = 0.1,
-  ) {
-    const operations = [
-      'generate-items',
-      'random-scroll',
-      'scroll',
-      'reset',
-    ] as const;
-
-    const ops: {
-      op: (typeof operations)[number];
-      num: number;
-      immediate: boolean;
-      delay: number;
-    }[] = [];
-
-    ops.push({
-      op: 'generate-items',
-      num: 1000,
-      delay: 1000,
-      immediate: false,
+    inject(DestroyRef).onDestroy(() => this.runId++);
+    rxEffects(({ register }) => {
+      register(this.items$, (items) => this.rowCount.set(items.length));
+      // once the renders settle, check the rows for gaps and overlaps
+      register(this.rendered$.pipe(debounceTime(150)), () =>
+        this.checkLayout(),
+      );
     });
-
-    let currentItemCount = 1000;
-
-    for (let it = 0; it < iterations; it++) {
-      const op = operations[Math.floor(Math.random() * operations.length)];
-      const immediate = Math.random() < immediateProb;
-      const delay = Math.round(Math.random() * maxOpDelay);
-      switch (op) {
-        case 'generate-items': {
-          const num = Math.round(Math.random() * 5000);
-          currentItemCount = num;
-          ops.push({ op, immediate, delay, num });
-          break;
-        }
-        case 'reset':
-          currentItemCount = 0;
-          ops.push({ op, immediate, delay, num: 0 });
-          break;
-        case 'random-scroll': {
-          const num = Math.round(Math.random() * 5000);
-          ops.push({ op, immediate, delay, num });
-          break;
-        }
-        case 'scroll': {
-          const num = Math.round(Math.random() * currentItemCount);
-          ops.push({ op, immediate, delay, num });
-          break;
-        }
-      }
-    }
-
-    return ops;
   }
 
-  async monkey(json = this.generateMonkeyJson()) {
-    console.log('@@@@ Executing...', json);
-
-    for (const { op, delay, immediate, num } of json) {
-      switch (op) {
-        case 'generate-items':
-          const count = num;
-          console.log('Generating ', count, ' items...');
-          this.generateItems(count);
-          break;
-        case 'reset':
-          console.log('resetting items');
-          this.generateItems(0);
-          break;
-        case 'random-scroll': {
-          const index = num;
-          console.log('random scroll to ', index);
-          this.scrollTo(index);
-          break;
-        }
-        case 'scroll': {
-          const index = num;
-          console.log('scroll to ', index);
-          this.scrollTo(index);
-          break;
-        }
-      }
-      if (immediate) {
-        console.log('Immediately moving to a next operation');
-        continue;
-      }
-
-      console.log('Waiting with next op for ', delay);
-      await new Promise((res) => setTimeout(res, delay));
+  generate(count: number): void {
+    if (!Number.isNaN(count)) {
+      this.items$.next(
+        makeItems(Math.min(Math.max(Math.round(count), 0), 5000)),
+      );
     }
   }
 
-  resetItems() {
-    this.items$.next([]);
+  scrollTo(index: number): void {
+    this.viewport().scrollToIndex(index);
   }
 
-  scrollTo(index: number) {
-    this.viewport?.scrollToIndex(index);
+  runRandom(): void {
+    const run = randomRun(RANDOM_RUN_LENGTH);
+    this.script.set(JSON.stringify(run, null, 2));
+    void this.run(run);
+  }
+
+  runScript(): void {
+    try {
+      const run = JSON.parse(this.script()) as Operation[];
+      if (!Array.isArray(run)) {
+        throw new Error('not an array');
+      }
+      this.scriptError.set('');
+      void this.run(run);
+    } catch {
+      this.scriptError.set('The script is not a JSON array of operations.');
+    }
+  }
+
+  stop(): void {
+    this.runId++;
+    this.running.set(false);
+  }
+
+  private async run(operations: Operation[]): Promise<void> {
+    const id = ++this.runId;
+    this.running.set(true);
+    this.done.set(0);
+    this.total.set(operations.length);
+    for (const operation of operations) {
+      if (id !== this.runId) {
+        return;
+      }
+      const { op, num, immediate, delay } = operation;
+      if (op === 'generate-items') {
+        this.items$.next(makeItems(num));
+      } else if (op === 'reset') {
+        this.items$.next([]);
+      } else {
+        this.scrollTo(num);
+      }
+      this.done.update((done) => done + 1);
+      this.lastOperation.set(describe(operation));
+      if (!immediate) {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+    if (id === this.runId) {
+      this.running.set(false);
+    }
+  }
+
+  /** The rendered rows, sorted by position, must touch each other. */
+  private checkLayout(): void {
+    const rows = [
+      ...this.host.nativeElement.querySelectorAll<HTMLElement>('.vrow'),
+    ]
+      .map((row) => ({ row, rect: row.getBoundingClientRect() }))
+      .sort((a, b) => a.rect.top - b.rect.top);
+    for (let i = 1; i < rows.length; i++) {
+      const gap = rows[i].rect.top - rows[i - 1].rect.bottom;
+      if (Math.abs(gap) > 1) {
+        const id = rows[i - 1].row.querySelector('.vrow__id')?.textContent;
+        this.layoutOk.set(false);
+        this.layoutCheck.set(
+          `${gap > 0 ? 'Gap' : 'Overlap'} of ${Math.round(Math.abs(gap))}px after row ${id}`,
+        );
+        return;
+      }
+    }
+    this.layoutOk.set(true);
+    this.layoutCheck.set(
+      rows.length ? `${rows.length} rows, no gaps` : 'Empty list',
+    );
   }
 }

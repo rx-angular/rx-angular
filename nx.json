@@ -108,7 +108,8 @@
       "isr",
       "state",
       "eslint-plugin",
-      "rebundle"
+      "rebundle",
+      "speculative-link"
     ],
     "projectsRelationship": "independent",
     "conventionalCommits": {
@@ -126,7 +127,8 @@
       }
     },
     "version": {
-      "conventionalCommits": true
+      "conventionalCommits": true,
+      "preserveMatchingDependencyRanges": false
     },
     "releaseTag": {
       "pattern": "{projectName}@{version}",
@@ -229,7 +231,6 @@
       "include": [
         ".oxlintrc.json",
         "apps/rebundle-demo/**/*",
-        "apps/rebundle-demo-e2e/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -237,6 +238,7 @@
         "libs/eslint-plugin/**/*",
         "libs/isr/**/*",
         "libs/rebundle/**/*",
+        "libs/speculative-link/**/*",
         "libs/state/**/*",
         "libs/template/**/*",
         "libs/test-helpers/**/*"
@@ -250,7 +252,6 @@
       "include": [
         "eslint.config.mjs",
         "apps/rebundle-demo/**/*",
-        "apps/rebundle-demo-e2e/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*",
@@ -258,6 +259,7 @@
         "libs/eslint-plugin/**/*",
         "libs/isr/**/*",
         "libs/rebundle/**/*",
+        "libs/speculative-link/**/*",
         "libs/state/**/*",
         "libs/template/**/*",
         "libs/test-helpers/**/*"
@@ -272,7 +274,7 @@
         "openTargetName": "open-cypress"
       },
       "include": [
-        "apps/rebundle-demo-e2e/**/*",
+        "apps/rebundle-demo/**/*",
         "apps/ssr/**/*",
         "apps/ssr-hydration/**/*",
         "apps/ssr-isr/**/*"

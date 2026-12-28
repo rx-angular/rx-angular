@@ -1,126 +1,688 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  ViewEncapsulation,
+  computed,
+  DestroyRef,
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  Injectable,
+  input,
+  output,
+  signal,
+  viewChild,
 } from '@angular/core';
 import {
+  provideVirtualViewConfig,
   RxVirtualView,
   RxVirtualViewContent,
   RxVirtualViewObserver,
   RxVirtualViewPlaceholder,
 } from '@rx-angular/template/virtual-view';
+import { CodeHighlightComponent } from '../../../shared/code-highlight';
+import { DocsLinkComponent } from '../../../shared/docs-link';
+import { RemountDirective } from '../../../shared/remount/remount.directive';
 
+interface Movie {
+  id: number;
+  title: string;
+  overview: string;
+  poster_path: string;
+  release_date: string;
+}
+
+interface MovieCard extends Movie {
+  key: string;
+}
+
+type ContentStrategy = 'normal' | 'low' | 'idle';
+
+interface GridStats {
+  content: number;
+  placeholder: number;
+  elements: number;
+}
+
+/** The options the grid reads when it is created. */
+@Injectable()
+class MovieGridSettings {
+  readonly virtual = signal(true);
+  /** Main-thread time one card's content costs when it is created. */
+  readonly cost = signal(2);
+}
+
+/** Blocks the main thread for `ms`, like an expensive component would. */
+function burn(ms: number): void {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    // busy wait on purpose
+  }
+}
+
+/**
+ * Makes each card's content as expensive as the "Cost per card" option says,
+ * standing in for the charts, ratings and menus of a real card.
+ */
+@Directive({ selector: '[rxaCardCost]', standalone: true })
+class CardCostDirective {
+  constructor() {
+    burn(inject(MovieGridSettings).cost());
+  }
+}
+
+/** The movie list repeated until it has `count` cards. */
+function movieCards(count: number): MovieCard[] {
+  const list = movies as Movie[];
+  return Array.from({ length: count }, (_, i) => ({
+    ...list[i % list.length],
+    key: `card-${i}`,
+  }));
+}
+
+/**
+ * The scroll box of movie cards. With rxVirtualView on, a card renders its
+ * poster and text only while it is in view, and a light box otherwise. It
+ * reports what it has in the DOM.
+ */
 @Component({
-  selector: 'virtual-view-cool-demo',
-  template: `
-    <header class="rxa-demo-header">
-      <div>
-        <h2>Virtual View — Movies</h2>
-        <p class="rxa-demo-subtitle">
-          A large movie grid rendered with <code>rxVirtualView</code>, swapping
-          each card for a lightweight placeholder as it scrolls out of view.
-        </p>
-      </div>
-    </header>
-
-    <div class="container" rxVirtualViewObserver>
-      <div class="item-wrapper">
-        @for (movie of movies; track movie.id) {
-          <div rxVirtualView class="item">
-            <div *rxVirtualViewContent class="movie-card">
-              <img
-                [src]="'https://image.tmdb.org/t/p/w300' + movie.poster_path"
-                loading="lazy"
-                alt="{{ movie.title }}"
-              />
-              <div class="card-details">
-                <h2 class="movie-title">{{ movie.title }}</h2>
-                <div class="movie-info">
-                  <span class="release-date">{{ movie.release_date }}</span>
-                </div>
-                <p class="overview">{{ movie.overview.slice(0, 100) }}...</p>
-              </div>
-            </div>
-            <div *rxVirtualViewPlaceholder class="placeholder">
-              {{ movie.title }}
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  `,
-  styles: [
-    `
-      .container {
-        padding: 20px;
-        height: 100%;
-        max-height: 100%;
-        overflow-y: scroll;
-      }
-
-      .item-wrapper {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-        grid-gap: 20px;
-      }
-
-      .movie-card {
-        background-color: #242333;
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-        transition: transform 0.2s ease;
-        color: white;
-        height: 680px;
-      }
-
-      .movie-card img {
-        width: 100%;
-        height: 505px;
-        object-fit: cover;
-      }
-
-      .card-details {
-        padding: 15px;
-      }
-
-      .movie-title {
-        margin: 0;
-        font-size: 1.2rem;
-        margin-bottom: 10px;
-      }
-
-      .movie-info {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 10px;
-        font-size: 0.9rem;
-      }
-
-      .overview {
-        font-size: 0.9rem;
-        line-height: 1.4;
-      }
-
-      .placeholder {
-        background-color: #242333;
-        height: 680px;
-      }
-    `,
-  ],
-  encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'rxa-movie-grid',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RxVirtualViewObserver,
     RxVirtualView,
     RxVirtualViewContent,
     RxVirtualViewPlaceholder,
+    CardCostDirective,
+  ],
+  providers: [
+    // `enabled: false` renders every card's content, as without rxVirtualView
+    provideVirtualViewConfig(() => ({
+      enabled: inject(MovieGridSettings).virtual(),
+    })),
+  ],
+  template: `
+    <div class="grid" rxVirtualViewObserver #grid>
+      @for (movie of cards(); track movie.key) {
+        <div class="slot" rxVirtualView [contentStrategy]="contentStrategy()">
+          <article *rxVirtualViewContent class="movie" rxaCardCost>
+            <img
+              [src]="'https://image.tmdb.org/t/p/w300' + movie.poster_path"
+              [alt]="movie.title"
+              loading="lazy"
+            />
+            <div class="details">
+              <h3>{{ movie.title }}</h3>
+              <span class="date">{{ movie.release_date }}</span>
+              <p>{{ movie.overview }}</p>
+            </div>
+          </article>
+          <div
+            *rxVirtualViewPlaceholder
+            class="movie placeholder"
+            aria-hidden="true"
+          >
+            <span class="poster-box"></span>
+            <span class="title">{{ movie.title }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .grid {
+        height: 440px;
+        overflow-y: auto;
+        padding: 0.5rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+        align-content: start;
+        gap: 0.5rem;
+      }
+      .slot {
+        min-width: 0;
+      }
+      /* content and placeholder share the poster ratio and the details
+         height, so swapping them never moves the grid */
+      .movie {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface);
+      }
+      .movie img {
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        background: var(--rxa-surface-3);
+      }
+      .details,
+      .placeholder .title {
+        box-sizing: border-box;
+        height: 6.5rem;
+      }
+      .details {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        overflow: hidden;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.75rem;
+      }
+      .details h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        line-height: 1.25;
+        color: var(--rxa-text);
+      }
+      .date {
+        color: var(--rxa-text-muted);
+      }
+      .details p {
+        margin: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        color: var(--rxa-text-muted);
+      }
+      .placeholder {
+        border-style: dashed;
+        background: transparent;
+      }
+      .poster-box {
+        aspect-ratio: 2 / 3;
+        background: var(--rxa-surface-3);
+      }
+      .placeholder .title {
+        padding: 0.5rem 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--rxa-text-muted);
+      }
+    `,
+  ],
+})
+export class MovieGridComponent {
+  readonly count = input.required<number>();
+  readonly contentStrategy = input<ContentStrategy>('normal');
+  readonly stats = output<GridStats>();
+
+  protected readonly cards = computed(() => movieCards(this.count()));
+
+  private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const grid = this.grid().nativeElement;
+      let last = '';
+      const report = () => {
+        const stats: GridStats = {
+          content: grid.querySelectorAll('.movie:not(.placeholder)').length,
+          placeholder: grid.querySelectorAll('.placeholder').length,
+          elements: grid.querySelectorAll('*').length,
+        };
+        const key = `${stats.content}/${stats.placeholder}/${stats.elements}`;
+        if (key !== last) {
+          last = key;
+          this.stats.emit(stats);
+        }
+      };
+      const mutations = new MutationObserver(report);
+      mutations.observe(grid, { childList: true, subtree: true });
+      report();
+      destroyRef.onDestroy(() => mutations.disconnect());
+    });
+  }
+}
+
+const gridCode = (virtual: boolean, strategy: ContentStrategy) =>
+  `${
+    virtual
+      ? ''
+      : `<!-- off: provideVirtualViewConfig({ enabled: false })
+     renders every card's content, as without rxVirtualView -->
+`
+  }<!-- the scroll box: its visible area decides what renders -->
+<div class="grid" rxVirtualViewObserver>
+  @for (movie of movies; track movie.key) {
+    <div class="slot" rxVirtualView${
+      strategy === 'normal' ? '' : ` contentStrategy="${strategy}"`
+    }>
+      <!-- the full card, only while it is in view -->
+      <app-movie-card *rxVirtualViewContent [movie]="movie" />
+      <!-- a light box of the same size while it is not -->
+      <div *rxVirtualViewPlaceholder class="card-placeholder"></div>
+    </div>
+  }
+</div>`;
+
+/**
+ * A long grid of movie cards with posters, with rxVirtualView on or off, so
+ * the DOM it saves is visible.
+ */
+@Component({
+  selector: 'rxa-virtual-view-movie-grid',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [MovieGridSettings],
+  imports: [
+    RemountDirective,
+    MovieGridComponent,
+    CodeHighlightComponent,
+    DocsLinkComponent,
+  ],
+  template: `
+    <rxa-docs-link
+      docs="packages/template/how-to/render-off-screen-content-lazily"
+      source="apps/demos/src/app/features/template/virtual-view/virtual-view-cool-demo.component.ts"
+    />
+
+    <h2>rxVirtualView: a movie grid</h2>
+    <p class="text-muted">
+      A long grid of movie cards with posters. With rxVirtualView on, only the
+      cards in the scroll box's view render their poster and text; the others
+      show a light box of the same size. Turn it off, or add more cards, and
+      compare the counts.
+    </p>
+
+    <div class="card p-3 mb-3">
+      <div class="controls">
+        <div class="group">
+          <span class="caption">rxVirtualView</span>
+          <div class="btn-group" role="group" aria-label="rxVirtualView">
+            @for (option of onOff; track option.value) {
+              <button
+                class="btn btn-sm"
+                [class.btn-secondary]="settings.virtual() === option.value"
+                [class.btn-outline-secondary]="
+                  settings.virtual() !== option.value
+                "
+                [attr.aria-pressed]="settings.virtual() === option.value"
+                (click)="settings.virtual.set(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="group">
+          <span class="caption">Cards</span>
+          <div class="btn-group" role="group" aria-label="Cards">
+            @for (option of counts; track option) {
+              <button
+                class="btn btn-sm"
+                [class.btn-secondary]="count() === option"
+                [class.btn-outline-secondary]="count() !== option"
+                [attr.aria-pressed]="count() === option"
+                (click)="count.set(option)"
+              >
+                {{ option.toLocaleString('en') }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="group">
+          <span class="caption">Cost per card</span>
+          <div class="btn-group" role="group" aria-label="Cost per card">
+            @for (option of costs; track option) {
+              <button
+                class="btn btn-sm"
+                [class.btn-secondary]="settings.cost() === option"
+                [class.btn-outline-secondary]="settings.cost() !== option"
+                [attr.aria-pressed]="settings.cost() === option"
+                (click)="settings.cost.set(option)"
+              >
+                {{ option }} ms
+              </button>
+            }
+          </div>
+        </div>
+        <div class="group">
+          <span class="caption"><code>contentStrategy</code></span>
+          <div class="btn-group" role="group" aria-label="contentStrategy">
+            @for (option of strategies; track option) {
+              <button
+                class="btn btn-sm"
+                [class.btn-secondary]="strategy() === option"
+                [class.btn-outline-secondary]="strategy() !== option"
+                [attr.aria-pressed]="strategy() === option"
+                [disabled]="!settings.virtual()"
+                (click)="strategy.set(option)"
+              >
+                {{ option }}
+              </button>
+            }
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" (click)="renderAgain()">
+          Render again
+        </button>
+      </div>
+
+      <p class="hint">
+        <span class="motion-only">
+          The ball is moved by JavaScript on every frame. It
+          <strong>freezes</strong> while rendering blocks the main thread. Turn
+          rxVirtualView off with 1,200 cards at 2 ms each: every card renders at
+          once and the ball stops for seconds. Turn it on: only the cards in
+          view pay, and the ball keeps moving.
+        </span>
+        <span class="reduced-only">
+          The frame counter goes up on every frame. It <strong>stops</strong>
+          while rendering blocks the main thread. Turn rxVirtualView off with
+          1,200 cards at 2 ms each: every card renders at once and the counter
+          stops for seconds. Turn it on: only the cards in view pay, and it
+          keeps counting.
+        </span>
+      </p>
+      <div class="track" #track>
+        <span class="ball" #ball></span>
+        <span class="frame-clock" #clock aria-hidden="true"></span>
+      </div>
+
+      <dl class="stats" aria-live="polite">
+        <div class="stat content">
+          <dt>Cards rendered</dt>
+          <dd>{{ stats().content.toLocaleString('en') }}</dd>
+        </div>
+        <div class="stat">
+          <dt>Placeholders</dt>
+          <dd>{{ stats().placeholder.toLocaleString('en') }}</dd>
+        </div>
+        <div class="stat">
+          <dt>Elements in the grid</dt>
+          <dd>{{ stats().elements.toLocaleString('en') }}</dd>
+        </div>
+        <div class="stat">
+          <dt>Frames / s</dt>
+          <dd #fps>–</dd>
+        </div>
+        <div class="stat" [attr.data-verdict]="verdict()">
+          <dt>Longest frame, last render</dt>
+          <dd>{{ longestLabel() }}</dd>
+        </div>
+      </dl>
+
+      <p class="summary text-muted">{{ hint() }}</p>
+
+      <ng-container *rxaRemount="gridKey()">
+        <rxa-movie-grid
+          [count]="count()"
+          [contentStrategy]="strategy()"
+          (stats)="stats.set($event)"
+        />
+      </ng-container>
+    </div>
+
+    <section class="code-section">
+      <h3 class="rxa-demo-section-title">Example code</h3>
+      <rxa-code
+        title="movie-grid.component.html"
+        lang="angular-html"
+        [code]="code()"
+      />
+    </section>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.75rem 1.25rem;
+      }
+      .group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .caption {
+        font-size: 0.75rem;
+        color: var(--rxa-text-muted);
+      }
+      .btn-group .btn {
+        min-width: 3.25rem;
+      }
+      .hint {
+        margin: 0.75rem 0 0.4rem;
+        font-size: 0.8rem;
+        color: var(--rxa-text-muted);
+      }
+      .hint strong {
+        color: var(--rxa-text);
+      }
+      .track {
+        position: relative;
+        height: 28px;
+        border-radius: var(--rxa-radius-pill);
+        background: var(--rxa-surface-2);
+        border: 1px solid var(--rxa-border);
+        overflow: hidden;
+      }
+      .ball {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--rxa-accent);
+        box-shadow: var(--rxa-shadow-sm);
+        will-change: transform;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 0.5rem;
+        margin: 0.75rem 0 0.5rem;
+      }
+      .stat {
+        min-width: 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--rxa-border);
+        border-radius: var(--rxa-radius-sm);
+        background: var(--rxa-surface-2);
+      }
+      .stat dt {
+        font-size: 0.72rem;
+        font-weight: 500;
+        color: var(--rxa-text-muted);
+      }
+      .stat dd {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--rxa-text);
+      }
+      .stat.content dd {
+        color: var(--rxa-success);
+      }
+      @media (max-width: 479px) {
+        .stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .stats .stat:last-child {
+          grid-column: 1 / -1;
+        }
+      }
+      .stat[data-verdict='good'] dd {
+        color: var(--rxa-success);
+      }
+      .stat[data-verdict='meh'] dd {
+        color: var(--rxa-warn);
+      }
+      .stat[data-verdict='bad'] dd {
+        color: var(--rxa-danger);
+      }
+      .summary {
+        min-height: 2.6em;
+        margin-bottom: 0.75rem;
+        font-size: 0.85rem;
+      }
+    `,
   ],
 })
 export class VirtualViewCoolDemoComponent {
-  movies = movies;
+  protected readonly settings = inject(MovieGridSettings);
+
+  protected readonly onOff = [
+    { label: 'On', value: true },
+    { label: 'Off', value: false },
+  ];
+  protected readonly counts = [60, 300, 1200];
+  protected readonly costs = [0, 2];
+  protected readonly strategies: ContentStrategy[] = ['normal', 'low', 'idle'];
+
+  protected readonly count = signal(300);
+  protected readonly strategy = signal<ContentStrategy>('normal');
+  protected readonly stats = signal<GridStats>({
+    content: 0,
+    placeholder: 0,
+    elements: 0,
+  });
+
+  /** Bumped by "Render again" to create the same grid anew. */
+  private readonly run = signal(0);
+
+  /** A new grid whenever an option it reads on creation changes. */
+  protected readonly gridKey = computed(
+    () =>
+      `${this.settings.virtual()}-${this.count()}-${this.settings.cost()}-${this.run()}`,
+  );
+
+  /**
+   * The longest gap between two frames in the 2 s after the last render you
+   * started, 'measuring' during those 2 s, and null before the first one.
+   */
+  protected readonly longestFrame = signal<number | 'measuring' | null>(null);
+  protected readonly longestLabel = computed(() => {
+    const longest = this.longestFrame();
+    return longest === null
+      ? '–'
+      : longest === 'measuring'
+        ? 'measuring…'
+        : `${longest.toLocaleString('en')} ms`;
+  });
+  protected readonly verdict = computed(() => {
+    const longest = this.longestFrame();
+    return typeof longest !== 'number'
+      ? null
+      : longest > 100
+        ? 'bad'
+        : longest > 50
+          ? 'meh'
+          : 'good';
+  });
+
+  private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
+  private readonly ball = viewChild.required<ElementRef<HTMLElement>>('ball');
+  private readonly clock = viewChild.required<ElementRef<HTMLElement>>('clock');
+  private readonly fps = viewChild.required<ElementRef<HTMLElement>>('fps');
+
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** The render being measured, if any. */
+  private measuring: { start: number; longest: number } | null = null;
+
+  constructor() {
+    // every grid after the first starts a measurement; the first one renders
+    // with the whole app, which would blur the number
+    let first = true;
+    effect(() => {
+      this.gridKey();
+      if (first) {
+        first = false;
+        return;
+      }
+      this.measuring = { start: performance.now(), longest: 0 };
+      this.longestFrame.set('measuring');
+    });
+    afterNextRender(() => this.animate());
+  }
+
+  protected renderAgain(): void {
+    this.run.update((run) => run + 1);
+  }
+
+  /**
+   * One requestAnimationFrame loop moves the ball, counts the frames per
+   * second and measures the frames after a render. It writes to the DOM
+   * directly, so it never needs change detection itself.
+   */
+  private animate(): void {
+    const track = this.track().nativeElement;
+    const ball = this.ball().nativeElement;
+    const clock = this.clock().nativeElement;
+    const fps = this.fps().nativeElement;
+    let last = performance.now();
+    let frames = 0;
+    let fpsFrames = 0;
+    let fpsSince = last;
+    let rafId = 0;
+
+    const frame = () => {
+      const now = performance.now();
+      const measuring = this.measuring;
+      if (measuring) {
+        measuring.longest = Math.max(
+          measuring.longest,
+          now - Math.max(last, measuring.start),
+        );
+        if (now - measuring.start >= 2000) {
+          this.measuring = null;
+          this.longestFrame.set(Math.round(measuring.longest));
+        }
+      }
+      last = now;
+
+      // a ping-pong between both ends of the track, two seconds per lap
+      const phase = (now % 2000) / 1000;
+      const progress = phase < 1 ? phase : 2 - phase;
+      const room = track.clientWidth - ball.offsetWidth - 6;
+      ball.style.transform = `translateX(${progress * room}px)`;
+      clock.textContent = `frame ${++frames}`;
+
+      fpsFrames++;
+      if (now - fpsSince >= 500) {
+        fps.textContent = String(
+          Math.round((fpsFrames * 1000) / (now - fpsSince)),
+        );
+        fpsFrames = 0;
+        fpsSince = now;
+      }
+      rafId = requestAnimationFrame(frame);
+    };
+    rafId = requestAnimationFrame(frame);
+    this.destroyRef.onDestroy(() => cancelAnimationFrame(rafId));
+  }
+
+  protected readonly hint = computed(() =>
+    this.settings.virtual()
+      ? `Only the cards near the scroll box's view have content. Scroll fast with contentStrategy "idle" to see the light boxes before the posters arrive.`
+      : `All ${this.count().toLocaleString('en')} cards render their poster and text, even the ones far below the view. Compare the elements with rxVirtualView on.`,
+  );
+
+  protected readonly code = computed(() =>
+    gridCode(this.settings.virtual(), this.strategy()),
+  );
 }
 
 const movies = [

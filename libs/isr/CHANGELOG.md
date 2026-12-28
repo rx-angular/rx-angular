@@ -1,3 +1,7 @@
+## 22.0.1 (2026-12-18)
+
+This was a version bump only for isr to align it with other projects, there were no code changes.
+
 # 22.0.0 (2026-11-02)
 
 ### 🚀 Features

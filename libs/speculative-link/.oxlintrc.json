@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "plugins": [],
+  "rules": {
+    "@angular-eslint/directive-selector": "off",
+    "@angular-eslint/directive-class-suffix": "off",
+    "@angular-eslint/no-input-rename": "off"
+  }
+}

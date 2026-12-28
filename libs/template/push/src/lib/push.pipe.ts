@@ -1,5 +1,6 @@
 import {
   ChangeDetectorRef,
+  ErrorHandler,
   inject,
   NgZone,
   OnDestroy,
@@ -18,6 +19,7 @@ import {
   strategyHandling,
 } from '@rx-angular/cdk/render-strategies';
 import {
+  EMPTY,
   MonoTypeOperatorFunction,
   NextObserver,
   Observable,
@@ -27,6 +29,7 @@ import {
   Unsubscribable,
 } from 'rxjs';
 import {
+  catchError,
   filter,
   shareReplay,
   skip,
@@ -92,6 +95,8 @@ export class RxPush implements PipeTransform, OnDestroy {
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
   private ngZone = inject(NgZone);
+  /** @internal */
+  private errorHandler = inject(ErrorHandler);
   /**
    * @internal
    * This is typed as `any` because the type cannot be inferred
@@ -224,17 +229,25 @@ export class RxPush implements PipeTransform, OnDestroy {
       o$.pipe(
         withLatestFrom(this.strategyHandler.strategy$),
         switchMap(([notification, strategy]) =>
-          this.strategyProvider.schedule(
-            () => {
-              strategy.work(this.cdRef, scope);
-              return notification.value;
-            },
-            {
-              scope,
-              strategy: strategy.name,
-              patchZone: this.patchZone,
-            },
-          ),
+          this.strategyProvider
+            .schedule(
+              () => {
+                strategy.work(this.cdRef, scope);
+                return notification.value;
+              },
+              {
+                scope,
+                strategy: strategy.name,
+                patchZone: this.patchZone,
+              },
+            )
+            .pipe(
+              // keep the pipe alive, so the next value still renders
+              catchError((e) => {
+                this.errorHandler.handleError(thrownByWork(e));
+                return EMPTY;
+              }),
+            ),
         ),
       );
   }
@@ -271,6 +284,11 @@ function onlyValues<T>(): MonoTypeOperatorFunction<RxNotification<T>> {
           n.kind === RxNotificationKind.Next,
       ),
     );
+}
+
+/** A failed work is reported as `[error, value]`. */
+function thrownByWork(e: unknown): unknown {
+  return Array.isArray(e) && e.length === 2 ? e[0] : e;
 }
 
 function isRxComponentInput<U>(value: any): value is PushInput<U> {

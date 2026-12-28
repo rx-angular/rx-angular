@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
 } from '@angular/core';
+import { EMBEDDED } from '../embed';
 
 const DOCS_BASE = 'https://rx-angular.io/docs/';
 const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
@@ -22,11 +24,14 @@ const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
  *
  * - `docs` is appended to the deployed docs base (https://rx-angular.io/docs/).
  * - `source` is appended to the GitHub repo tree (kept in sync with the demo).
+ *
+ * Hidden when the demo is embedded in a docs page, which links both itself.
  */
 @Component({
   selector: 'rxa-docs-link',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[hidden]': 'embedded' },
   template: `
     <nav class="rxa-docs-link">
       <a
@@ -35,7 +40,7 @@ const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
         target="_blank"
         rel="noopener noreferrer"
       >
-        📖 Read the docs
+        Read the docs
       </a>
       @if (source()) {
         <a
@@ -44,7 +49,7 @@ const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
           target="_blank"
           rel="noopener noreferrer"
         >
-          📄 View source
+          View source
         </a>
       }
     </nav>
@@ -53,6 +58,10 @@ const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
     `
       :host {
         display: block;
+      }
+
+      :host([hidden]) {
+        display: none;
       }
 
       .rxa-docs-link {
@@ -100,6 +109,7 @@ const SOURCE_BASE = 'https://github.com/rx-angular/rx-angular/tree/main/';
   ],
 })
 export class DocsLinkComponent {
+  protected readonly embedded = inject(EMBEDDED);
   /** Docs page path relative to https://rx-angular.io/docs/ */
   readonly docs = input.required<string>();
   /** Optional source folder path relative to the GitHub repo root. */

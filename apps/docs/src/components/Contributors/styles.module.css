@@ -1,0 +1,41 @@
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 var(--ifm-paragraph-margin-bottom);
+  padding: 0;
+  list-style: none;
+}
+
+.grid > li {
+  margin: 0;
+}
+
+.link {
+  display: block;
+  border-radius: 50%;
+  outline-offset: 2px;
+}
+
+.avatar {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 50%;
+  background: var(--ifm-color-emphasis-200);
+  transition:
+    border-color var(--ifm-transition-fast),
+    transform var(--ifm-transition-fast);
+}
+
+.link:hover .avatar {
+  border-color: var(--ifm-color-primary);
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link:hover .avatar {
+    transform: none;
+  }
+}

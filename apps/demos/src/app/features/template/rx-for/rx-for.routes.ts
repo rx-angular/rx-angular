@@ -3,8 +3,15 @@ import { Routes } from '@angular/router';
 export const RX_FOR_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'list-actions',
+    redirectTo: 'essentials',
     pathMatch: 'full',
+  },
+  {
+    path: 'essentials',
+    loadComponent: () =>
+      import('./essentials/rx-for-essentials.component').then(
+        (m) => m.RxForEssentialsComponent,
+      ),
   },
   {
     path: 'list-actions',
@@ -25,6 +32,13 @@ export const RX_FOR_ROUTES: Routes = [
     loadComponent: () =>
       import('./nested-lists/nested-lists.component').then(
         (m) => m.RxForNestedListsComponent,
+      ),
+  },
+  {
+    path: 'benchmark',
+    loadComponent: () =>
+      import('./benchmark/rx-for-benchmark.component').then(
+        (m) => m.RxForBenchmarkComponent,
       ),
   },
   {

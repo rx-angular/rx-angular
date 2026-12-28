@@ -1,3 +1,23 @@
+## 22.0.1 (2026-12-18)
+
+### 🩹 Fixes
+
+- **state:** keep accumulating after a connected source errors ([#1975](https://github.com/rx-angular/rx-angular/pull/1975), [#1947](https://github.com/rx-angular/rx-angular/issues/1947))
+- **state:** make the rxEffects handle nameable in consumer declarations ([#1737](https://github.com/rx-angular/rx-angular/issues/1737))
+
+### Documentation Changes
+
+- **state:** make signal interop the default in the rxState reference ([a0cd5879](https://github.com/rx-angular/rx-angular/commit/a0cd5879))
+
+### 🧱 Updated Dependencies
+
+- Updated cdk to 22.1.0
+
+### ❤️ Thank You
+
+- Ewerton  Guimarães
+- Julian Jandl @hoebbelsB
+
 # 22.0.0 (2026-11-02)
 
 ### 🚀 Features

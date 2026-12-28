@@ -57,12 +57,10 @@
   flex: 1 1 100%;
 }
 
-// The little uppercase caption above a control group / stat.
+// The small caption above a control group / stat (sentence case).
 .rxa-demo-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--rxa-text-muted);
 }
 
@@ -114,10 +112,8 @@
   min-width: 72px;
 }
 .rxa-stat-label {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--rxa-text-muted);
 }
 .rxa-stat-value {
@@ -164,4 +160,34 @@
 .rxa-demo-columns > * {
   flex: 1 1 320px;
   min-width: 0;
+}
+
+// ---------------------------------------------------------------------------
+//  Reduced motion: the moving ball of the frame demos gives way to a counter
+// ---------------------------------------------------------------------------
+.reduced-only,
+.frame-clock {
+  display: none;
+}
+.frame-clock {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--rxa-mono);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--rxa-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-only,
+  .ball {
+    display: none;
+  }
+  .reduced-only {
+    display: inline;
+  }
+  .frame-clock {
+    display: flex;
+  }
 }

@@ -19,12 +19,8 @@
 
   /* Homepage tokens */
   --rxa-accent: var(--ifm-color-primary-dark);
-  --rxa-grad-from: #f02abc;
-  --rxa-grad-to: #8b2fd6;
-  --rxa-cta-from: #f02abc;
-  --rxa-cta-to: #8b2fd6;
+  --rxa-cta: #c02196;
   --rxa-hero-subtitle: #4b4551;
-  --rxa-hero-glow: rgba(243, 42, 188, 0.1);
 
   /* Logo */
   --ifm-footer-logo-max-width: 64px;
@@ -49,10 +45,7 @@
 
   /* Homepage tokens */
   --rxa-accent: #f9a9e4;
-  --rxa-grad-from: #f354c9;
-  --rxa-grad-to: #a56bf5;
   --rxa-hero-subtitle: #b7adc0;
-  --rxa-hero-glow: rgba(243, 84, 201, 0.16);
 
   /* Code */
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
@@ -93,4 +86,28 @@ img[src$='img/logo.svg'] {
   --ifm-footer-link-color: var(--ifm-color-emphasis-700);
   --ifm-footer-title-color: var(--ifm-font-color-base);
   border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* Section titles in the site-wide sidebar (plugins/site-navigation.js). */
+.site-nav__section-title {
+  margin-top: 0.75rem;
+  padding: 0.75rem var(--ifm-menu-link-padding-horizontal) 0.25rem !important;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Phone menu: the navbar items (version, GitHub) under the sidebar. */
+.site-nav__navbar-items {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* Sidebar expand arrows: Infima draws the chevron at 2rem inside a 1.25rem
+   box, which looks oversized next to the labels. Fit it to the box. */
+.menu__caret::before,
+.menu__link--sublist-caret::after {
+  background-size: 1.25rem 1.25rem;
 }
