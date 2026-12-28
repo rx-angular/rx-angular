@@ -9,7 +9,7 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   provideVirtualViewConfig,
   RxVirtualView,
@@ -18,6 +18,7 @@ import {
   RxVirtualViewPlaceholder,
 } from '@rx-angular/template/virtual-view';
 import {
+  afterPaint,
   benchmarkStats,
   createBenchmarkItems,
   readBenchmarkParams,
@@ -32,9 +33,12 @@ interface BenchmarkResult {
   scenario: string;
   mode: string;
   cacheSize: Metric;
-  /** navigation: click → content settled; scroll: test duration; show visible: click → content settled */
+  /**
+   * navigation, show visible: click → last content painted;
+   * page load: time origin → last content painted; scroll: test duration
+   */
   timeMs: Metric;
-  /** navigation only: click (or page load) → first paint */
+  /** navigation only: click (or time origin) → first paint */
   firstPaintMs: Metric;
   /** placeholder → content swaps: summed main-thread time and average per swap */
   swapInMs: Metric;
@@ -63,7 +67,7 @@ const SCROLL_STEP_PX = 40;
     <div class="vv-bench">
       <div class="rxa-demo-toolbar">
         <a
-          class="rxa-demo-controls"
+          class="btn btn-outline-secondary btn-sm"
           routerLink=".."
           [queryParams]="route.snapshot.queryParams"
           >← Back</a
@@ -76,21 +80,41 @@ const SCROLL_STEP_PX = 40;
             · cache <strong>{{ params.cacheSize }}</strong>
           }
         </span>
-        <button type="button" [disabled]="busy()" (click)="runScrollTest()">
+        <button
+          class="btn btn-outline-primary btn-sm"
+          type="button"
+          [disabled]="busy() || hidden()"
+          (click)="runScrollTest()"
+        >
           Scroll test
         </button>
         @if (params.mode !== 'plain') {
-          <button type="button" [disabled]="busy()" (click)="toggleHidden()">
+          <button
+            class="btn btn-outline-primary btn-sm"
+            type="button"
+            [disabled]="busy()"
+            (click)="toggleHidden()"
+          >
             {{ hidden() ? 'Show visible' : 'Hide all' }}
           </button>
         }
-        <button type="button" [disabled]="busy()" (click)="snapshot('manual')">
+        <button
+          class="btn btn-outline-primary btn-sm"
+          type="button"
+          [disabled]="busy()"
+          (click)="snapshot('manual')"
+        >
           Snapshot
         </button>
       </div>
 
-      @if (results().length) {
-        <table class="vv-bench-results">
+      <div
+        class="vv-bench-results"
+        role="region"
+        aria-label="Results"
+        tabindex="0"
+      >
+        <table>
           <thead>
             <tr>
               @for (col of columns; track col) {
@@ -108,7 +132,7 @@ const SCROLL_STEP_PX = 40;
             }
           </tbody>
         </table>
-      }
+      </div>
 
       <div class="vv-bench-container" #container rxVirtualViewObserver>
         <div class="vv-bench-grid">
@@ -144,9 +168,24 @@ const SCROLL_STEP_PX = 40;
       height: 100%;
       gap: 8px;
     }
+    /* fixed height: a new row must not resize the scroll container */
     .vv-bench-results {
+      flex: none;
+      height: 140px;
+      overflow: auto;
+      border: 1px solid var(--rxa-border);
+      border-radius: var(--rxa-radius-sm);
+      background: var(--rxa-surface);
+    }
+    .vv-bench-results table {
       font-size: 12px;
+      font-variant-numeric: tabular-nums;
       border-collapse: collapse;
+    }
+    .vv-bench-results thead th {
+      position: sticky;
+      top: 0;
+      background: var(--rxa-surface-2);
     }
     .vv-bench-results th,
     .vv-bench-results td {
@@ -156,8 +195,8 @@ const SCROLL_STEP_PX = 40;
       white-space: nowrap;
     }
     .vv-bench-container {
-      flex: 1;
-      min-height: 0;
+      flex: 1 0 320px;
+      height: 0;
       overflow-y: scroll;
     }
     .vv-bench-grid {
@@ -272,30 +311,35 @@ export class VirtualViewBenchmarkListComponent {
   private destroyed = false;
 
   constructor() {
-    // the click on "Open list" sets navStart, a direct page load measures from time origin
+    const source = this.navigationSource();
+    // set by the click on "Open list", 0 (the time origin) for a page load
     const navStart = benchmarkStats.navStart;
-    const source = navStart ? 'navigation' : 'page load';
     benchmarkStats.navStart = 0;
     benchmarkStats.reset();
     const navBase = this.swapBase();
 
     let firstPaint = 0;
     afterNextRender(() =>
-      requestAnimationFrame(() =>
-        setTimeout(() => (firstPaint = performance.now() - navStart)),
+      afterPaint(
+        () => benchmarkStats.pendingPaints++,
+        () => {
+          benchmarkStats.pendingPaints--;
+          firstPaint = performance.now() - navStart;
+        },
       ),
     );
 
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
 
     this.whenSettled().then(() => {
+      if (this.destroyed) {
+        return;
+      }
+      // the start of a back/forward navigation is unknown
+      const timed = source !== 'back/forward';
       this.snapshot(source, {
-        timeMs:
-          Math.max(
-            benchmarkStats.lastCreatedAt,
-            benchmarkStats.swapIn.lastEndAt,
-          ) - navStart,
-        firstPaintMs: firstPaint || '-',
+        timeMs: timed ? benchmarkStats.lastPaintAt - navStart : '-',
+        firstPaintMs: timed ? firstPaint : '-',
         ...this.swapMetrics(navBase),
       });
       this.busy.set(false);
@@ -340,6 +384,9 @@ export class VirtualViewBenchmarkListComponent {
     const duration = performance.now() - start;
 
     await this.whenSettled();
+    if (this.destroyed) {
+      return;
+    }
     // first frame delta is the wait for the first rAF, not a scroll frame
     const scrollFrames = frames.slice(1).sort((a, b) => a - b);
     const median = scrollFrames[Math.floor(scrollFrames.length / 2)];
@@ -370,8 +417,11 @@ export class VirtualViewBenchmarkListComponent {
     this.observer().showAllVisible();
     this.hidden.set(false);
     await this.whenSettled();
+    if (this.destroyed) {
+      return;
+    }
     this.snapshot('show visible', {
-      timeMs: benchmarkStats.swapIn.lastEndAt - start,
+      timeMs: benchmarkStats.lastPaintAt - start,
       ...this.swapMetrics(base),
     });
     this.busy.set(false);
@@ -410,6 +460,14 @@ export class VirtualViewBenchmarkListComponent {
     this.results.update((rows) => [...rows, row]);
   }
 
+  private navigationSource() {
+    const navigation = inject(Router).currentNavigation();
+    if (navigation?.trigger === 'popstate') {
+      return 'back/forward';
+    }
+    return navigation?.id === 1 ? 'page load' : 'navigation';
+  }
+
   private swapBase() {
     return {
       in: { ...benchmarkStats.swapIn },
@@ -440,7 +498,10 @@ export class VirtualViewBenchmarkListComponent {
     };
   }
 
-  /** Resolves once no card was created or destroyed and no view swapped for `quietMs`. */
+  /**
+   * Resolves once everything is painted and no card was created or destroyed
+   * and no view swapped for `quietMs`.
+   */
   private whenSettled(quietMs = 500): Promise<void> {
     const activity = () =>
       benchmarkStats.created +
@@ -453,7 +514,7 @@ export class VirtualViewBenchmarkListComponent {
       const check = () => {
         const now = performance.now();
         const current = activity();
-        if (current !== last) {
+        if (current !== last || benchmarkStats.pendingPaints) {
           last = current;
           lastChange = now;
         }

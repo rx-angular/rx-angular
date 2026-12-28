@@ -48,7 +48,7 @@ export class BenchmarkCard implements OnDestroy {
 
   constructor() {
     benchmarkStats.created++;
-    benchmarkStats.lastCreatedAt = performance.now();
+    benchmarkStats.contentChanged();
   }
 
   ngOnDestroy() {

@@ -16,6 +16,7 @@ import { benchmarkStats, SwapStats } from './benchmark.model';
 function timed(
   strategy: RxStrategyCredentials,
   stats: SwapStats,
+  onSwapped?: () => void,
 ): RxStrategyCredentials {
   return {
     ...strategy,
@@ -36,11 +37,10 @@ function timed(
               next: (value) => {
                 subscriber.next(value);
                 if (start) {
-                  const end = performance.now();
                   stats.count++;
-                  stats.ms += end - start;
-                  stats.lastEndAt = end;
+                  stats.ms += performance.now() - start;
                   start = 0;
+                  onSwapped?.();
                 }
               },
               error: (error) => subscriber.error(error),
@@ -60,7 +60,11 @@ export function provideBenchmarkStrategies(): Provider[] {
     RxStrategyProvider,
     provideRxRenderStrategies({
       customStrategies: {
-        normal: timed(RX_CONCURRENT_STRATEGIES.normal, benchmarkStats.swapIn),
+        normal: timed(
+          RX_CONCURRENT_STRATEGIES.normal,
+          benchmarkStats.swapIn,
+          () => benchmarkStats.contentChanged(),
+        ),
         low: timed(RX_CONCURRENT_STRATEGIES.low, benchmarkStats.swapOut),
       },
     }),

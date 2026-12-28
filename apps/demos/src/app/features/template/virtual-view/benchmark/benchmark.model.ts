@@ -13,7 +13,8 @@ export interface BenchmarkParams {
 export const BENCHMARK_DEFAULTS: BenchmarkParams = {
   mode: 'vv-cache',
   items: 1000,
-  cacheSize: 50,
+  // the default of the library
+  cacheSize: 20,
   nodes: 200,
 };
 
@@ -44,7 +45,10 @@ export const benchmarkStats = {
   navStart: 0,
   created: 0,
   destroyed: 0,
-  lastCreatedAt: 0,
+  /** when the last change of the content was painted */
+  lastPaintAt: 0,
+  /** content changes that are not painted yet */
+  pendingPaints: 0,
   /** placeholder → content swaps (content view created or taken from cache) */
   swapIn: createSwapStats(),
   /** content → placeholder swaps (content view destroyed or moved to cache) */
@@ -52,30 +56,52 @@ export const benchmarkStats = {
   reset() {
     this.created = 0;
     this.destroyed = 0;
-    this.lastCreatedAt = 0;
+    this.lastPaintAt = 0;
     resetSwapStats(this.swapIn);
     resetSwapStats(this.swapOut);
   },
+  /** Records when the frame that shows the changed content was painted. */
+  contentChanged() {
+    if (framePending) {
+      return;
+    }
+    framePending = true;
+    this.pendingPaints++;
+    afterPaint(
+      () => (framePending = false),
+      () => {
+        this.pendingPaints--;
+        this.lastPaintAt = performance.now();
+      },
+    );
+  },
 };
+
+/** a frame is requested that will show every change made until it starts */
+let framePending = false;
+
+/** Runs `painted` once the next frame did its style, layout and paint work. */
+export function afterPaint(frameStart: () => void, painted: () => void) {
+  requestAnimationFrame(() => {
+    frameStart();
+    setTimeout(painted);
+  });
+}
 
 export interface SwapStats {
   count: number;
   /** summed main-thread time of the swaps */
   ms: number;
-  lastEndAt: number;
 }
 
 function createSwapStats(): SwapStats {
-  return { count: 0, ms: 0, lastEndAt: 0 };
+  return { count: 0, ms: 0 };
 }
 
 function resetSwapStats(stats: SwapStats) {
   stats.count = 0;
   stats.ms = 0;
-  stats.lastEndAt = 0;
 }
-
-export const NAV_START_MARK = 'vv-bench:nav-start';
 
 export interface BenchmarkItem {
   id: number;

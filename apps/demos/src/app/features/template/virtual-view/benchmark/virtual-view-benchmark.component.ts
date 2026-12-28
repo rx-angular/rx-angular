@@ -5,11 +5,11 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DocsLinkComponent } from '../../../../shared/docs-link';
 import {
   BENCHMARK_DEFAULTS,
   BenchmarkMode,
   benchmarkStats,
-  NAV_START_MARK,
 } from './benchmark.model';
 
 /**
@@ -27,6 +27,10 @@ import {
           without view caching. Every run is described by its URL.
         </p>
       </div>
+      <rxa-docs-link
+        docs="packages/template/reference/rx-virtual-view"
+        source="apps/demos/src/app/features/template/virtual-view/benchmark/virtual-view-benchmark.md"
+      />
     </header>
 
     <div class="rxa-demo-toolbar">
@@ -48,6 +52,7 @@ import {
         <label class="rxa-demo-controls">
           <span class="rxa-demo-label">Items</span>
           <input
+            class="rxa-demo-input"
             type="number"
             min="1"
             [value]="items()"
@@ -57,6 +62,7 @@ import {
         <label class="rxa-demo-controls">
           <span class="rxa-demo-label">Cache size</span>
           <input
+            class="rxa-demo-input"
             type="number"
             min="0"
             [value]="cacheSize()"
@@ -66,6 +72,7 @@ import {
         <label class="rxa-demo-controls">
           <span class="rxa-demo-label">Nodes per card</span>
           <input
+            class="rxa-demo-input"
             type="number"
             min="0"
             [value]="nodes()"
@@ -74,7 +81,7 @@ import {
         </label>
       </section>
       <a
-        class="rxa-demo-controls"
+        class="btn btn-primary align-self-center"
         routerLink="list"
         [queryParams]="queryParams()"
         (click)="markNavStart()"
@@ -91,7 +98,8 @@ import {
       <li>
         <strong>Caching:</strong> on the list page use <em>Scroll test</em>
         (scripted down/up scrolling over the same range) or
-        <em>Hide / show</em> (swaps all visible views out and back in).
+        <em>Hide all</em> and <em>Show visible</em> (swaps all visible views out
+        and back in).
       </li>
       <li>
         Keep the tab in the foreground: Chrome pauses IntersectionObserver and
@@ -109,7 +117,7 @@ import {
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, DocsLinkComponent],
 })
 export class VirtualViewBenchmarkComponent {
   readonly modes: BenchmarkMode[] = ['plain', 'vv', 'vv-cache'];
@@ -126,7 +134,6 @@ export class VirtualViewBenchmarkComponent {
   }));
 
   markNavStart() {
-    performance.mark(NAV_START_MARK);
     benchmarkStats.navStart = performance.now();
   }
 }
