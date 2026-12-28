@@ -55,6 +55,10 @@ export const TEMPLATE_MENU = [
         label: 'Movie grid',
         link: 'cool-example',
       },
+      {
+        label: 'Benchmark',
+        link: 'benchmark',
+      },
     ],
   },
   {
