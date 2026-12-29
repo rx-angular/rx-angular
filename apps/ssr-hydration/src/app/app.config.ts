@@ -14,6 +14,7 @@ import {
   RX_CONCURRENT_STRATEGIES,
 } from '@rx-angular/cdk/render-strategies';
 import { HydrationTracker } from '@rx-angular/cdk/ssr';
+import { provideChunkedHydration } from '@rx-angular/template/hydrate';
 import { provideVirtualViewConfig } from '@rx-angular/template/virtual-view';
 import { switchMap, tap } from 'rxjs';
 import { routes } from './app.routes';
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
     provideClientHydration(withEventReplay()),
+    provideChunkedHydration(),
     provideBrowserGlobalErrorListeners(),
     SSR_HYDRATION_ZONE
       ? provideZoneChangeDetection({ eventCoalescing: true })

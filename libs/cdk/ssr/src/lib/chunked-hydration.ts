@@ -1,12 +1,5 @@
 import { InjectionToken } from '@angular/core';
-import { Observable } from 'rxjs';
-
-/**
- * Turns the values of a directive into the notifications of its render passes.
- *
- * @internal
- */
-export type RxRender<T, R> = (values$: Observable<T>) => Observable<R>;
+import { type OperatorFunction } from 'rxjs';
 
 /**
  * How a directive takes part in the hydration of its template.
@@ -22,10 +15,11 @@ export interface RxHydrationBoundary {
   hold(): VoidFunction | null;
 
   /**
-   * Keeps the application unstable from a value entering `render` until the
-   * render pass it causes has reported back, was superseded or was torn down.
+   * Keeps the application unstable from a value entering `render` until it
+   * reports back or is torn down. Values that supersede each other in between
+   * share one task: a gap would let Angular delete the server-rendered DOM.
    */
-  holdWhileRendering<T, R>(render: RxRender<T, R>): RxRender<T, R>;
+  holdWhile<T, R>(render: OperatorFunction<T, R>): OperatorFunction<T, R>;
 }
 
 /**
@@ -43,13 +37,13 @@ export type RxChunkedHydration = () => RxHydrationBoundary;
  */
 export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
   hold: () => null,
-  holdWhileRendering: (render) => render,
+  holdWhile: (render) => render,
 };
 
 /**
- * The seam the template directives use to take part in hydration. It does
- * nothing unless `provideChunkedHydration()` is used, which keeps everything
- * behind it out of the bundle of an application that does not hydrate.
+ * The implementation the template directives hydrate with. Does nothing by
+ * default. The config of the application and the config of the server each
+ * provide their own from `@rx-angular/template/hydrate`.
  *
  * @internal
  */

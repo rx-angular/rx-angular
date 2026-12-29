@@ -488,8 +488,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
         patchZone: this.patchZone ? this.ngZone : undefined,
       });
     this._subscription.add(
-      this.hydration
-        .holdWhileRendering(render)(this.values$)
+      this.values$
+        .pipe(this.hydration.holdWhile(render))
         .subscribe((values) => this._renderCallback?.next(values)),
     );
   }

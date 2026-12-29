@@ -22,6 +22,7 @@ import { RxIf } from '@rx-angular/template/if';
 import { RxLet } from '@rx-angular/template/let';
 import { BehaviorSubject, firstValueFrom, Observable, Subject } from 'rxjs';
 import { provideChunkedHydration } from '../provide-chunked-hydration';
+import { provideServerChunkedHydration } from '../provide-server-chunked-hydration';
 
 @Component({
   selector: 'rx-let-host',
@@ -179,6 +180,7 @@ function setup(
     provided?: boolean;
     serverRendered?: boolean;
     server?: boolean;
+    serverProvided?: boolean;
     experimentalReconciler?: boolean;
     handleError?: (error: unknown) => void;
   } = {},
@@ -196,6 +198,10 @@ function setup(
             },
       },
       (options.provided ?? true) ? provideChunkedHydration() : [],
+      // Merged over the shared config, as in an application.
+      options.server && (options.serverProvided ?? options.provided ?? true)
+        ? provideServerChunkedHydration()
+        : [],
       options.handleError
         ? [
             { provide: ErrorHandler, useValue: options },
@@ -522,6 +528,17 @@ describe('provideChunkedHydration', () => {
 
       expect(contents(fixture)).toEqual(['a', 'b', 'c']);
       expect(held()).toBe(0);
+    });
+
+    it('does not hold it with the provider for the browser alone', async () => {
+      setup({ server: true, serverProvided: false });
+      const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
+      const fixture = TestBed.createComponent(LetHost);
+      fixture.detectChanges();
+      await flushed();
+
+      expect(hold).not.toHaveBeenCalled();
+      expect(contents(fixture)).toEqual(['content']);
     });
 
     it('waits for the directives inside of a view too', async () => {

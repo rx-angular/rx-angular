@@ -551,10 +551,8 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
     const render = (values$: Observable<RxNotification<U>>) =>
       this.templateManager.render(values$);
     this.subscription.add(
-      this.hydration
-        .holdWhileRendering(render)(
-          merge(this.values$, this.templateNotification$),
-        )
+      merge(this.values$, this.templateNotification$)
+        .pipe(this.hydration.holdWhile(render))
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);

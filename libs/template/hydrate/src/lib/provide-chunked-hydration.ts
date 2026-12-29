@@ -3,17 +3,13 @@ import {
   EnvironmentProviders,
   inject,
   makeEnvironmentProviders,
-  PendingTasks,
 } from '@angular/core';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
   INTERNAL_RX_NO_HYDRATION,
-  PLATFORM,
   type RxChunkedHydration,
-  type RxHydrationBoundary,
 } from '@rx-angular/cdk/ssr';
-import { defer } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
+import { createBoundary } from './hydration-boundary';
 import { RxHydrationWindow } from './hydration-window';
 
 /**
@@ -33,12 +29,11 @@ import { RxHydrationWindow } from './hydration-window';
  * creates claim the server-rendered DOM, and the scheduler yields to the
  * browser in between, so a large page hydrates in tasks instead of one.
  *
- * On the server it keeps the application unstable the same way, so the page
- * is serialized with every queued view in it. A zoneless application would
- * send the page without them otherwise.
- *
  * It does nothing for a view that was not server-rendered. A directive inside
  * of a `@defer (hydrate …)` block takes part when the block hydrates.
+ *
+ * This is the browser's side. The server needs
+ * `provideServerChunkedHydration()`.
  *
  * @example
  * ```ts
@@ -66,23 +61,6 @@ export function provideChunkedHydration(): EnvironmentProviders {
 }
 
 function chunkedHydration(): RxChunkedHydration {
-  const { isServer, isServerRendered } = inject(PLATFORM);
-  if (isServer) {
-    return serverHydration();
-  }
-  return isServerRendered ? browserHydration() : () => INTERNAL_RX_NO_HYDRATION;
-}
-
-/** Every view has to be in the page before Angular serializes it. */
-function serverHydration(): RxChunkedHydration {
-  const pendingTasks = inject(PendingTasks);
-  const boundary = createBoundary(() => pendingTasks.add());
-
-  return () => boundary;
-}
-
-/** Only a view that is being hydrated has server-rendered DOM to claim. */
-function browserHydration(): RxChunkedHydration {
   const hydrationWindow = inject(RxHydrationWindow);
   const boundary = createBoundary(() => hydrationWindow.hold());
 
@@ -90,30 +68,4 @@ function browserHydration(): RxChunkedHydration {
     hydrationWindow.canClaim(inject<ElementRef<Node>>(ElementRef).nativeElement)
       ? boundary
       : INTERNAL_RX_NO_HYDRATION;
-}
-
-function createBoundary(
-  hold: RxHydrationBoundary['hold'],
-): RxHydrationBoundary {
-  return {
-    hold,
-    holdWhileRendering: (render) => (values$) =>
-      defer(() => {
-        let release: VoidFunction | null = null;
-        const settle = () => {
-          release?.();
-          release = null;
-        };
-        return render(
-          // One task for a pass, however many values it was superseded by.
-          values$.pipe(tap(() => (release ??= hold()))),
-        ).pipe(
-          // A pass reports back after its views are created. The directives
-          // inside of them have taken their own task by then.
-          tap(settle),
-          // Covers a directive that is destroyed before its pass ran.
-          finalize(settle),
-        );
-      }),
-  };
 }

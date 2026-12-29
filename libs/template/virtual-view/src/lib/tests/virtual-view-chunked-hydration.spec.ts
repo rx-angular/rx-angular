@@ -7,7 +7,10 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import {
+  provideChunkedHydration,
+  provideServerChunkedHydration,
+} from '@rx-angular/template/hydrate';
 import { RxVirtualView } from '../virtual-view.directive';
 import { RxVirtualViewContent } from '../virtual-view-content.directive';
 import { RxVirtualViewObserver } from '../virtual-view-observer.directive';
@@ -187,8 +190,12 @@ describe('RxVirtualView with provideChunkedHydration', () => {
   });
 
   it.each([
-    ['in the browser', configureBrowser, [serverRendered]],
-    ['on the server', configureServer, []],
+    [
+      'in the browser',
+      configureBrowser,
+      [serverRendered, provideChunkedHydration()],
+    ],
+    ['on the server', configureServer, [provideServerChunkedHydration()]],
   ] as const)(
     'gives the task back when the content throws %s',
     async (_, configure, platform) => {
@@ -198,7 +205,6 @@ describe('RxVirtualView with provideChunkedHydration', () => {
         config: { placeholderStrategy: 'normal', contentStrategy: 'normal' },
         extraProviders: [
           ...platform,
-          provideChunkedHydration(),
           provideRxRenderStrategies({ primaryStrategy: 'normal' }),
           { provide: ErrorHandler, useValue: { handleError } },
         ],
@@ -227,7 +233,7 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     configureServer({
       host: SimpleHost,
       config: { contentStrategy: 'normal' },
-      extraProviders: [provideChunkedHydration()],
+      extraProviders: [provideServerChunkedHydration()],
     });
     const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
     const fixture = TestBed.createComponent(SimpleHost);

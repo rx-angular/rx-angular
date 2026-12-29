@@ -37,7 +37,7 @@ describe('chunked hydration - server-rendered output', () => {
   }
 
   // The directives render on the scheduler, on the server as well. With
-  // `provideChunkedHydration()` the server waits until the queue is empty.
+  // `provideServerChunkedHydration()` the server waits until the queue is empty.
   for (const path of SCHEDULED_PAGES) {
     it(`waits for every scheduled view of ${path} on the server`, () => {
       serverDocument(path, LARGE_QUERY).then((doc) => {

@@ -4,10 +4,11 @@ import {
   Injectable,
   PendingTasks,
 } from '@angular/core';
+import { PLATFORM } from '@rx-angular/cdk/ssr';
 
 /**
  * Tracks the time during which a view that is created in the browser can still
- * claim its server-rendered DOM. Only for a page that was server-rendered.
+ * claim its server-rendered DOM.
  *
  * Angular deletes every server view that was not claimed the first time the
  * application is stable. It keeps `@defer (hydrate …)` blocks that have not
@@ -20,6 +21,7 @@ import {
 export class RxHydrationWindow {
   readonly #appRef = inject(ApplicationRef);
   readonly #pendingTasks = inject(PendingTasks);
+  readonly #serverRendered = inject(PLATFORM).isServerRendered;
 
   #open = false;
 
@@ -33,7 +35,7 @@ export class RxHydrationWindow {
   canClaim(anchor: Node): boolean {
     // A view that is being hydrated sits in the document already. A view the
     // client creates is built detached and inserted afterwards.
-    if (!anchor.isConnected) {
+    if (!this.#serverRendered || !anchor.isConnected) {
       return false;
     }
     this.#openUntilStable();

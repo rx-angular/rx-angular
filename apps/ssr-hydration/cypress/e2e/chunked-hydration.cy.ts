@@ -1,7 +1,7 @@
 /**
  * `provideChunkedHydration()` in a real browser.
  *
- * The `/chunked` pages have the provider. With it, `*rxLet`, `*rxIf`, `*rxFor`
+ * The app config has the provider. With it, `*rxLet`, `*rxIf`, `*rxFor`
  * and `rxVirtualView` claim the DOM the server rendered when their views are
  * created on the scheduler. `/chunked/unprovided` is the same page as `/chunked/rx-let` in an
  * application without the provider.

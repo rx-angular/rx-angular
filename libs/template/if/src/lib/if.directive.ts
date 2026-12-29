@@ -526,8 +526,8 @@ export class RxIf<T = unknown>
     const render = (values$: Observable<RxNotification<T>>) =>
       this.templateManager.render(values$);
     this.subscription.add(
-      this.hydration
-        .holdWhileRendering(render)(this.templateNotifier.values$)
+      this.templateNotifier.values$
+        .pipe(this.hydration.holdWhile(render))
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);
