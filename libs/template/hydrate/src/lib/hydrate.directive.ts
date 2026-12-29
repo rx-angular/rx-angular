@@ -195,6 +195,8 @@ export class RxHydrate implements OnChanges, OnInit {
 
     const subscription = this.#strategy$
       .pipe(
+        // Every input change pushes the strategy. Only a new one counts.
+        distinctUntilChanged(),
         switchMap((strategy) =>
           isObservable(strategy)
             ? strategy.pipe(

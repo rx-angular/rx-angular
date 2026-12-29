@@ -2,10 +2,12 @@ import {
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
+  ErrorHandler,
   PendingTasks,
   signal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import {
   provideExperimentalRxForReconciliation,
@@ -108,6 +110,62 @@ class BranchHost {
   value$ = new BehaviorSubject('content');
 }
 
+const fail = (): never => {
+  throw new Error('broken view');
+};
+
+@Component({
+  selector: 'rx-broken-let-host',
+  template: `<p *rxLet="value$; let value">{{ value }}{{ fail() }}</p>`,
+  imports: [RxLet],
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class BrokenLetHost {
+  value$ = new BehaviorSubject('content');
+  fail = fail;
+}
+
+@Component({
+  selector: 'rx-broken-if-host',
+  template: `<p *rxIf="show$">{{ fail() }}</p>`,
+  imports: [RxIf],
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class BrokenIfHost {
+  show$ = new BehaviorSubject(true);
+  fail = fail;
+}
+
+@Component({
+  selector: 'rx-broken-for-host',
+  template: `<p *rxFor="let item of items$">{{ item }}{{ fail() }}</p>`,
+  imports: [RxFor],
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class BrokenForHost {
+  items$ = new BehaviorSubject(['a']);
+  fail = fail;
+}
+
+@Component({
+  selector: 'rx-partly-broken-for-host',
+  template: `
+    <p class="content" *rxFor="let item of items$">{{ show(item) }}</p>
+  `,
+  imports: [RxFor],
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class PartlyBrokenForHost {
+  items$ = new BehaviorSubject(['a', 'b', 'c']);
+  heldFor: Record<string, number> = {};
+  held = () => 0;
+
+  show(item: string): string {
+    this.heldFor[item] = this.held();
+    return item === 'a' ? fail() : item;
+  }
+}
+
 /**
  * `serverRendered` decides whether a directive finds server DOM to claim: it
  * is what a page that was rendered on the server looks like to it. `server`
@@ -119,6 +177,7 @@ function setup(
     serverRendered?: boolean;
     server?: boolean;
     experimentalReconciler?: boolean;
+    handleError?: (error: unknown) => void;
   } = {},
 ) {
   TestBed.configureTestingModule({
@@ -134,6 +193,12 @@ function setup(
             },
       },
       (options.provided ?? true) ? provideChunkedHydration() : [],
+      options.handleError
+        ? [
+            { provide: ErrorHandler, useValue: options },
+            provideRxRenderStrategies({ primaryStrategy: 'normal' }),
+          ]
+        : [],
       // Named explicitly, as in the specs of rxFor: the default factory of the
       // reconciler token sits in an import cycle, which the bundle the specs
       // share does not always evaluate in order.
@@ -242,6 +307,113 @@ describe('provideChunkedHydration', () => {
 
       expect(hold).not.toHaveBeenCalled();
     });
+
+    it('does not hold it after the application was stable without a hold', async () => {
+      setup();
+      const fixture = TestBed.createComponent(LetHost);
+      const value$ = new Subject<string>();
+      fixture.componentInstance.value$ = value$;
+      fixture.detectChanges();
+      // Nothing arrived, so nothing was held when Angular discarded the
+      // server DOM.
+      await TestBed.inject(ApplicationRef).whenStable();
+      await flushed();
+
+      const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
+      value$.next('late');
+      await firstValueFrom(fixture.componentInstance.rendered$);
+
+      expect(hold).not.toHaveBeenCalled();
+      expect(contents(fixture)).toEqual(['late']);
+    });
+  });
+
+  // A pass that never gives its task back keeps the server from responding
+  // and the browser from ever being stable.
+  describe.each([
+    ['on the server', { server: true }],
+    ['with server DOM to claim', {}],
+  ] as const)('a pass that renders nothing, %s', (_, platform) => {
+    describe.each([
+      ['the legacy reconciler', false],
+      ['the experimental reconciler', true],
+    ] as const)('with %s', (_, experimentalReconciler) => {
+      it('gives the task back for an empty list', async () => {
+        setup({ ...platform, experimentalReconciler });
+        const held = trackHolds();
+        const fixture = TestBed.createComponent(ForHost);
+        fixture.componentInstance.items$ = new BehaviorSubject<string[]>([]);
+        const rendered = vi.fn();
+        fixture.componentInstance.rendered$.subscribe(rendered);
+        fixture.detectChanges();
+        await flushed();
+
+        expect(rendered).toHaveBeenCalledTimes(1);
+        expect(held()).toBe(0);
+        expect(await getsStable(fixture)).toBe(true);
+      });
+
+      it('gives the task back for a list that did not change', async () => {
+        setup({ ...platform, experimentalReconciler });
+        const held = trackHolds();
+        const fixture = TestBed.createComponent(ForHost);
+        const { items$ } = fixture.componentInstance;
+        fixture.detectChanges();
+        // Sent again before the application was stable for the first time.
+        items$.next(items$.value);
+        await flushed();
+
+        expect(contents(fixture)).toEqual(['a', 'b', 'c']);
+        expect(held()).toBe(0);
+        expect(await getsStable(fixture)).toBe(true);
+      });
+    });
+
+    it.each([
+      ['rxLet', BrokenLetHost, false],
+      ['rxIf', BrokenIfHost, false],
+      ['rxFor', BrokenForHost, false],
+      ['rxFor with the experimental reconciler', BrokenForHost, true],
+    ] as const)(
+      'gives the task back when a view of %s throws',
+      async (_, host, experimentalReconciler) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const handleError = vi.fn();
+        setup({ ...platform, experimentalReconciler, handleError });
+        const held = trackHolds();
+        const fixture = TestBed.createComponent<unknown>(host);
+        fixture.detectChanges();
+        expect(held()).toBe(1);
+
+        await flushed();
+
+        expect(handleError).toHaveBeenCalledWith(new Error('broken view'));
+        expect(held()).toBe(0);
+        expect(await getsStable(fixture)).toBe(true);
+      },
+    );
+
+    it.each([
+      ['the legacy reconciler', false],
+      ['the experimental reconciler', true],
+    ] as const)(
+      'holds the task for the items behind one that throws, with %s',
+      async (_, experimentalReconciler) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        setup({ ...platform, experimentalReconciler, handleError: vi.fn() });
+        const held = trackHolds();
+        const fixture = TestBed.createComponent(PartlyBrokenForHost);
+        const host = fixture.componentInstance;
+        host.held = held;
+        fixture.detectChanges();
+        await flushed();
+
+        expect(contents(fixture)).toEqual(expect.arrayContaining(['b', 'c']));
+        expect(host.heldFor).toEqual({ a: 1, b: 1, c: 1 });
+        expect(held()).toBe(0);
+        expect(await getsStable(fixture)).toBe(true);
+      },
+    );
   });
 
   describe('on the server', () => {
