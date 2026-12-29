@@ -4,21 +4,15 @@ import {
   Injectable,
   PendingTasks,
 } from '@angular/core';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
 
 /**
- * Tracks the time during which the stability of the application decides what
- * becomes of server-rendered DOM.
+ * Tracks the time during which a view that is created in the browser can still
+ * claim its server-rendered DOM. Only for a page that was server-rendered.
  *
- * On the server, Angular serializes the page the first time the application
- * is stable. A view that is created later is not part of it.
- *
- * In the browser, Angular deletes every server view that was not claimed the
- * first time the application is stable. It keeps `@defer (hydrate …)` blocks
- * that have not hydrated yet, and does the same for each of them once it has:
- * the window opens again for the views inside of the block.
- *
- * On both sides, holding a pending task is what keeps a template in the page.
+ * Angular deletes every server view that was not claimed the first time the
+ * application is stable. It keeps `@defer (hydrate …)` blocks that have not
+ * hydrated yet, and does the same for each of them once it has: the window
+ * opens again for the views inside of the block.
  *
  * @internal
  */
@@ -26,22 +20,20 @@ import { PLATFORM } from '@rx-angular/cdk/ssr';
 export class RxHydrationWindow {
   readonly #appRef = inject(ApplicationRef);
   readonly #pendingTasks = inject(PendingTasks);
-  readonly #platform = inject(PLATFORM);
 
-  #open = this.#platform.isServer;
+  #open = false;
 
   /**
    * Whether the view behind `anchor` has server DOM to claim. Has to be asked
    * while the directive on the anchor is created.
    *
-   * It has none on the server, in a client-rendered app, and in a view the
-   * client created (a route reached by navigation, a control-flow branch
-   * entered later).
+   * It has none in a view the client created (a route reached by navigation, a
+   * control-flow branch entered later).
    */
   canClaim(anchor: Node): boolean {
     // A view that is being hydrated sits in the document already. A view the
     // client creates is built detached and inserted afterwards.
-    if (!this.#platform.isServerRendered || !anchor.isConnected) {
+    if (!anchor.isConnected) {
       return false;
     }
     this.#openUntilStable();

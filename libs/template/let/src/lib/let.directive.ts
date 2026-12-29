@@ -112,9 +112,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   private viewContainerRef = inject(ViewContainerRef);
 
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
-    this.viewContainerRef.element.nativeElement,
-  );
+  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
   /** @internal */
   private errorHandler = inject(ErrorHandler);
 
@@ -553,12 +551,14 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
     const render = (values$: Observable<RxNotification<U>>) =>
       this.templateManager.render(values$);
     this.subscription.add(
-      (this.hydration?.holdWhileRendering(render) ?? render)(
-        merge(this.values$, this.templateNotification$),
-      ).subscribe((n) => {
-        this.rendered$.next(n);
-        this._renderObserver?.next(n);
-      }),
+      this.hydration
+        .holdWhileRendering(render)(
+          merge(this.values$, this.templateNotification$),
+        )
+        .subscribe((n) => {
+          this.rendered$.next(n);
+          this._renderObserver?.next(n);
+        }),
     );
     this.subscription.add(
       merge(

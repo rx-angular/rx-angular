@@ -9,8 +9,7 @@ import { Observable } from 'rxjs';
 export type RxRender<T, R> = (values$: Observable<T>) => Observable<R>;
 
 /**
- * What a directive gets when its template is rendered on the server, or has
- * server-rendered DOM to claim in the browser.
+ * How a directive takes part in the hydration of its template.
  *
  * @internal
  */
@@ -18,8 +17,7 @@ export interface RxHydrationBoundary {
   /**
    * Keeps the application unstable until the returned function is called.
    *
-   * Returns `null` once Angular has discarded the server-rendered DOM that
-   * was not claimed.
+   * Returns `null` when there is no server-rendered DOM to keep alive.
    */
   hold(): VoidFunction | null;
 
@@ -31,22 +29,32 @@ export interface RxHydrationBoundary {
 }
 
 /**
- * Has to be called while the directive is created. Returns `null` in the
- * browser when the view behind `anchor` has no server-rendered DOM to claim.
+ * Has to be called while the directive is created: it injects the element the
+ * directive sits on.
  *
  * @internal
  */
-export type RxChunkedHydration = (anchor: Node) => RxHydrationBoundary | null;
+export type RxChunkedHydration = () => RxHydrationBoundary;
 
 /**
- * The seam the template directives use to take part in hydration. It is
- * `null` unless `provideChunkedHydration()` is used, which keeps everything
+ * For a template that has nothing to do with hydration.
+ *
+ * @internal
+ */
+export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
+  hold: () => null,
+  holdWhileRendering: (render) => render,
+};
+
+/**
+ * The seam the template directives use to take part in hydration. It does
+ * nothing unless `provideChunkedHydration()` is used, which keeps everything
  * behind it out of the bundle of an application that does not hydrate.
  *
  * @internal
  */
 export const INTERNAL_RX_CHUNKED_HYDRATION_TOKEN =
-  new InjectionToken<RxChunkedHydration | null>('rx-chunked-hydration', {
+  new InjectionToken<RxChunkedHydration>('rx-chunked-hydration', {
     providedIn: 'root',
-    factory: () => null,
+    factory: () => () => INTERNAL_RX_NO_HYDRATION,
   });

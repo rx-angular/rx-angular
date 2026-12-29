@@ -86,9 +86,7 @@ export class RxIf<T = unknown>
   private viewContainerRef = inject(ViewContainerRef);
 
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
-    this.viewContainerRef.element.nativeElement,
-  );
+  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
   /** @internal */
   private injector = inject(Injector);
   /** @internal */
@@ -528,12 +526,12 @@ export class RxIf<T = unknown>
     const render = (values$: Observable<RxNotification<T>>) =>
       this.templateManager.render(values$);
     this.subscription.add(
-      (this.hydration?.holdWhileRendering(render) ?? render)(
-        this.templateNotifier.values$,
-      ).subscribe((n) => {
-        this.rendered$.next(n);
-        this._renderObserver?.next(n);
-      }),
+      this.hydration
+        .holdWhileRendering(render)(this.templateNotifier.values$)
+        .subscribe((n) => {
+          this.rendered$.next(n);
+          this._renderObserver?.next(n);
+        }),
     );
   }
 

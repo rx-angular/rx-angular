@@ -10,6 +10,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  INTERNAL_RX_NO_HYDRATION,
   PLATFORM,
 } from '@rx-angular/cdk/ssr';
 import {
@@ -255,7 +256,9 @@ describe('provideChunkedHydration', () => {
     beforeEach(() => setup({ provided: false }));
 
     it('leaves the directives without hydration support', () => {
-      expect(TestBed.inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)).toBeNull();
+      expect(TestBed.inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)()).toBe(
+        INTERNAL_RX_NO_HYDRATION,
+      );
     });
 
     it('does not hold the application unstable', async () => {

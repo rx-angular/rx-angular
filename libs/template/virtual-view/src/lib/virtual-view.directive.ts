@@ -104,11 +104,7 @@ export class RxVirtualView
   readonly #injector = inject(INJECTOR);
   readonly #renderer = inject(Renderer2);
   readonly #errorHandler = inject(ErrorHandler);
-  // Set when the host was rendered on the server and its content can be
-  // claimed. `null` without `provideChunkedHydration()`.
-  readonly #hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
-    this.#elementRef.nativeElement,
-  );
+  readonly #hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)
@@ -343,7 +339,7 @@ export class RxVirtualView
     }
     // The server rendered the content. While it can still be claimed, that
     // comes first: a placeholder in its place would make Angular discard it.
-    const releaseHydration = this.#enabled() ? this.#hydration?.hold() : null;
+    const releaseHydration = this.#enabled() ? this.#hydration.hold() : null;
 
     if (releaseHydration) {
       this.#hydrateContent(releaseHydration);

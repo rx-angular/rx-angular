@@ -5,7 +5,10 @@ import {
   provideRxRenderStrategies,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
+import {
+  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  INTERNAL_RX_NO_HYDRATION,
+} from '@rx-angular/cdk/ssr';
 import { provideExperimentalRxForReconciliation } from '@rx-angular/template/for';
 import { provideChunkedHydration } from '@rx-angular/template/hydrate';
 import { provideVirtualViewConfig } from '@rx-angular/template/virtual-view';
@@ -63,7 +66,7 @@ export const chunkedRoutes: Routes = [
                 ? inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN, {
                     skipSelf: true,
                   })
-                : null,
+                : () => INTERNAL_RX_NO_HYDRATION,
           },
         ],
       },

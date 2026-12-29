@@ -91,9 +91,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   private viewContainerRef = inject(ViewContainerRef);
 
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)?.(
-    this.viewContainerRef.element.nativeElement,
-  );
+  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
@@ -490,9 +488,9 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
         patchZone: this.patchZone ? this.ngZone : undefined,
       });
     this._subscription.add(
-      (this.hydration?.holdWhileRendering(render) ?? render)(
-        this.values$,
-      ).subscribe((values) => this._renderCallback?.next(values)),
+      this.hydration
+        .holdWhileRendering(render)(this.values$)
+        .subscribe((values) => this._renderCallback?.next(values)),
     );
   }
 
