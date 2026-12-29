@@ -33,12 +33,6 @@ import { RouterLink } from '@angular/router';
           <code>mixed</code> the block.
         </dd>
 
-        <dt><a routerLink="/chunked/unheld">Unheld (control)</a></dt>
-        <dd>
-          Views created late without holding stability. Angular deletes the
-          server-rendered rails and they are rendered again.
-        </dd>
-
         <dt><a routerLink="/chunked/rx-for">rxFor</a></dt>
         <dd>
           The rails are a <code>*rxFor</code> list. With

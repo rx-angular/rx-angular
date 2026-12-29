@@ -34,11 +34,6 @@ import { RailComponent } from '../rail.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (directive()) {
-      @case ('none') {
-        @for (rail of rails(); track rail.id) {
-          <app-rail [rail]="rail" />
-        }
-      }
       @case ('rxLet') {
         <ng-container *rxLet="rails; let list; strategy: strategy()">
           @for (rail of list; track rail.id) {
@@ -77,7 +72,7 @@ import { RailComponent } from '../rail.component';
     }
   `,
 })
-export class DeferredRailsComponent {
+class DeferredRailsComponent {
   readonly rails = input.required<Rail[]>();
   readonly directive = input.required<string>();
   readonly strategy = input.required<RxStrategyNames<string>>();

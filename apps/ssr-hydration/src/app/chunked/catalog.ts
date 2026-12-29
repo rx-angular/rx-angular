@@ -28,7 +28,7 @@ const TOPICS = ['Living room', 'Kitchen', 'Office', 'Bedroom', 'Garden'];
  * Builds the same catalog on the server and in the browser, so the client
  * renders exactly what the server sent.
  */
-export function createCatalog(rails: number, productsPerRail: number): Rail[] {
+function createCatalog(rails: number, productsPerRail: number): Rail[] {
   return Array.from({ length: rails }, (_, r) => ({
     id: `rail-${r}`,
     title: `${TOPICS[r % TOPICS.length]} picks ${r + 1}`,

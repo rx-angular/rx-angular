@@ -26,7 +26,6 @@ import { HydrationProbe } from './hydration-probe';
         <a routerLink="/chunked/baseline" routerLinkActive="active">Baseline</a>
         <a routerLink="/chunked/defer" routerLinkActive="active">Defer</a>
         <a routerLink="/chunked/in-defer" routerLinkActive="active">In defer</a>
-        <a routerLink="/chunked/unheld" routerLinkActive="active">Unheld</a>
         <a routerLink="/chunked/rx-for" routerLinkActive="active">rxFor</a>
         <a routerLink="/chunked/rx-let" routerLinkActive="active">rxLet</a>
         <a routerLink="/chunked/rx-if" routerLinkActive="active">rxIf</a>

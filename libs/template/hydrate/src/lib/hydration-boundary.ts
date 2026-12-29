@@ -1,5 +1,5 @@
 import { type RxHydrationBoundary } from '@rx-angular/cdk/ssr';
-import { defer } from 'rxjs';
+import { pipe } from 'rxjs';
 import { finalize, tap } from 'rxjs/operators';
 
 /** @internal */
@@ -8,17 +8,16 @@ export function createBoundary(
 ): RxHydrationBoundary {
   return {
     hold,
-    holdWhile: (render) => (values$) =>
-      defer(() => {
-        let release: VoidFunction | null = null;
-        const start = () => {
-          release ??= hold();
-        };
-        const end = () => {
-          release?.();
-          release = null;
-        };
-        return values$.pipe(tap(start), render, tap(end), finalize(end));
-      }),
+    holdWhile: (render) => {
+      let release: VoidFunction | null = null;
+      const start = () => {
+        release ??= hold();
+      };
+      const end = () => {
+        release?.();
+        release = null;
+      };
+      return pipe(tap(start), render, tap(end), finalize(end));
+    },
   };
 }

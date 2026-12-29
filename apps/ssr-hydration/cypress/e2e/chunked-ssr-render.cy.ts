@@ -5,15 +5,25 @@
  * catalog, whatever it does with it in the browser: hydration has something to
  * claim only if the server rendered it.
  */
-import {
-  CATALOG_PAGES,
-  LARGE_QUERY,
-  LARGE_RAILS,
-  PRODUCTS,
-  QUERY,
-  RAILS,
-  SCHEDULED_PAGES,
-} from '../support/chunked';
+import { PRODUCTS, QUERY, RAILS } from '../support/chunked';
+
+/** The pages whose rails are rendered on the scheduler. */
+const SCHEDULED_PAGES = [
+  '/chunked/rx-for',
+  '/chunked/rx-for-experimental',
+  '/chunked/rx-let',
+  '/chunked/rx-if',
+  '/chunked/signals',
+  '/chunked/virtual-view',
+  '/chunked/unprovided',
+];
+
+const CATALOG_PAGES = [
+  '/chunked/baseline',
+  '/chunked/defer',
+  '/chunked/in-defer',
+  ...SCHEDULED_PAGES,
+];
 
 const serverDocument = (path: string, query = QUERY) =>
   cy
@@ -36,14 +46,12 @@ describe('chunked hydration - server-rendered output', () => {
     });
   }
 
-  // The directives render on the scheduler, on the server as well. With
-  // `provideServerChunkedHydration()` the server waits until the queue is empty.
+  // Takes the scheduler more than one task to render. A server that does not
+  // wait for the queue sends a part of it.
   for (const path of SCHEDULED_PAGES) {
     it(`waits for every scheduled view of ${path} on the server`, () => {
-      serverDocument(path, LARGE_QUERY).then((doc) => {
-        expect(doc.querySelectorAll('app-rail').length, 'rails').to.equal(
-          LARGE_RAILS,
-        );
+      serverDocument(path, 'rails=80&products=30').then((doc) => {
+        expect(doc.querySelectorAll('app-rail').length, 'rails').to.equal(80);
       });
     });
   }

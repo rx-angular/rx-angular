@@ -89,7 +89,6 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   private injector = inject(Injector);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
-
   /** @internal */
   private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
   /** @internal */
@@ -471,25 +470,27 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
 
   /** @internal */
   ngOnInit() {
-    const render = (values$: Observable<U>) =>
-      this.reconciler({
-        values$,
-        strategy$: this.strategy$,
-        viewContainerRef: this.viewContainerRef,
-        template: this.template,
-        strategyProvider: this.strategyProvider,
-        errorHandler: this.errorHandler,
-        cdRef: this.cdRef,
-        trackBy: this._trackBy,
-        trackByIsIndexIndependent: this._trackByIsIndexIndependent,
-        createViewContext: this.createViewContext.bind(this),
-        updateViewContext: this.updateViewContext.bind(this),
-        parent: !!this.renderParent,
-        patchZone: this.patchZone ? this.ngZone : undefined,
-      });
     this._subscription.add(
       this.values$
-        .pipe(this.hydration.holdWhile(render))
+        .pipe(
+          this.hydration.holdWhile((values$) =>
+            this.reconciler({
+              values$,
+              strategy$: this.strategy$,
+              viewContainerRef: this.viewContainerRef,
+              template: this.template,
+              strategyProvider: this.strategyProvider,
+              errorHandler: this.errorHandler,
+              cdRef: this.cdRef,
+              trackBy: this._trackBy,
+              trackByIsIndexIndependent: this._trackByIsIndexIndependent,
+              createViewContext: this.createViewContext.bind(this),
+              updateViewContext: this.updateViewContext.bind(this),
+              parent: !!this.renderParent,
+              patchZone: this.patchZone ? this.ngZone : undefined,
+            }),
+          ),
+        )
         .subscribe((values) => this._renderCallback?.next(values)),
     );
   }

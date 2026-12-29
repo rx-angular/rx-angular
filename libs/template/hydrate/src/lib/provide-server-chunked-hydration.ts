@@ -4,10 +4,7 @@ import {
   makeEnvironmentProviders,
   PendingTasks,
 } from '@angular/core';
-import {
-  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
-  type RxChunkedHydration,
-} from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { createBoundary } from './hydration-boundary';
 
 /**
@@ -54,7 +51,7 @@ export function provideServerChunkedHydration(): EnvironmentProviders {
   ]);
 }
 
-function serverChunkedHydration(): RxChunkedHydration {
+function serverChunkedHydration() {
   const pendingTasks = inject(PendingTasks);
   const boundary = createBoundary(() => pendingTasks.add());
 

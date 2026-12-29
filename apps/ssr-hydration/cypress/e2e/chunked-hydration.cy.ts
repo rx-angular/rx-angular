@@ -6,13 +6,7 @@
  * created on the scheduler. `/chunked/unprovided` is the same page as `/chunked/rx-let` in an
  * application without the provider.
  */
-import {
-  DEFAULT_RAILS,
-  expectHydrated,
-  load,
-  QUERY,
-  RAILS,
-} from '../support/chunked';
+import { expectHydrated, load, QUERY, RAILS } from '../support/chunked';
 
 describe('chunked hydration - provideChunkedHydration', () => {
   it('hydrates a page without the directives in the first pass', () => {
@@ -41,16 +35,6 @@ describe('chunked hydration - provideChunkedHydration', () => {
       expect(reading.keptRails).to.equal(0);
       if (reading.viewsRemoved !== null) {
         expect(reading.viewsRemoved).to.be.greaterThan(0);
-      }
-    });
-  });
-
-  it('needs the pending task: a view created late without it is rendered again', () => {
-    load('/chunked/unheld').should((reading) => {
-      expect(reading.rails).to.equal(RAILS);
-      expect(reading.keptRails).to.equal(0);
-      if (reading.viewsRemoved !== null) {
-        expect(reading.viewsRemoved).to.equal(RAILS);
       }
     });
   });
@@ -104,7 +88,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
       cy.appStable();
       cy.get('.shell__nav a[href="/chunked/rx-for"]').click();
 
-      cy.get('app-rail[data-live]').should('have.length', DEFAULT_RAILS);
+      cy.get('app-rail[data-live]').should('have.length', 30);
     });
   });
 

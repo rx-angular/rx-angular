@@ -19,7 +19,6 @@ import { coerceAllFactory } from '@rx-angular/cdk/coercing';
 import { toObservableMicrotaskInternal } from '@rx-angular/cdk/internals/core';
 import {
   createTemplateNotifier,
-  RxNotification,
   RxNotificationKind,
 } from '@rx-angular/cdk/notifications';
 import {
@@ -84,7 +83,6 @@ export class RxIf<T = unknown>
   private ngZone = inject(NgZone);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
-
   /** @internal */
   private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
   /** @internal */
@@ -523,11 +521,13 @@ export class RxIf<T = unknown>
         .pipe(filter((v) => !!v))
         .subscribe((t) => this.triggerHandler.next(t)),
     );
-    const render = (values$: Observable<RxNotification<T>>) =>
-      this.templateManager.render(values$);
     this.subscription.add(
       this.templateNotifier.values$
-        .pipe(this.hydration.holdWhile(render))
+        .pipe(
+          this.hydration.holdWhile((values$) =>
+            this.templateManager.render(values$),
+          ),
+        )
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);

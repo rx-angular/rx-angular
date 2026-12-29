@@ -15,7 +15,6 @@ import { RxForPageComponent } from './pages/rx-for';
 import { RxIfPageComponent } from './pages/rx-if';
 import { RxLetPageComponent } from './pages/rx-let';
 import { SignalsPageComponent } from './pages/signals';
-import { UnheldPageComponent } from './pages/unheld';
 import { VirtualViewPageComponent } from './pages/virtual-view';
 import { UNPROVIDED_HYDRATION } from './unprovided-hydration';
 
@@ -35,7 +34,6 @@ export const chunkedRoutes: Routes = [
       { path: 'baseline', component: BaselinePageComponent },
       { path: 'defer', component: DeferPageComponent },
       { path: 'in-defer', component: InDeferPageComponent },
-      { path: 'unheld', component: UnheldPageComponent },
       { path: 'rx-for', component: RxForPageComponent },
       {
         path: 'rx-for-experimental',

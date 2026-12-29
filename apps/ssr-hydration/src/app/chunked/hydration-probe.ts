@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { ApplicationRef, inject, Injectable, PLATFORM_ID } from '@angular/core';
 
-export interface ProbeReading {
+interface ProbeReading {
   /** Every task over 50 ms the browser reported since navigation. */
   longTasks: { start: number; duration: number }[];
   /** When the application was stable for the first time. */
@@ -56,7 +56,6 @@ export class HydrationProbe {
 
     this.appRef.whenStable().then(() => {
       this.reading.stableAt = performance.now();
-      performance.mark('ssr-hydration:stable');
       this.draw();
     });
 

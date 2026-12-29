@@ -1,16 +1,17 @@
 import {
+  ApplicationRef,
   ElementRef,
   EnvironmentProviders,
   inject,
   makeEnvironmentProviders,
+  PendingTasks,
 } from '@angular/core';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
   INTERNAL_RX_NO_HYDRATION,
-  type RxChunkedHydration,
+  PLATFORM,
 } from '@rx-angular/cdk/ssr';
 import { createBoundary } from './hydration-boundary';
-import { RxHydrationWindow } from './hydration-window';
 
 /**
  * @description
@@ -60,12 +61,29 @@ export function provideChunkedHydration(): EnvironmentProviders {
   ]);
 }
 
-function chunkedHydration(): RxChunkedHydration {
-  const hydrationWindow = inject(RxHydrationWindow);
-  const boundary = createBoundary(() => hydrationWindow.hold());
+function chunkedHydration() {
+  const { isServerRendered } = inject(PLATFORM);
+  const appRef = inject(ApplicationRef);
+  const pendingTasks = inject(PendingTasks);
+  // Angular deletes unclaimed server DOM when the application is stable, and
+  // again after each `@defer (hydrate …)` block that hydrates later.
+  let claimable = false;
+  const boundary = createBoundary(() =>
+    claimable ? pendingTasks.add() : null,
+  );
 
-  return () =>
-    hydrationWindow.canClaim(inject<ElementRef<Node>>(ElementRef).nativeElement)
-      ? boundary
-      : INTERNAL_RX_NO_HYDRATION;
+  return () => {
+    const anchor: Node = inject(ElementRef).nativeElement;
+    // A view that hydrates is in the document already. A view the client
+    // creates is built detached and inserted afterwards.
+    if (!isServerRendered || !anchor.isConnected) {
+      return INTERNAL_RX_NO_HYDRATION;
+    }
+    if (!claimable) {
+      claimable = true;
+      // The directives of this change detection pass take their task first.
+      queueMicrotask(() => appRef.whenStable().then(() => (claimable = false)));
+    }
+    return boundary;
+  };
 }

@@ -84,17 +84,13 @@ export async function startChrome() {
 
   let nextId = 0;
   const pending = new Map();
-  const listeners = new Set();
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
-    if (message.id !== undefined) {
-      const { done, fail } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) fail(new Error(message.error.message));
-      else done(message.result);
-    } else {
-      for (const listener of listeners) listener(message);
-    }
+    if (message.id === undefined) return;
+    const { done, fail } = pending.get(message.id);
+    pending.delete(message.id);
+    if (message.error) fail(new Error(message.error.message));
+    else done(message.result);
   });
   const send = (method, params = {}, sessionId) =>
     new Promise((done, fail) => {
@@ -117,15 +113,6 @@ export async function startChrome() {
       });
       const page = {
         send: (method, params) => send(method, params, sessionId),
-        on(method, handler) {
-          const listener = (message) => {
-            if (message.sessionId === sessionId && message.method === method) {
-              handler(message.params);
-            }
-          };
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
         async evaluate(expression) {
           const { result, exceptionDetails } = await page.send(
             'Runtime.evaluate',
@@ -153,8 +140,6 @@ export async function startChrome() {
           await send('Target.disposeBrowserContext', { browserContextId });
         },
       };
-      await page.send('Page.enable');
-      await page.send('Runtime.enable');
       return page;
     },
     async stop() {
@@ -169,7 +154,8 @@ export async function startChrome() {
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** `--name value` and `--flag` arguments as an object. */
-export function parseArgs(argv = process.argv.slice(2)) {
+export function parseArgs() {
+  const argv = process.argv.slice(2);
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     if (!argv[i].startsWith('--')) continue;

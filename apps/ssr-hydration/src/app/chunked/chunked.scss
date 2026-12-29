@@ -7,9 +7,6 @@ body:has(app-chunked) {
   --muted: light-dark(#5c6570, #9aa3ae);
   --accent: light-dark(#2f6fed, #7aa5ff);
   --live: light-dark(#1f9d55, #4cc38a);
-}
-
-body:has(app-chunked) {
   font-family:
     system-ui,
     -apple-system,

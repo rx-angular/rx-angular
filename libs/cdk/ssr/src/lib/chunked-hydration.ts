@@ -18,23 +18,13 @@ export interface RxHydrationBoundary {
    * Keeps the application unstable from a value entering `render` until it
    * reports back or is torn down. Values that supersede each other in between
    * share one task: a gap would let Angular delete the server-rendered DOM.
+   *
+   * The returned operator is for a single subscription.
    */
   holdWhile<T, R>(render: OperatorFunction<T, R>): OperatorFunction<T, R>;
 }
 
-/**
- * Has to be called while the directive is created: it injects the element the
- * directive sits on.
- *
- * @internal
- */
-export type RxChunkedHydration = () => RxHydrationBoundary;
-
-/**
- * For a template that has nothing to do with hydration.
- *
- * @internal
- */
+/** @internal */
 export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
   hold: () => null,
   holdWhile: (render) => render,
@@ -45,10 +35,14 @@ export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
  * default. The config of the application and the config of the server each
  * provide their own from `@rx-angular/template/hydrate`.
  *
+ * Has to be called while the directive is created: it injects the element the
+ * directive sits on.
+ *
  * @internal
  */
-export const INTERNAL_RX_CHUNKED_HYDRATION_TOKEN =
-  new InjectionToken<RxChunkedHydration>('rx-chunked-hydration', {
-    providedIn: 'root',
-    factory: () => () => INTERNAL_RX_NO_HYDRATION,
-  });
+export const INTERNAL_RX_CHUNKED_HYDRATION_TOKEN = new InjectionToken<
+  () => RxHydrationBoundary
+>('rx-chunked-hydration', {
+  providedIn: 'root',
+  factory: () => () => INTERNAL_RX_NO_HYDRATION,
+});
