@@ -94,37 +94,37 @@ reports the median over the runs. Options: `--runs`, `--cpu`, `--rails`,
 ### Results
 
 80 rails of 30 products (2400 cards), 6x CPU throttling, median of 15 runs,
-Chrome 158 on an Apple M4 Max.
+Chrome 159 on an Apple M4 Max.
 
 Zoneless:
 
 | Variant          | Long tasks | Longest task | Blocking time | Stable after |
 | ---------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline         | 2          | 304 ms       | 331 ms        | 1359 ms      |
-| rxFor normal     | 2          | 128 ms       | 105 ms        | 1473 ms      |
-| rxFor idle       | 2          | 130 ms       | 108 ms        | 1476 ms      |
-| rxIf normal      | 2          | 127 ms       | 144 ms        | 1529 ms      |
-| rxLet with rxFor | 2          | 129 ms       | 103 ms        | 1478 ms      |
+| baseline         | 2          | 352 ms       | 367 ms        | 1405 ms      |
+| rxFor normal     | 2          | 114 ms       | 112 ms        | 1519 ms      |
+| rxFor idle       | 2          | 115 ms       | 112 ms        | 1521 ms      |
+| rxIf normal      | 2          | 123 ms       | 139 ms        | 1562 ms      |
+| rxLet with rxFor | 2          | 115 ms       | 107 ms        | 1558 ms      |
 
 With zone.js:
 
 | Variant          | Long tasks | Longest task | Blocking time | Stable after |
 | ---------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline         | 1          | 390 ms       | 340 ms        | 1410 ms      |
-| rxFor normal     | 1          | 147 ms       | 97 ms         | 1547 ms      |
-| rxFor idle       | 1          | 148 ms       | 98 ms         | 1560 ms      |
-| rxIf normal      | 1          | 174 ms       | 124 ms        | 1600 ms      |
-| rxLet with rxFor | 1          | 141 ms       | 91 ms         | 1544 ms      |
+| baseline         | 1          | 413 ms       | 363 ms        | 1476 ms      |
+| rxFor normal     | 1          | 150 ms       | 100 ms        | 1597 ms      |
+| rxFor idle       | 1          | 150 ms       | 100 ms        | 1609 ms      |
+| rxIf normal      | 1          | 177 ms       | 127 ms        | 1646 ms      |
+| rxLet with rxFor | 1          | 152 ms       | 102 ms        | 1619 ms      |
 
 How to read them:
 
-- The hydration of the rails is about 215 ms of work under this throttling. In
-  the baseline it is one task. Sliced, it is a row of tasks of about 10 ms,
-  none of them long enough to be reported.
+- In the baseline the rails hydrate as part of one long task. Sliced, no task
+  that hydrates rails is long enough to be reported, and the longest task is
+  about two thirds shorter.
 - The long tasks that remain are the same in every sliced variant: the
   application's script and bootstrap, and the first pass over the page that
   creates the directives. No rail is part of them.
-- Hydration ends about a tenth later when it is sliced. The browser gets the
+- Hydration ends about 8% later with `*rxFor` than in the baseline. The browser gets the
   main thread between the tasks.
 - The measurements run with `?marker=off`. With the green edge on
   (`--marker`), the browser repaints the page between the tasks and the sliced
