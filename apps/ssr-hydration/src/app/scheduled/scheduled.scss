@@ -61,20 +61,6 @@ body:has(app-scheduled) {
 .home {
   max-width: 640px;
   line-height: 1.5;
-
-  dt {
-    margin-top: 16px;
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 4px 0 0;
-    color: var(--muted);
-  }
-
-  a {
-    color: var(--accent);
-  }
 }
 
 app-rail {
@@ -91,18 +77,9 @@ app-rail {
   border-left-color: var(--live);
 }
 
-.virtual-rail {
-  display: block;
-}
-
 // As tall as a rail of one row, so swapping the two moves nothing.
 .virtual-rail__placeholder {
   min-height: 240px;
-}
-
-.page-title {
-  margin: 0 0 16px;
-  color: var(--muted);
 }
 
 app-rail .rail__title {

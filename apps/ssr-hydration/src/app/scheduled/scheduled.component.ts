@@ -26,14 +26,15 @@ import { HydrationProbe } from './hydration-probe';
         <a routerLink="/scheduled/baseline" routerLinkActive="active"
           >Baseline</a
         >
-        <a routerLink="/scheduled/defer" routerLinkActive="active">Defer</a>
         <a routerLink="/scheduled/in-defer" routerLinkActive="active"
           >In defer</a
         >
         <a routerLink="/scheduled/rx-for" routerLinkActive="active">rxFor</a>
+        <a routerLink="/scheduled/rx-for-experimental" routerLinkActive="active"
+          >rxFor (experimental)</a
+        >
         <a routerLink="/scheduled/rx-let" routerLinkActive="active">rxLet</a>
         <a routerLink="/scheduled/rx-if" routerLinkActive="active">rxIf</a>
-        <a routerLink="/scheduled/signals" routerLinkActive="active">Signals</a>
         <a routerLink="/scheduled/virtual-view" routerLinkActive="active"
           >Virtual view</a
         >

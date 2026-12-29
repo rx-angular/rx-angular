@@ -99,24 +99,6 @@ class DeferredRailsComponent {
           />
         }
       }
-      @case ('idle') {
-        @defer (hydrate on idle) {
-          <app-deferred-rails
-            [rails]="rails"
-            [directive]="directive"
-            [strategy]="strategy"
-          />
-        }
-      }
-      @case ('viewport') {
-        @defer (hydrate on viewport) {
-          <app-deferred-rails
-            [rails]="rails"
-            [directive]="directive"
-            [strategy]="strategy"
-          />
-        }
-      }
       @case ('interaction') {
         @defer (hydrate on interaction) {
           <app-deferred-rails

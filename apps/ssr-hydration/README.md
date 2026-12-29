@@ -19,17 +19,15 @@ the server and the browser share, has `provideScheduledHydration()`: the server
 waits for every rail the directives have queued before it sends the page, and
 the browser claims them.
 
-| Page                             | What it shows                                                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `/scheduled/rx-for`              | A `*rxFor` list. Every rail hydrates as a task. `?strategy=low` and so on changes how they are queued.                         |
-| `/scheduled/rx-for-experimental` | The same list with the experimental reconciler.                                                                                |
-| `/scheduled/rx-let`              | A `*rxFor` inside of a `*rxLet`.                                                                                               |
-| `/scheduled/rx-if`               | Every rail behind a `*rxIf` of its own.                                                                                        |
-| `/scheduled/signals`             | `*rxLet` and `*rxFor` with signals as their source.                                                                            |
-| `/scheduled/defer`               | A `*rxFor` with a `@defer (hydrate …)` block in every item.                                                                    |
-| `/scheduled/in-defer`            | The directives inside of a `@defer (hydrate …)` block. `?directive=` picks the directive, `?trigger=` when the block hydrates. |
-| `/scheduled/virtual-view`        | Every rail is a `rxVirtualView`: claimed first, virtualized once it is out of view.                                            |
-| `/scheduled/unprovided`          | The control: the `/scheduled/rx-let` page hydrated without the provider. It is rendered again.                                 |
+| Page                             | What it shows                                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/scheduled/rx-for`              | A `*rxFor` list. Every rail hydrates as a task. `?strategy=low` and so on changes how they are queued.                                                                          |
+| `/scheduled/rx-for-experimental` | The same list with the experimental reconciler.                                                                                                                                 |
+| `/scheduled/rx-let`              | A `*rxFor` inside of a `*rxLet`.                                                                                                                                                |
+| `/scheduled/rx-if`               | Every rail behind a `*rxIf` of its own.                                                                                                                                         |
+| `/scheduled/in-defer`            | The directives inside of a `@defer (hydrate …)` block. `?directive=` picks the directive, `?trigger=` when it hydrates (`immediate`, `late`, `interaction`, `mixed`, `direct`). |
+| `/scheduled/virtual-view`        | Every rail is a `rxVirtualView`: claimed first, virtualized once it is out of view.                                                                                             |
+| `/scheduled/unprovided`          | The control: the `/scheduled/rx-let` page hydrated without the provider. It is rendered again.                                                                                  |
 
 `?rails=30&products=20` sets the size of the catalog on any page. A rail gets a
 green edge once Angular owns it, and the panel in the corner shows the long
@@ -62,12 +60,12 @@ every server-rendered rail is still the same element afterwards, that Angular's
 dev-mode counters report no removed server view, that clicks made before
 hydration are replayed, and that the page without the provider does lose its DOM.
 
-| Spec                                                          | What it covers                                                                                                                    |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `scheduled-ssr-render.cy.ts`                                  | What the server sends for every page, before any script runs.                                                                     |
-| `scheduled-hydration.cy.ts`                                   | `provideScheduledHydration()` with every directive, strategies, `@defer`, event replay, clicks, navigation, and the control page. |
-| `scheduled-in-defer.cy.ts`                                    | The directives inside of `@defer (hydrate …)` blocks, before and after the application was stable.                                |
-| `ssr-render.cy.ts`, `hydration.cy.ts`, `late-hydration.cy.ts` | The pages at the top level.                                                                                                       |
+| Spec                                                          | What it covers                                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `scheduled-ssr-render.cy.ts`                                  | The server waits for every scheduled view before it sends the page.                                |
+| `scheduled-hydration.cy.ts`                                   | Every directive claims the server-rendered DOM, event replay, navigation, and the control page.    |
+| `scheduled-in-defer.cy.ts`                                    | The directives inside of `@defer (hydrate …)` blocks, before and after the application was stable. |
+| `ssr-render.cy.ts`, `hydration.cy.ts`, `late-hydration.cy.ts` | The pages at the top level.                                                                        |
 
 A production build has no `ngDevMode` counters. There the specs rely on the
 rails being the elements the server sent, which they check in every build.
