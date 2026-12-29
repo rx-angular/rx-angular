@@ -10,7 +10,7 @@ tags: [template, guides]
 
 :::info Developer preview
 
-`provideChunkedHydration()` is under developer preview. It won't follow semver.
+`provideScheduledHydration()` is under developer preview. It won't follow semver.
 
 :::
 
@@ -21,7 +21,7 @@ it ends. Sliced, each view hydrates as a task of its own on the
 [concurrent scheduler](/docs/concepts/concurrent-scheduling), which
 yields to the browser in between.
 
-`provideChunkedHydration()` makes `*rxLet`, `*rxIf`, `*rxFor` and
+`provideScheduledHydration()` makes `*rxLet`, `*rxIf`, `*rxFor` and
 `rxVirtualView` hydrate what the server rendered, each view as a task.
 
 The page looks the same throughout. The server-rendered DOM of a view stays
@@ -32,7 +32,7 @@ rendering it again.
 
 ### 1. Enable hydration
 
-Add `provideChunkedHydration()` next to Angular's own hydration, in the config
+Add `provideScheduledHydration()` next to Angular's own hydration, in the config
 the server and the browser share. The server needs it to render every view the
 directives have queued before it sends the page, the browser to claim them.
 
@@ -40,10 +40,10 @@ directives have queued before it sends the page, the browser to claim them.
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/template/hydrate';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideClientHydration(withEventReplay()), provideChunkedHydration()],
+  providers: [provideClientHydration(withEventReplay()), provideScheduledHydration()],
 };
 ```
 
@@ -141,11 +141,11 @@ Load the page with a full page load in a development build and check two things.
 
 ## Demo
 
-<DemoLinks ids={['chunked-hydration']} />
+<DemoLinks ids={['scheduled-hydration']} />
 
 ## See also
 
-- Reference: [`provideChunkedHydration`](../reference/provide-chunked-hydration.md)
+- Reference: [`provideScheduledHydration`](../reference/provide-scheduled-hydration.md)
 - How-to: [How to tune rendering with strategies](./tune-rendering-with-strategies.md)
-- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

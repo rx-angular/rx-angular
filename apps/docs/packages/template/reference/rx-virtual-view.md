@@ -187,7 +187,7 @@ created, as part of the change detection pass that creates it. Two options
 change how the views hydrate and when they start to virtualize, see
 [How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md):
 
-- With [`provideChunkedHydration`](./provide-chunked-hydration.md), a view
+- With [`provideScheduledHydration`](./provide-scheduled-hydration.md), a view
   claims the server-rendered content as a task of its own on its
   `contentStrategy`, and virtualizes afterwards. A zoneless server also waits
   for the content of every view before it sends the page.
@@ -209,6 +209,6 @@ More demos:
 
 - How-to: [Render off-screen content lazily with RxVirtualView](../how-to/render-off-screen-content-lazily.md)
 - How-to: [Use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
-- Reference: [`provideChunkedHydration`](./provide-chunked-hydration.md)
-- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Reference: [`provideScheduledHydration`](./provide-scheduled-hydration.md)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

@@ -209,7 +209,7 @@ More demos:
 <Since version="22.1" />
 
 On a server-rendered page, every item claims the DOM the server rendered, as a task of its own on the directive's strategy, only with
-[`provideChunkedHydration`](./provide-chunked-hydration.md) in the app config.
+[`provideScheduledHydration`](./provide-scheduled-hydration.md) in the app config.
 Without it the directive renders again what the server already rendered.
 
 A list is then hydrated item by item, and the scheduler yields to the browser
@@ -222,4 +222,4 @@ in between. This holds for the default and for the experimental reconciler.
 - How-to: [Tune rendering with strategies](../how-to/tune-rendering-with-strategies.md)
 - How-to: [Test scheduled rendering](../how-to/test-scheduled-rendering.md)
 - How-to: [Slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
-- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)

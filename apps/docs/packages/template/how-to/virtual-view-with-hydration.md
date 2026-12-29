@@ -17,19 +17,19 @@ virtual behavior applies only after the app is interactive.
 
 There are two ways to get there. Use one of them.
 
-## With `provideChunkedHydration()`
+## With `provideScheduledHydration()`
 
-Add [`provideChunkedHydration`](../reference/provide-chunked-hydration.md) to
+Add [`provideScheduledHydration`](../reference/provide-scheduled-hydration.md) to
 the config the server and the browser share and leave `enabled` alone:
 
 ```typescript
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideClientHydration } from '@angular/platform-browser';
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/template/hydrate';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideClientHydration(), provideChunkedHydration()],
+  providers: [provideClientHydration(), provideScheduledHydration()],
 };
 ```
 
@@ -163,7 +163,7 @@ The whole example app:
 
 - How-to: [Render off-screen content lazily with RxVirtualView](./render-off-screen-content-lazily.md)
 - Reference: [`RxVirtualView`](../reference/rx-virtual-view.md)
-- Reference: [`provideChunkedHydration`](../reference/provide-chunked-hydration.md)
+- Reference: [`provideScheduledHydration`](../reference/provide-scheduled-hydration.md)
 - How-to: [How to slice hydration into tasks](./slice-hydration-into-tasks.md)
-- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

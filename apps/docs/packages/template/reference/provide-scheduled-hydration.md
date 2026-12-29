@@ -1,12 +1,12 @@
 ---
-title: 'provideChunkedHydration'
+title: 'provideScheduledHydration'
 package: template
-sidebar_label: 'provideChunkedHydration'
+sidebar_label: 'provideScheduledHydration'
 sidebar_position: 9
 tags: [template, api-reference]
 ---
 
-# provideChunkedHydration
+# provideScheduledHydration
 
 <Since version="22.1" />
 
@@ -16,7 +16,7 @@ This feature is under developer preview. It won't follow semver.
 
 :::
 
-`provideChunkedHydration()` lets the template directives hydrate what the
+`provideScheduledHydration()` lets the template directives hydrate what the
 server rendered. Each view they create claims its server-rendered DOM as a task
 of its own on the render strategy of the directive.
 
@@ -27,20 +27,20 @@ Angular has deleted the server-rendered DOM that nobody claimed by then.
 On the server it makes the application wait for the views that are still
 queued, so the page is sent with all of them.
 
-> **Why this matters:** see [How chunked hydration works](/docs/concepts/how-chunked-hydration-works).
+> **Why this matters:** see [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works).
 >
 > **Task:** see [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md).
 
 ## Import
 
 ```typescript
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/template/hydrate';
 ```
 
 ## Signature
 
 ```typescript
-function provideChunkedHydration(): EnvironmentProviders;
+function provideScheduledHydration(): EnvironmentProviders;
 ```
 
 ## Minimal example
@@ -53,10 +53,10 @@ claim them.
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/template/hydrate';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideClientHydration(withEventReplay()), provideChunkedHydration()],
+  providers: [provideClientHydration(withEventReplay()), provideScheduledHydration()],
 };
 ```
 
@@ -74,7 +74,7 @@ route.
 | `RxPush`          | Nothing. The pipe has no view of its own to hydrate.                                                                          |
 
 The directives look the provider up through dependency injection. An
-application that does not call `provideChunkedHydration()` ships none of the
+application that does not call `provideScheduledHydration()` ships none of the
 code behind it, and the directives render as they always have.
 
 ## When a directive holds the application unstable
@@ -144,12 +144,12 @@ as a hydration mismatch and the directive renders again.
 
 ## Demo
 
-<DemoLinks ids={['chunked-hydration']} />
+<DemoLinks ids={['scheduled-hydration']} />
 
 ## See also
 
 - How-to: [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
 - How-to: [How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
 - Reference: [Concurrent strategies](/docs/packages/cdk/reference/concurrent-strategies)
-- Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

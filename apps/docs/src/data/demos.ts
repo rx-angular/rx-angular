@@ -269,10 +269,10 @@ export const demos = {
     'apps/ssr-hydration/src/app/vv-demo.ts',
     'Virtual views that stay disabled until the app is hydrated, so the server-rendered markup hydrates as it is, and then start rendering only what is in the viewport.',
   ),
-  'chunked-hydration': example(
-    'Chunked hydration example app',
-    'apps/ssr-hydration/src/app/chunked',
-    'A server-rendered catalog that hydrates one task at a time with `provideChunkedHydration()`, next to control pages without it. Run it with `nx serve ssr-hydration` and open a page under `/chunked` with a full page load.',
+  'scheduled-hydration': example(
+    'Scheduled hydration example app',
+    'apps/ssr-hydration/src/app/scheduled',
+    'A server-rendered catalog that hydrates one task at a time with `provideScheduledHydration()`, next to control pages without it. Run it with `nx serve ssr-hydration` and open a page under `/scheduled` with a full page load.',
   ),
 
   // @rx-angular/state
