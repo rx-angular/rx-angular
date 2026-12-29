@@ -11,10 +11,8 @@ import {
 import { RxStrategyProvider } from '@rx-angular/cdk/render-strategies';
 
 /**
- * The control for the demo: `*rxHydrate` without the pending task.
- *
- * It queues its view on the scheduler the same way, but nothing keeps the
- * application unstable in the meantime. Angular reports stability, deletes the
+ * The control for the demo: a view that is queued on the scheduler with
+ * nothing to keep the application unstable in the meantime. Angular reports stability, deletes the
  * server-rendered DOM that nobody claimed, and the view is rendered again from
  * scratch when its task runs.
  */

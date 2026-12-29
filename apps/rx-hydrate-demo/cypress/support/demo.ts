@@ -27,8 +27,6 @@ export const DEFAULT_RAILS = 30;
 /** Every page that renders the catalog. */
 export const CATALOG_PAGES = [
   '/baseline',
-  '/sliced',
-  '/nested',
   '/defer',
   '/unheld',
   '/rx-for',
@@ -44,19 +42,14 @@ export const CATALOG_PAGES = [
  * What a page that hydrated completely reads as. `viewsRemoved` is `null` in
  * a production build, where Angular does not count.
  */
-export function expectHydrated(
-  reading: {
-    rails: number;
-    keptRails: number;
-    viewsRemoved: number | null;
-    boundaries: number;
-  },
-  boundaries = 0,
-): void {
+export function expectHydrated(reading: {
+  rails: number;
+  keptRails: number;
+  viewsRemoved: number | null;
+}): void {
   expect(reading.rails, 'rails').to.equal(RAILS);
   expect(reading.keptRails, 'rails kept from the server').to.equal(RAILS);
   expect(reading.viewsRemoved ?? 0, 'server views removed').to.equal(0);
-  expect(reading.boundaries, 'boundaries').to.equal(boundaries);
 }
 
 /** Loads a page, waits for every rail to be live, and reads the outcome. */

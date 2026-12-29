@@ -1,5 +1,5 @@
 // Measures how long the main thread is blocked while the demo hydrates: in one
-// task, in `*rxHydrate` boundaries, and with `provideChunkedHydration()`.
+// task, and with `provideChunkedHydration()`.
 //
 //   nx build rx-hydrate-demo
 //   node apps/rx-hydrate-demo/tools/measure.mjs
@@ -23,16 +23,6 @@ const query =
 
 const variants = [
   { name: 'baseline', path: `/baseline?${query}` },
-  { name: 'rxHydrate immediate', path: `/sliced?${query}&strategy=immediate` },
-  {
-    name: 'rxHydrate userBlocking',
-    path: `/sliced?${query}&strategy=userBlocking`,
-  },
-  { name: 'rxHydrate normal', path: `/sliced?${query}&strategy=normal` },
-  { name: 'rxHydrate low', path: `/sliced?${query}&strategy=low` },
-  { name: 'rxHydrate idle', path: `/sliced?${query}&strategy=idle` },
-  { name: 'rxHydrate nested', path: `/nested?${query}&strategy=normal` },
-  // The directives, with `provideChunkedHydration()`.
   { name: 'rxFor normal', path: `/rx-for?${query}&strategy=normal` },
   { name: 'rxFor idle', path: `/rx-for?${query}&strategy=idle` },
   { name: 'rxIf normal', path: `/rx-if?${query}&strategy=normal` },
@@ -42,13 +32,12 @@ const variants = [
 ];
 
 const READ = `(() => {
-  const { longTasks, boundaries, stableAt } = window.__rxHydrateProbe;
+  const { longTasks, stableAt } = window.__rxHydrateProbe;
   return {
     longTasks: longTasks.length,
     longestTask: Math.max(0, ...longTasks.map((task) => task.duration)),
     blockingTime: longTasks.reduce((sum, task) => sum + Math.max(0, task.duration - 50), 0),
     stableAt,
-    boundaries: boundaries.length,
     rails: document.querySelectorAll('app-rail[data-live]').length,
   };
 })()`;
@@ -126,7 +115,6 @@ const results = variants.map(({ name }) => {
     'longest task (ms)': Math.round(of('longestTask')),
     'blocking time (ms)': Math.round(of('blockingTime')),
     'stable after (ms)': Math.round(of('stableAt')),
-    boundaries: of('boundaries'),
   };
 });
 

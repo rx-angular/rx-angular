@@ -21,7 +21,7 @@ const serverDocument = (path: string, query = QUERY) =>
     .its('body')
     .then((html: string) => new DOMParser().parseFromString(html, 'text/html'));
 
-describe('rxHydrate demo - server-rendered output', () => {
+describe('chunked hydration demo - server-rendered output', () => {
   for (const path of CATALOG_PAGES) {
     it(`renders the whole catalog of ${path} on the server`, () => {
       serverDocument(path).then((doc) => {
@@ -49,7 +49,7 @@ describe('rxHydrate demo - server-rendered output', () => {
   }
 
   it('annotates the page for hydration', () => {
-    serverDocument('/sliced').then((doc) => {
+    serverDocument('/rx-for').then((doc) => {
       // What `provideClientHydration()` leaves for the browser to claim.
       expect(doc.querySelector('app-root')?.hasAttribute('ngh')).to.equal(true);
       expect(doc.querySelectorAll('app-rail[ngh]').length).to.equal(RAILS);
@@ -60,7 +60,7 @@ describe('rxHydrate demo - server-rendered output', () => {
   });
 
   it('annotates the buttons for event replay', () => {
-    serverDocument('/sliced').then((doc) => {
+    serverDocument('/rx-for').then((doc) => {
       // `withEventReplay()` records clicks on these until the page is stable.
       expect(
         doc.querySelector('.shell__counter')?.getAttribute('jsaction'),

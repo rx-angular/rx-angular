@@ -6,20 +6,16 @@ import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrat
 import { BaselinePageComponent } from './pages/baseline';
 import { DeferPageComponent } from './pages/defer';
 import { HomePageComponent } from './pages/home';
-import { NestedPageComponent } from './pages/nested';
 import { RxForPageComponent } from './pages/rx-for';
 import { RxIfPageComponent } from './pages/rx-if';
 import { RxLetPageComponent } from './pages/rx-let';
 import { SignalsPageComponent } from './pages/signals';
-import { SlicedPageComponent } from './pages/sliced';
 import { UnheldPageComponent } from './pages/unheld';
 import { VirtualViewPageComponent } from './pages/virtual-view';
 
 export const routes: Routes = [
   { path: '', component: HomePageComponent },
   { path: 'baseline', component: BaselinePageComponent },
-  { path: 'sliced', component: SlicedPageComponent },
-  { path: 'nested', component: NestedPageComponent },
   { path: 'defer', component: DeferPageComponent },
   { path: 'unheld', component: UnheldPageComponent },
   { path: 'rx-for', component: RxForPageComponent },

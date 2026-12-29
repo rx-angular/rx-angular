@@ -12,11 +12,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           routerLink="/"
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: true }"
-          >rxHydrate demo</a
+          >Chunked hydration demo</a
         >
         <a routerLink="/baseline" routerLinkActive="active">Baseline</a>
-        <a routerLink="/sliced" routerLinkActive="active">Sliced</a>
-        <a routerLink="/nested" routerLinkActive="active">Nested</a>
         <a routerLink="/defer" routerLinkActive="active">Defer</a>
         <a routerLink="/unheld" routerLinkActive="active">Unheld</a>
         <a routerLink="/rx-for" routerLinkActive="active">rxFor</a>
@@ -26,7 +24,6 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         <a routerLink="/virtual-view" routerLinkActive="active">Virtual view</a>
         <a routerLink="/unprovided" routerLinkActive="active">Unprovided</a>
       </nav>
-      <!-- Lives outside of every boundary, to try event replay with. -->
       <button
         type="button"
         class="shell__counter"

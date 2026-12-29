@@ -26,8 +26,7 @@ The directives give you two things native control flow does not:
 
 On a server-rendered page the same scheduler can hydrate what the server sent.
 With `provideChunkedHydration()` the directives claim the server-rendered DOM
-one task at a time, and `*rxHydrate` does the same for any other part of a
-template. See [How to slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
+one task at a time. See [How to slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
 
 ## When to use it
 
@@ -52,16 +51,16 @@ itself; see the [official Angular versioning guide](https://angular.dev/referenc
 
 Each feature is a standalone directive or pipe imported from its own entry point:
 
-| Entry point                              | Export                                 | Purpose                                                        |
-| ---------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
-| `@rx-angular/template/let`               | `RxLet`                                | Bind an `Observable`/`Signal` with a reactive context.         |
-| `@rx-angular/template/for`               | `RxFor`                                | Concurrent, scheduled list rendering.                          |
-| `@rx-angular/template/if`                | `RxIf`                                 | Reactive suspense/error/complete conditional rendering.        |
-| `@rx-angular/template/push`              | `RxPush`                               | Reactive binding pipe with per-binding render scheduling.      |
-| `@rx-angular/template/unpatch`           | `RxUnpatch`                            | Opt DOM events out of Zone.js patching (legacy, Zone.js only). |
-| `@rx-angular/template/virtual-scrolling` | `RxVirtualFor`, viewport, strategies   | High-performance virtual scrolling.                            |
-| `@rx-angular/template/virtual-view`      | `RxVirtualView`                        | Viewport-based view virtualization (developer preview).        |
-| `@rx-angular/template/hydrate`           | `RxHydrate`, `provideChunkedHydration` | Hydration sliced into scheduled tasks (developer preview).     |
+| Entry point                              | Export                               | Purpose                                                        |
+| ---------------------------------------- | ------------------------------------ | -------------------------------------------------------------- |
+| `@rx-angular/template/let`               | `RxLet`                              | Bind an `Observable`/`Signal` with a reactive context.         |
+| `@rx-angular/template/for`               | `RxFor`                              | Concurrent, scheduled list rendering.                          |
+| `@rx-angular/template/if`                | `RxIf`                               | Reactive suspense/error/complete conditional rendering.        |
+| `@rx-angular/template/push`              | `RxPush`                             | Reactive binding pipe with per-binding render scheduling.      |
+| `@rx-angular/template/unpatch`           | `RxUnpatch`                          | Opt DOM events out of Zone.js patching (legacy, Zone.js only). |
+| `@rx-angular/template/virtual-scrolling` | `RxVirtualFor`, viewport, strategies | High-performance virtual scrolling.                            |
+| `@rx-angular/template/virtual-view`      | `RxVirtualView`                      | Viewport-based view virtualization (developer preview).        |
+| `@rx-angular/template/hydrate`           | `provideChunkedHydration`            | Hydration sliced into scheduled tasks (developer preview).     |
 
 Import the directives you need directly into a standalone component:
 
@@ -91,8 +90,7 @@ export class AnyComponent {}
   [slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
 - **Reference:** [`RxLet`](./reference/rx-let.md), [`RxFor`](./reference/rx-for.md),
   [`RxIf`](./reference/rx-if.md), [`RxVirtualFor`](./reference/rx-virtual-for.md),
-  [`RxHydrate`](./reference/rx-hydrate.md), and
-  [`provideChunkedHydration`](./reference/provide-chunked-hydration.md).
+  and [`provideChunkedHydration`](./reference/provide-chunked-hydration.md).
 - **Concept:** [Understanding change detection in Angular](/docs/concepts/change-detection).
   [The reactive context](/docs/concepts/reactive-context) and
   [concurrent scheduling](/docs/concepts/concurrent-scheduling) cover the two

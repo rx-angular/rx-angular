@@ -46,8 +46,8 @@ import { RxHydrationWindow } from './hydration-window';
  * };
  * ```
  *
- * @docsCategory RxHydrate
- * @docsPage RxHydrate
+ * @docsCategory provideChunkedHydration
+ * @docsPage provideChunkedHydration
  * @publicApi
  * @developerPreview
  */

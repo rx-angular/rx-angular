@@ -70,7 +70,6 @@ route.
 | `*rxLet`, `*rxIf` | The template claims its server-rendered DOM as one task.                                                                      |
 | `*rxFor`          | Every item claims its server-rendered DOM as a task of its own. Both reconcilers do.                                          |
 | `rxVirtualView`   | The content is claimed first, on the content strategy and without the placeholder before it. The view virtualizes afterwards. |
-| `*rxHydrate`      | Nothing. It hydrates in tasks with or without the provider.                                                                   |
 | `*rxVirtualFor`   | Nothing. It renders the items its viewport has room for, which the server cannot measure.                                     |
 | `RxPush`          | Nothing. The pipe has no view of its own to hydrate.                                                                          |
 
@@ -123,11 +122,14 @@ decides. A `suspense` template shown while the value is pending is a different
 template than the one the server rendered with the value, so Angular treats it
 as a hydration mismatch and the directive renders again.
 
+## Demo
+
+<DemoLinks ids={['chunked-hydration']} />
+
 ## See also
 
 - How-to: [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
 - How-to: [How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
-- Reference: [`RxHydrate`](./rx-hydrate.md)
 - Reference: [Concurrent strategies](/docs/packages/cdk/reference/concurrent-strategies)
 - Concept: [How chunked hydration works](/docs/concepts/how-chunked-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

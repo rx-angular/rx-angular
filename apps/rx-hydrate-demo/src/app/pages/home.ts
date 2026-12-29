@@ -16,21 +16,10 @@ import { RouterLink } from '@angular/router';
         <dt><a routerLink="/baseline">Baseline</a></dt>
         <dd>Plain Angular. The whole page hydrates in one task.</dd>
 
-        <dt><a routerLink="/sliced">Sliced</a></dt>
-        <dd>
-          Each rail is a <code>*rxHydrate</code> boundary. Add
-          <code>?strategy=low</code>, <code>idle</code>,
-          <code>userBlocking</code> or <code>immediate</code> to change how they
-          are queued.
-        </dd>
-
-        <dt><a routerLink="/nested">Nested</a></dt>
-        <dd>Groups of rails are boundaries, and so is each rail inside.</dd>
-
         <dt><a routerLink="/defer">Defer</a></dt>
         <dd>
-          Boundaries with a <code>&#64;defer (hydrate …)</code> block inside.
-          Both kinds of slicing on one page.
+          A <code>*rxFor</code> list with a
+          <code>&#64;defer (hydrate …)</code> block in every item.
         </dd>
 
         <dt><a routerLink="/unheld">Unheld (control)</a></dt>
@@ -43,7 +32,9 @@ import { RouterLink } from '@angular/router';
         <dd>
           The rails are a <code>*rxFor</code> list. With
           <code>provideChunkedHydration()</code> in the app config, every item
-          hydrates as a task. <code>?strategy=</code> works here as well.
+          hydrates as a task. Add <code>?strategy=low</code>, <code>idle</code>,
+          <code>userBlocking</code> or <code>immediate</code> to change how they
+          are queued.
           <a routerLink="/rx-for-experimental">The same list</a> with the
           experimental reconciler.
         </dd>

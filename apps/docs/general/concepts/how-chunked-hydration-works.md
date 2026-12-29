@@ -107,24 +107,16 @@ directive looks at its own anchor once, at creation, and knows.
 Once the application has been stable for the first time, the server-rendered
 DOM is gone and every later view renders the normal way.
 
-## Two ways in
+## What it applies to
 
-There are two tools, for two kinds of template.
-
-**`provideChunkedHydration()`** is for the templates that already render on the
+`provideChunkedHydration()` is for the templates that already render on the
 scheduler: `*rxLet`, `*rxIf`, `*rxFor` and `rxVirtualView`. They queue their
 views anyway. The provider adds the missing half, the pending task, so the
 server sends every view and the views created in the browser claim the
 server-rendered DOM. A `*rxFor` list hydrates one item per task without a
 change to the template.
 
-**`*rxHydrate`** is for everything else. A component that Angular would hydrate
-in the first pass has to be taken out of that pass first. The directive turns
-its template into a boundary: the first pass skips it, its server-rendered DOM
-stays in place, and it is queued like the views above.
-
-They combine freely. A boundary can contain a list, and a list item can contain
-a boundary.
+Everything else on the page hydrates in Angular's first pass, as before.
 
 ### Why the provider is opt-in
 
@@ -150,7 +142,7 @@ The two solve different halves of the problem.
 | The page is stable      | After the eager part                      | After every queued section has hydrated     |
 | Fits                    | Parts a visitor may never reach           | Parts that have to work soon, but not first |
 
-They work on the same page. A `@defer` block can sit inside of a boundary, and
+They work on the same page. A `@defer` block can sit inside of a list item, and
 its trigger fires independently of the queue.
 
 ## Trade-offs
@@ -178,7 +170,6 @@ stable about 8% later.
 
 - [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks): the task-oriented guide.
 - [`provideChunkedHydration`](/docs/packages/template/reference/provide-chunked-hydration): what the provider changes for each directive.
-- [`RxHydrate`](/docs/packages/template/reference/rx-hydrate): the boundary directive.
 - [How to use RxVirtualView with hydration (SSR)](/docs/packages/template/how-to/virtual-view-with-hydration): virtual views on a server-rendered page.
 
 ## See also

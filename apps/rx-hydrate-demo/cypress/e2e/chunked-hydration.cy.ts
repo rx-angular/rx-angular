@@ -14,13 +14,18 @@ import {
   RAILS,
 } from '../support/demo';
 
-describe('rxHydrate demo - provideChunkedHydration', () => {
+describe('chunked hydration demo - provideChunkedHydration', () => {
+  it('hydrates a page without the directives in the first pass', () => {
+    load('/baseline').should((reading) => expectHydrated(reading));
+  });
+
   for (const [directive, path] of [
     ['rxFor', '/rx-for'],
     ['rxFor with the experimental reconciler', '/rx-for-experimental'],
     ['a rxFor inside of a rxLet', '/rx-let'],
     ['rxIf', '/rx-if'],
     ['rxLet and rxFor with signals as their source', '/signals'],
+    ['a rxFor with a `@defer (hydrate …)` block in every item', '/defer'],
   ]) {
     it(`claims the server-rendered DOM of ${directive}`, () => {
       load(path).should((reading) => expectHydrated(reading));
@@ -33,6 +38,16 @@ describe('rxHydrate demo - provideChunkedHydration', () => {
       expect(reading.keptRails).to.equal(0);
       if (reading.viewsRemoved !== null) {
         expect(reading.viewsRemoved).to.be.greaterThan(0);
+      }
+    });
+  });
+
+  it('needs the pending task: a view created late without it is rendered again', () => {
+    load('/unheld').should((reading) => {
+      expect(reading.rails).to.equal(RAILS);
+      expect(reading.keptRails).to.equal(0);
+      if (reading.viewsRemoved !== null) {
+        expect(reading.viewsRemoved).to.equal(RAILS);
       }
     });
   });

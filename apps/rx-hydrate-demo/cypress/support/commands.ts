@@ -18,12 +18,10 @@ interface HydrationReading {
   keptRails: number;
   /** Server views Angular discarded. `null` in a production build. */
   viewsRemoved: number | null;
-  /** `*rxHydrate` boundaries that reported back. */
-  boundaries: number;
 }
 
 interface DemoWindow {
-  __rxHydrateProbe?: { boundaries: number[]; stableAt: number | null };
+  __rxHydrateProbe?: { stableAt: number | null };
   ngDevMode?: false | { dehydratedViewsRemoved: number };
 }
 
@@ -76,13 +74,12 @@ Cypress.Commands.add('visitServerRendered', (url: string) => {
 Cypress.Commands.add('hydrationReading', () => {
   cy.wait(300);
   return cy.window().then((win) => {
-    const { ngDevMode, __rxHydrateProbe } = win as unknown as DemoWindow;
+    const { ngDevMode } = win as unknown as DemoWindow;
     return {
       rails: win.document.querySelectorAll('app-rail').length,
       keptRails: win.document.querySelectorAll('app-rail[data-from-server]')
         .length,
       viewsRemoved: ngDevMode ? ngDevMode.dehydratedViewsRemoved : null,
-      boundaries: __rxHydrateProbe?.boundaries.length ?? 0,
     };
   });
 });

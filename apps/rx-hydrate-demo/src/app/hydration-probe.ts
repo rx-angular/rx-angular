@@ -1,12 +1,9 @@
 import { isPlatformBrowser } from '@angular/common';
 import { ApplicationRef, inject, Injectable, PLATFORM_ID } from '@angular/core';
-import { NextObserver } from 'rxjs';
 
 export interface ProbeReading {
   /** Every task over 50 ms the browser reported since navigation. */
   longTasks: { start: number; duration: number }[];
-  /** When each `*rxHydrate` boundary reported that it had hydrated. */
-  boundaries: number[];
   /** When the application was stable for the first time. */
   stableAt: number | null;
 }
@@ -31,19 +28,9 @@ export class HydrationProbe {
   private readonly appRef = inject(ApplicationRef);
   private readonly reading: ProbeReading = {
     longTasks: [],
-    boundaries: [],
     stableAt: null,
   };
   private panel: HTMLElement | null = null;
-
-  /** Pass it as `renderCallback` of a boundary. */
-  readonly boundary: NextObserver<void> = {
-    next: () => {
-      if (this.isBrowser) {
-        this.reading.boundaries.push(performance.now());
-      }
-    },
-  };
 
   start(): void {
     if (!this.isBrowser) {
@@ -83,7 +70,7 @@ export class HydrationProbe {
     if (!this.panel) {
       return;
     }
-    const { longTasks, boundaries, stableAt } = this.reading;
+    const { longTasks, stableAt } = this.reading;
     if (stableAt === null) {
       return;
     }
@@ -96,7 +83,6 @@ export class HydrationProbe {
       ['Long tasks', String(longTasks.length)],
       ['Longest task', `${Math.round(longest)} ms`],
       ['Blocking time', `${Math.round(blocked)} ms`],
-      ['Boundaries hydrated', String(boundaries.length)],
       ['Stable after', `${Math.round(stableAt)} ms`],
     ];
     this.panel.replaceChildren(

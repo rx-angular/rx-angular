@@ -1,5 +1,5 @@
-// Checks, in a real browser, that `*rxHydrate` boundaries claim the DOM the
-// server rendered instead of rendering it again.
+// Checks, in a real browser, that views created on the scheduler claim the DOM
+// the server rendered instead of rendering it again.
 //
 //   nx build rx-hydrate-demo --configuration=development
 //   node apps/rx-hydrate-demo/tools/verify.mjs
@@ -48,9 +48,6 @@ const READ = `(() => {
     rails: rails.length,
     keptRails: rails.filter((rail) => rail.__fromServer).length,
     liveRails: rails.filter((rail) => rail.hasAttribute('data-live')).length,
-    boundaries: window.__rxHydrateProbe.boundaries.length,
-    stableAt: window.__rxHydrateProbe.stableAt,
-    lastBoundaryAt: Math.max(0, ...window.__rxHydrateProbe.boundaries),
     hydratedNodes: ngDevMode.hydratedNodes,
     hydratedComponents: ngDevMode.hydratedComponents,
     viewsRemoved: ngDevMode.dehydratedViewsRemoved,
@@ -61,51 +58,12 @@ const cases = [
   {
     name: 'baseline hydrates everything in the first pass',
     path: `/baseline?${query}`,
-    expect: { keptRails: RAILS, viewsRemoved: 0, boundaries: 0 },
-  },
-  {
-    name: 'a view created late with stability held is hydrated',
-    path: `/sliced?${query}`,
-    expect: { keptRails: RAILS, viewsRemoved: 0, boundaries: RAILS },
-    sameNodesAsBaseline: true,
-    stableAfterLastBoundary: true,
+    expect: { keptRails: RAILS, viewsRemoved: 0 },
   },
   {
     name: 'without the pending task the server DOM is deleted',
     path: `/unheld?${query}`,
     expect: { keptRails: 0, viewsRemoved: RAILS },
-  },
-  {
-    name: 'nested boundaries keep stability across the hand-over',
-    path: `/nested?${query}`,
-    expect: {
-      keptRails: RAILS,
-      viewsRemoved: 0,
-      boundaries: RAILS + Math.ceil(RAILS / 5),
-    },
-    sameNodesAsBaseline: true,
-    stableAfterLastBoundary: true,
-  },
-  ...[
-    'immediate',
-    'userBlocking',
-    'low',
-    'idle',
-    'native',
-    'local',
-    'noop',
-    'nope',
-  ].map((strategy) => ({
-    name: `strategy "${strategy}" hydrates`,
-    path: `/sliced?${query}&strategy=${strategy}`,
-    expect: { keptRails: RAILS, viewsRemoved: 0, boundaries: RAILS },
-    sameNodesAsBaseline: true,
-  })),
-  {
-    name: '@defer blocks with hydrate triggers hydrate inside of boundaries',
-    path: `/defer?${query}&strategy=idle`,
-    expect: { keptRails: RAILS, viewsRemoved: 0, boundaries: RAILS },
-    sameNodesAsBaseline: true,
   },
   ...[
     ['rxFor hydrates every item', '/rx-for'],
@@ -113,6 +71,7 @@ const cases = [
     ['a rxFor inside of a rxLet hydrates', '/rx-let'],
     ['rxIf hydrates', '/rx-if'],
     ['rxLet and rxFor hydrate with signals as their source', '/signals'],
+    ['@defer blocks with hydrate triggers hydrate in a rxFor', '/defer'],
   ].map(([name, path]) => ({
     name,
     path: `${path}?${query}`,
@@ -221,20 +180,13 @@ try {
         `hydrated ${reading.hydratedNodes} nodes, baseline hydrated ${baselineNodes}`,
       );
     }
-    if (
-      testCase.stableAfterLastBoundary &&
-      reading.stableAt < reading.lastBoundaryAt
-    ) {
-      errors.push('the app was stable before the last boundary had hydrated');
-    }
 
     failed += errors.length ? 1 : 0;
     console.log(`${errors.length ? 'FAIL' : 'ok  '}  ${testCase.name}`);
     console.log(
       `      kept ${reading.keptRails}/${reading.serverRails} rails, ` +
         `${reading.hydratedNodes} nodes hydrated, ` +
-        `${reading.viewsRemoved} server views removed, ` +
-        `${reading.boundaries} boundaries`,
+        `${reading.viewsRemoved} server views removed`,
     );
     for (const error of errors) console.log(`      - ${error}`);
   }
@@ -251,10 +203,7 @@ try {
   ))
     ? 0
     : 1;
-  failed += (await check(
-    'a boundary reached by navigation renders at once',
-    navigation,
-  ))
+  failed += (await check('a list reached by navigation renders', navigation))
     ? 0
     : 1;
 } finally {
@@ -301,9 +250,9 @@ async function serverWaitsForTheQueue() {
 
 /**
  * Holds back the application's script, clicks a button in the shell and one
- * inside of a boundary, then lets the script through. Angular records the
- * clicks and replays them once the application is stable, which with
- * `*rxHydrate` is after the last boundary has hydrated.
+ * inside of a list item, then lets the script through. Angular records the
+ * clicks and replays them once the application is stable, which is after the
+ * last item has hydrated.
  */
 async function eventReplay(page) {
   let heldRequest;
@@ -314,7 +263,7 @@ async function eventReplay(page) {
     }),
   );
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/main*.js' }] });
-  await page.send('Page.navigate', { url: `${server.origin}/sliced?${query}` });
+  await page.send('Page.navigate', { url: `${server.origin}/rx-for?${query}` });
   await held;
   await page.waitFor(`document.querySelectorAll('.card__like').length > 0`);
 
@@ -355,7 +304,7 @@ async function eventReplay(page) {
     errors.push(`shell button shows "${after.counter}"`);
   }
   if (after.like !== 'Liked') {
-    errors.push(`button inside the boundary shows "${after.like}"`);
+    errors.push(`button inside the item shows "${after.like}"`);
   }
   if (after.viewsRemoved !== 0) {
     errors.push(`${after.viewsRemoved} server views removed`);
@@ -363,44 +312,13 @@ async function eventReplay(page) {
   return errors;
 }
 
-/**
- * Loads the home page and navigates to the sliced page in the browser. That
- * page has no server DOM to claim, so its boundaries must render with the
- * page and not be queued: every rail arrives in one DOM change.
- */
+/** Navigates to a list in the browser, which has no server DOM to claim. */
 async function navigation(page) {
   await page.send('Page.navigate', { url: `${server.origin}/` });
   await page.waitFor('window.__rxHydrateProbe?.stableAt != null');
-  await page.evaluate(`(() => {
-    window.__railBatches = 0;
-    new MutationObserver((records) => {
-      const rails = records.some((record) =>
-        [...record.addedNodes].some(
-          (node) => node.nodeType === 1 && (node.matches('app-rail') || node.querySelector('app-rail')),
-        ),
-      );
-      if (rails) window.__railBatches++;
-    }).observe(document.body, { childList: true, subtree: true });
-    document.querySelector('a[href="/sliced"]').click();
-  })()`);
-  await page.waitFor(
-    `document.querySelectorAll('app-rail[data-live]').length > 0`,
-  );
-  await sleep(300);
-  const reading = await page.evaluate(`({
-    rails: document.querySelectorAll('app-rail').length,
-    boundaries: window.__rxHydrateProbe.boundaries.length,
-    batches: window.__railBatches,
-  })`);
-
-  const errors = [];
-  if (reading.rails !== 30 || reading.boundaries !== 30) {
-    errors.push(
-      `${reading.rails} rails and ${reading.boundaries} boundaries, expected 30`,
-    );
-  }
-  if (reading.batches !== 1) {
-    errors.push(`rails arrived in ${reading.batches} DOM changes, expected 1`);
-  }
-  return errors;
+  await page.evaluate(`document.querySelector('a[href="/rx-for"]').click()`);
+  const rendered = `document.querySelectorAll('app-rail[data-live]').length`;
+  await page.waitFor(`${rendered} === 30`, 5_000).catch(() => undefined);
+  const rails = await page.evaluate(rendered);
+  return rails === 30 ? [] : [`${rails} rails, expected 30`];
 }
