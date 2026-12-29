@@ -17,7 +17,7 @@ import {
 import { RxIf } from '@rx-angular/template/if';
 import { RxLet } from '@rx-angular/template/let';
 import { BehaviorSubject, firstValueFrom, Observable, Subject } from 'rxjs';
-import { provideChunkedHydration } from '../provide-chunked-hydration';
+import { provideScheduledHydration } from '../provide-scheduled-hydration';
 
 @Component({
   selector: 'rx-let-host',
@@ -191,7 +191,7 @@ function setup(
               isServerRendered: options.serverRendered ?? true,
             },
       },
-      (options.provided ?? true) ? provideChunkedHydration() : [],
+      (options.provided ?? true) ? provideScheduledHydration() : [],
       options.handleError
         ? [
             { provide: ErrorHandler, useValue: options },
@@ -247,7 +247,7 @@ const getsStable = (fixture: ComponentFixture<unknown>) =>
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
   ]);
 
-describe('provideChunkedHydration', () => {
+describe('provideScheduledHydration', () => {
   describe('when it is not used', () => {
     it('does not hold the application unstable', async () => {
       setup({ provided: false });

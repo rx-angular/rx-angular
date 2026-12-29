@@ -1,1 +1,1 @@
-export { provideChunkedHydration } from './lib/provide-chunked-hydration';
+export { provideScheduledHydration } from './lib/provide-scheduled-hydration';

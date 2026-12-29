@@ -25,7 +25,7 @@ export interface RxHydrationBoundary {
 }
 
 /** @internal */
-export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
+export const INTERNAL_RX_NOOP_SCHEDULED_HYDRATION: RxHydrationBoundary = {
   hold: () => null,
   holdWhile: (render) => render,
 };
@@ -39,9 +39,9 @@ export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
  *
  * @internal
  */
-export const INTERNAL_RX_CHUNKED_HYDRATION_TOKEN = new InjectionToken<
+export const INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN = new InjectionToken<
   () => RxHydrationBoundary
->('rx-chunked-hydration', {
+>('rx-scheduled-hydration', {
   providedIn: 'root',
-  factory: () => () => INTERNAL_RX_NO_HYDRATION,
+  factory: () => () => INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
 });

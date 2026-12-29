@@ -3,10 +3,9 @@ import {
   provideRxRenderStrategies,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { provideExperimentalRxForReconciliation } from '@rx-angular/template/for';
 import { provideVirtualViewConfig } from '@rx-angular/template/virtual-view';
-import { ChunkedComponent } from './chunked.component';
 import { BaselinePageComponent } from './pages/baseline';
 import { DeferPageComponent } from './pages/defer';
 import { HomePageComponent } from './pages/home';
@@ -16,12 +15,13 @@ import { RxIfPageComponent } from './pages/rx-if';
 import { RxLetPageComponent } from './pages/rx-let';
 import { SignalsPageComponent } from './pages/signals';
 import { VirtualViewPageComponent } from './pages/virtual-view';
+import { ScheduledComponent } from './scheduled.component';
 import { UNPROVIDED_HYDRATION } from './unprovided-hydration';
 
-export const chunkedRoutes: Routes = [
+export const scheduledRoutes: Routes = [
   {
     path: '',
-    component: ChunkedComponent,
+    component: ScheduledComponent,
     providers: [
       // The other pages of the app replace the strategies and turn virtual
       // views off until the page is hydrated. These pages use the defaults.
@@ -49,7 +49,7 @@ export const chunkedRoutes: Routes = [
         component: RxLetPageComponent,
         providers: [
           {
-            provide: INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+            provide: INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
             useExisting: UNPROVIDED_HYDRATION,
           },
         ],

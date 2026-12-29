@@ -13,16 +13,16 @@ import { RouterLink } from '@angular/router';
         the panel in the corner: a rail gets a green edge once Angular owns it.
       </p>
       <dl>
-        <dt><a routerLink="/chunked/baseline">Baseline</a></dt>
+        <dt><a routerLink="/scheduled/baseline">Baseline</a></dt>
         <dd>Plain Angular. The whole page hydrates in one task.</dd>
 
-        <dt><a routerLink="/chunked/defer">Defer</a></dt>
+        <dt><a routerLink="/scheduled/defer">Defer</a></dt>
         <dd>
           A <code>*rxFor</code> list with a
           <code>&#64;defer (hydrate …)</code> block in every item.
         </dd>
 
-        <dt><a routerLink="/chunked/in-defer">In defer</a></dt>
+        <dt><a routerLink="/scheduled/in-defer">In defer</a></dt>
         <dd>
           The directives inside of a <code>&#64;defer (hydrate …)</code> block
           that hydrates after the page was stable.
@@ -33,39 +33,39 @@ import { RouterLink } from '@angular/router';
           <code>mixed</code> the block.
         </dd>
 
-        <dt><a routerLink="/chunked/rx-for">rxFor</a></dt>
+        <dt><a routerLink="/scheduled/rx-for">rxFor</a></dt>
         <dd>
           The rails are a <code>*rxFor</code> list. With
-          <code>provideChunkedHydration()</code>, every item hydrates as a task.
-          Add <code>?strategy=low</code>, <code>idle</code>,
+          <code>provideScheduledHydration()</code>, every item hydrates as a
+          task. Add <code>?strategy=low</code>, <code>idle</code>,
           <code>userBlocking</code> or <code>immediate</code> to change how they
           are queued.
-          <a routerLink="/chunked/rx-for-experimental">The same list</a> with
+          <a routerLink="/scheduled/rx-for-experimental">The same list</a> with
           the experimental reconciler.
         </dd>
 
-        <dt><a routerLink="/chunked/rx-let">rxLet</a></dt>
+        <dt><a routerLink="/scheduled/rx-let">rxLet</a></dt>
         <dd>A <code>*rxFor</code> inside of a <code>*rxLet</code>.</dd>
 
-        <dt><a routerLink="/chunked/rx-if">rxIf</a></dt>
+        <dt><a routerLink="/scheduled/rx-if">rxIf</a></dt>
         <dd>Every rail behind a <code>*rxIf</code> of its own.</dd>
 
-        <dt><a routerLink="/chunked/signals">Signals</a></dt>
+        <dt><a routerLink="/scheduled/signals">Signals</a></dt>
         <dd>
           <code>*rxLet</code> and <code>*rxFor</code> with signals as their
           source.
         </dd>
 
-        <dt><a routerLink="/chunked/virtual-view">Virtual view</a></dt>
+        <dt><a routerLink="/scheduled/virtual-view">Virtual view</a></dt>
         <dd>
           Every rail is a <code>rxVirtualView</code>. Its content is claimed
           first, and replaced by the placeholder once it is out of view.
         </dd>
 
-        <dt><a routerLink="/chunked/unprovided">Unprovided (control)</a></dt>
+        <dt><a routerLink="/scheduled/unprovided">Unprovided (control)</a></dt>
         <dd>
           The <code>rxLet</code> page without
-          <code>provideChunkedHydration()</code>. Angular deletes the
+          <code>provideScheduledHydration()</code>. Angular deletes the
           server-rendered rails and they are rendered again.
         </dd>
       </dl>

@@ -118,7 +118,7 @@
         }
       },
       "readyWhen": {
-        "url": "http://localhost:4204/chunked"
+        "url": "http://localhost:4204/scheduled"
       }
     },
     "e2e": {

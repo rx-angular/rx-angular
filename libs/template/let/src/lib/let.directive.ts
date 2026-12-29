@@ -27,7 +27,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import {
   createTemplateManager,
   RxBaseTemplateNames,
@@ -111,7 +111,7 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private errorHandler = inject(ErrorHandler);
 

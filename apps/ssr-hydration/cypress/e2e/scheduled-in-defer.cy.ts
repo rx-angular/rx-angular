@@ -5,17 +5,17 @@
  * which can be after the application was stable for the first time. Once the
  * block has hydrated, Angular deletes what is left unclaimed on the page.
  */
-import { expectHydrated, load, QUERY, RAILS } from '../support/chunked';
+import { expectHydrated, load, QUERY, RAILS } from '../support/scheduled';
 
 const DIRECTIVES = ['rxFor', 'rxLet', 'rxIf'] as const;
 
 const inDefer = (directive: string, trigger: string, strategy = 'low') =>
   load(
-    '/chunked/in-defer',
+    '/scheduled/in-defer',
     `${QUERY}&directive=${directive}&trigger=${trigger}&strategy=${strategy}`,
   );
 
-describe('chunked hydration - directives inside of @defer', () => {
+describe('scheduled hydration - directives inside of @defer', () => {
   for (const directive of DIRECTIVES) {
     for (const trigger of ['immediate', 'idle', 'viewport', 'late']) {
       it(`claims the DOM of a ${directive} in a block that hydrates on "${trigger}"`, () => {
@@ -37,7 +37,7 @@ describe('chunked hydration - directives inside of @defer', () => {
   for (const trigger of ['late', 'mixed']) {
     it(`claims the DOM of virtual views in blocks that hydrate on "${trigger}"`, () => {
       cy.visitServerRendered(
-        `/chunked/in-defer?${QUERY}&directive=rxVirtualView&trigger=${trigger}`,
+        `/scheduled/in-defer?${QUERY}&directive=rxVirtualView&trigger=${trigger}`,
       );
       cy.get('app-rail[data-live]').should('exist');
       cy.get('.virtual-rail__placeholder').should('exist');
@@ -55,7 +55,7 @@ describe('chunked hydration - directives inside of @defer', () => {
   for (const directive of [...DIRECTIVES, 'rxVirtualView']) {
     it(`replays the click that hydrates the block with a ${directive} on "native"`, () => {
       cy.visitServerRendered(
-        `/chunked/in-defer?${QUERY}&directive=${directive}&trigger=interaction&strategy=native`,
+        `/scheduled/in-defer?${QUERY}&directive=${directive}&trigger=interaction&strategy=native`,
       );
       cy.get('app-rail').should('have.length', RAILS);
       cy.get('app-rail[data-live]').should('not.exist');

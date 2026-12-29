@@ -24,7 +24,7 @@ import {
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
 import {
-  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
   PLATFORM,
 } from '@rx-angular/cdk/ssr';
 import { EMPTY, finalize, NEVER, Observable, of, ReplaySubject } from 'rxjs';
@@ -104,7 +104,7 @@ export class RxVirtualView
   readonly #injector = inject(INJECTOR);
   readonly #renderer = inject(Renderer2);
   readonly #errorHandler = inject(ErrorHandler);
-  readonly #hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
+  readonly #hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)

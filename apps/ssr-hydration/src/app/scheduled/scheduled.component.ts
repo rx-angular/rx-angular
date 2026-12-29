@@ -9,31 +9,35 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HydrationProbe } from './hydration-probe';
 
 @Component({
-  selector: 'app-chunked',
+  selector: 'app-scheduled',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  styleUrl: './chunked.scss',
+  styleUrl: './scheduled.scss',
   template: `
     <header class="shell">
       <nav class="shell__nav">
         <a
-          routerLink="/chunked"
+          routerLink="/scheduled"
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: true }"
-          >Chunked hydration demo</a
+          >Scheduled hydration demo</a
         >
-        <a routerLink="/chunked/baseline" routerLinkActive="active">Baseline</a>
-        <a routerLink="/chunked/defer" routerLinkActive="active">Defer</a>
-        <a routerLink="/chunked/in-defer" routerLinkActive="active">In defer</a>
-        <a routerLink="/chunked/rx-for" routerLinkActive="active">rxFor</a>
-        <a routerLink="/chunked/rx-let" routerLinkActive="active">rxLet</a>
-        <a routerLink="/chunked/rx-if" routerLinkActive="active">rxIf</a>
-        <a routerLink="/chunked/signals" routerLinkActive="active">Signals</a>
-        <a routerLink="/chunked/virtual-view" routerLinkActive="active"
+        <a routerLink="/scheduled/baseline" routerLinkActive="active"
+          >Baseline</a
+        >
+        <a routerLink="/scheduled/defer" routerLinkActive="active">Defer</a>
+        <a routerLink="/scheduled/in-defer" routerLinkActive="active"
+          >In defer</a
+        >
+        <a routerLink="/scheduled/rx-for" routerLinkActive="active">rxFor</a>
+        <a routerLink="/scheduled/rx-let" routerLinkActive="active">rxLet</a>
+        <a routerLink="/scheduled/rx-if" routerLinkActive="active">rxIf</a>
+        <a routerLink="/scheduled/signals" routerLinkActive="active">Signals</a>
+        <a routerLink="/scheduled/virtual-view" routerLinkActive="active"
           >Virtual view</a
         >
-        <a routerLink="/chunked/unprovided" routerLinkActive="active"
+        <a routerLink="/scheduled/unprovided" routerLinkActive="active"
           >Unprovided</a
         >
       </nav>
@@ -50,7 +54,7 @@ import { HydrationProbe } from './hydration-probe';
     </main>
   `,
 })
-export class ChunkedComponent {
+export class ScheduledComponent {
   protected readonly clicks = signal(0);
 
   constructor() {

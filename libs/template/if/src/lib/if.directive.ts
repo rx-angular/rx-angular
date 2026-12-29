@@ -25,7 +25,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import {
   createTemplateManager,
   RxTemplateManager,
@@ -84,7 +84,7 @@ export class RxIf<T = unknown>
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private injector = inject(Injector);
   /** @internal */

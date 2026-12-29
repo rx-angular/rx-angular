@@ -1,5 +1,5 @@
 // Measures how long the main thread is blocked while the demo hydrates: in one
-// task, and with `provideChunkedHydration()`.
+// task, and with `provideScheduledHydration()`.
 //
 //   nx build ssr-hydration
 //   node apps/ssr-hydration/tools/measure.mjs
@@ -22,13 +22,13 @@ const query =
   `rails=${rails}&products=${products}` + (args.marker ? '' : '&marker=off');
 
 const variants = [
-  { name: 'baseline', path: `/chunked/baseline?${query}` },
-  { name: 'rxFor normal', path: `/chunked/rx-for?${query}&strategy=normal` },
-  { name: 'rxFor idle', path: `/chunked/rx-for?${query}&strategy=idle` },
-  { name: 'rxIf normal', path: `/chunked/rx-if?${query}&strategy=normal` },
+  { name: 'baseline', path: `/scheduled/baseline?${query}` },
+  { name: 'rxFor normal', path: `/scheduled/rx-for?${query}&strategy=normal` },
+  { name: 'rxFor idle', path: `/scheduled/rx-for?${query}&strategy=idle` },
+  { name: 'rxIf normal', path: `/scheduled/rx-if?${query}&strategy=normal` },
   {
     name: 'rxLet with rxFor',
-    path: `/chunked/rx-let?${query}&strategy=normal`,
+    path: `/scheduled/rx-let?${query}&strategy=normal`,
   },
   // Not `/unprovided`: it renders the page again after the application is
   // stable, which is where this script stops looking.

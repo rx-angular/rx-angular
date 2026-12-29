@@ -7,8 +7,8 @@ import {
   PendingTasks,
 } from '@angular/core';
 import {
-  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
-  INTERNAL_RX_NO_HYDRATION,
+  INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
+  INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
   PLATFORM,
   type RxHydrationBoundary,
 } from '@rx-angular/cdk/ssr';
@@ -42,28 +42,28 @@ import { finalize, tap } from 'rxjs/operators';
  * ```ts
  * // app.config.ts
  * import { provideClientHydration } from '@angular/platform-browser';
- * import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+ * import { provideScheduledHydration } from '@rx-angular/template/hydrate';
  *
  * export const appConfig: ApplicationConfig = {
- *   providers: [provideClientHydration(), provideChunkedHydration()],
+ *   providers: [provideClientHydration(), provideScheduledHydration()],
  * };
  * ```
  *
- * @docsCategory provideChunkedHydration
- * @docsPage provideChunkedHydration
+ * @docsCategory provideScheduledHydration
+ * @docsPage provideScheduledHydration
  * @publicApi
  * @developerPreview
  */
-export function provideChunkedHydration(): EnvironmentProviders {
+export function provideScheduledHydration(): EnvironmentProviders {
   return makeEnvironmentProviders([
     {
-      provide: INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
-      useFactory: chunkedHydration,
+      provide: INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
+      useFactory: scheduledHydration,
     },
   ]);
 }
 
-function chunkedHydration() {
+function scheduledHydration() {
   const { isBrowser, isServerRendered } = inject(PLATFORM);
   const appRef = inject(ApplicationRef);
   const pendingTasks = inject(PendingTasks);
@@ -93,7 +93,7 @@ function chunkedHydration() {
     // A view that hydrates is in the document already. A view the browser
     // creates itself is built detached and inserted afterwards.
     if (isBrowser && !(isServerRendered && anchor.isConnected)) {
-      return INTERNAL_RX_NO_HYDRATION;
+      return INTERNAL_RX_NOOP_SCHEDULED_HYDRATION;
     }
     if (!open) {
       open = true;

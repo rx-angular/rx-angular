@@ -26,7 +26,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { RxListViewComputedContext } from '@rx-angular/cdk/template';
 import {
   isObservable,
@@ -90,7 +90,7 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
   /** @internal */
-  private readonly hydration = inject(INTERNAL_RX_CHUNKED_HYDRATION_TOKEN)();
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */

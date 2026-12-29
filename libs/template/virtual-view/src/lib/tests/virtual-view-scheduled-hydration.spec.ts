@@ -7,7 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/template/hydrate';
 import { RxVirtualView } from '../virtual-view.directive';
 import { RxVirtualViewContent } from '../virtual-view-content.directive';
 import { RxVirtualViewObserver } from '../virtual-view-observer.directive';
@@ -43,7 +43,7 @@ function setup(
     config,
     extraProviders: [
       serverRendered,
-      (options.provided ?? true) ? provideChunkedHydration() : [],
+      (options.provided ?? true) ? provideScheduledHydration() : [],
     ],
   });
   const fixture = TestBed.createComponent(SimpleHost);
@@ -105,7 +105,7 @@ const getsStable = (fixture: ComponentFixture<unknown>) =>
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
   ]);
 
-describe('RxVirtualView with provideChunkedHydration', () => {
+describe('RxVirtualView with provideScheduledHydration', () => {
   let restoreObservers: () => void;
 
   beforeEach(() => {
@@ -120,7 +120,7 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     configureBrowser({
       host: SimpleHost,
       config: SYNC,
-      extraProviders: [provideChunkedHydration()],
+      extraProviders: [provideScheduledHydration()],
     });
     const fixture = TestBed.createComponent(SimpleHost);
     fixture.componentRef.setInput('startWithPlaceholderAsap', true);
@@ -204,9 +204,9 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     [
       'in the browser',
       configureBrowser,
-      [serverRendered, provideChunkedHydration()],
+      [serverRendered, provideScheduledHydration()],
     ],
-    ['on the server', configureServer, [provideChunkedHydration()]],
+    ['on the server', configureServer, [provideScheduledHydration()]],
   ] as const)(
     'gives the task back when the content throws %s',
     async (_, configure, platform) => {
@@ -244,7 +244,7 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     configureServer({
       host: SimpleHost,
       config: { contentStrategy: 'normal' },
-      extraProviders: [provideChunkedHydration()],
+      extraProviders: [provideScheduledHydration()],
     });
     const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
     const fixture = TestBed.createComponent(SimpleHost);

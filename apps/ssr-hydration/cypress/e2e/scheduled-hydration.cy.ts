@@ -1,27 +1,30 @@
 /**
- * `provideChunkedHydration()` in a real browser.
+ * `provideScheduledHydration()` in a real browser.
  *
  * The app config has the provider. With it, `*rxLet`, `*rxIf`, `*rxFor`
  * and `rxVirtualView` claim the DOM the server rendered when their views are
- * created on the scheduler. `/chunked/unprovided` is the same page as `/chunked/rx-let` in an
+ * created on the scheduler. `/scheduled/unprovided` is the same page as `/scheduled/rx-let` in an
  * application without the provider.
  */
-import { expectHydrated, load, QUERY, RAILS } from '../support/chunked';
+import { expectHydrated, load, QUERY, RAILS } from '../support/scheduled';
 
-describe('chunked hydration - provideChunkedHydration', () => {
+describe('scheduled hydration - provideScheduledHydration', () => {
   it('hydrates a page without the directives in the first pass', () => {
-    load('/chunked/baseline').should((reading) => expectHydrated(reading));
+    load('/scheduled/baseline').should((reading) => expectHydrated(reading));
   });
 
   for (const [directive, path] of [
-    ['rxFor', '/chunked/rx-for'],
-    ['rxFor with the experimental reconciler', '/chunked/rx-for-experimental'],
-    ['a rxFor inside of a rxLet', '/chunked/rx-let'],
-    ['rxIf', '/chunked/rx-if'],
-    ['rxLet and rxFor with signals as their source', '/chunked/signals'],
+    ['rxFor', '/scheduled/rx-for'],
+    [
+      'rxFor with the experimental reconciler',
+      '/scheduled/rx-for-experimental',
+    ],
+    ['a rxFor inside of a rxLet', '/scheduled/rx-let'],
+    ['rxIf', '/scheduled/rx-if'],
+    ['rxLet and rxFor with signals as their source', '/scheduled/signals'],
     [
       'a rxFor with a `@defer (hydrate …)` block in every item',
-      '/chunked/defer',
+      '/scheduled/defer',
     ],
   ]) {
     it(`claims the server-rendered DOM of ${directive}`, () => {
@@ -30,7 +33,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
   }
 
   it('is what keeps that DOM: without it the directives render again', () => {
-    load('/chunked/unprovided').should((reading) => {
+    load('/scheduled/unprovided').should((reading) => {
       expect(reading.rails).to.equal(RAILS);
       expect(reading.keptRails).to.equal(0);
       if (reading.viewsRemoved !== null) {
@@ -49,7 +52,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
       'native',
     ]) {
       it(`hydrates every item of a rxFor with "${strategy}"`, () => {
-        load('/chunked/rx-for', `${QUERY}&strategy=${strategy}`).should(
+        load('/scheduled/rx-for', `${QUERY}&strategy=${strategy}`).should(
           (reading) => expectHydrated(reading),
         );
       });
@@ -64,7 +67,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
           response.setDelay(1500);
         });
       });
-      cy.visit(`/chunked/rx-for?${QUERY}`);
+      cy.visit(`/scheduled/rx-for?${QUERY}`);
       cy.get('.card__like').first().should('have.text', ' Like ').click();
       cy.get('.shell__counter').click();
 
@@ -73,7 +76,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
     });
 
     it('handles a click on an item that has hydrated', () => {
-      load('/chunked/rx-for');
+      load('/scheduled/rx-for');
 
       cy.get('.card__like').eq(1).click();
 
@@ -84,9 +87,9 @@ describe('chunked hydration - provideChunkedHydration', () => {
 
   describe('navigation', () => {
     it('renders a list reached by navigation', () => {
-      cy.visit('/chunked');
+      cy.visit('/scheduled');
       cy.appStable();
-      cy.get('.shell__nav a[href="/chunked/rx-for"]').click();
+      cy.get('.shell__nav a[href="/scheduled/rx-for"]').click();
 
       cy.get('app-rail[data-live]').should('have.length', 30);
     });
@@ -94,7 +97,7 @@ describe('chunked hydration - provideChunkedHydration', () => {
 
   describe('rxVirtualView', () => {
     beforeEach(() => {
-      cy.visitServerRendered(`/chunked/virtual-view?${QUERY}`);
+      cy.visitServerRendered(`/scheduled/virtual-view?${QUERY}`);
     });
 
     it('claims its content before it virtualizes', () => {
