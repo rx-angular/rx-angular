@@ -261,13 +261,6 @@ export class RxVirtualView
   #contentIsShown = false;
 
   /**
-   * Whether the content currently shown was claimed from the server while the
-   * view was already enabled. That content never went through `showContent$`,
-   * so its size has to be observed once it is reported visible.
-   */
-  #measureShownContent = false;
-
-  /**
    * The `_RxVirtualViewContent` directive whose template is currently embedded
    * in the view container. Used to detect runtime content-template swaps (e.g.
    * an `@switch` / `@if` case change inside `rxVirtualView` that replaces the
@@ -359,7 +352,6 @@ export class RxVirtualView
         // server DOM now: rendering a placeholder or scheduling the content
         // would leave the server DOM in the page without listeners.
         this.#renderContent(this.#content()!);
-        this.#measureShownContent = true;
       } else if (this.startWithPlaceholderAsap()) {
         this.renderPlaceholder();
       }
@@ -470,27 +462,33 @@ export class RxVirtualView
    * @private
    */
   #hydrateContent(release: VoidFunction) {
-    this.#schedule(() => {
-      const content = this.#content();
-      if (content && !this.#renderedContent) {
-        this.#renderContent(content);
-        this.#measureShownContent = true;
-      }
-    }, this.contentStrategy())
-      .pipe(
-        // report it and keep reacting to the visibility
-        catchError((error) => {
-          this.#errorHandler.handleError(error);
-          return of(null);
-        }),
-        finalize(release),
-        takeUntilDestroyed(this.#destroyRef),
-      )
-      .subscribe(() => {
-        if (this.#config.enableAfterHydration) {
-          this.#registerRenderingBasedOnVisibility();
+    // Whatever goes wrong on the way, the application gets its stability
+    // back. A task that is never released keeps the server from responding.
+    try {
+      this.#schedule(() => {
+        const content = this.#content();
+        if (content && !this.#renderedContent) {
+          this.#renderContent(content);
         }
-      });
+      }, this.contentStrategy())
+        .pipe(
+          catchError((error) => {
+            this.#errorHandler.handleError(error);
+            return of(null);
+          }),
+          finalize(release),
+          takeUntilDestroyed(this.#destroyRef),
+        )
+        .subscribe(() => {
+          if (this.#config.enableAfterHydration) {
+            this.#registerRenderingBasedOnVisibility();
+          }
+        });
+    } catch (error) {
+      // A content strategy that does not exist cannot be scheduled on.
+      release();
+      throw error;
+    }
   }
 
   #registerRenderingBasedOnVisibility() {
@@ -522,7 +520,7 @@ export class RxVirtualView
   #renderForVisibility$(visible: boolean): Observable<unknown> {
     if (visible) {
       if (this.#contentIsShown) {
-        return this.#measureShownContent ? this.#observeSize$() : NEVER;
+        return this.#observeSize$();
       }
       return this.showContent$().pipe(
         switchMap((view) => {
@@ -646,7 +644,6 @@ export class RxVirtualView
   private renderPlaceholder() {
     this.#placeholderVisible.set(true);
     this.#contentIsShown = false;
-    this.#measureShownContent = false;
 
     if (this.#platform.isServer) {
       this.#renderer.removeAttribute(

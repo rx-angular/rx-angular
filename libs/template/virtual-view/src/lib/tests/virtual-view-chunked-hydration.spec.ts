@@ -1,10 +1,21 @@
-import { PendingTasks } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ErrorHandler,
+  PendingTasks,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import { provideChunkedHydration } from '@rx-angular/template/hydrate';
+import { RxVirtualView } from '../virtual-view.directive';
+import { RxVirtualViewContent } from '../virtual-view-content.directive';
+import { RxVirtualViewObserver } from '../virtual-view-observer.directive';
+import { RxVirtualViewPlaceholder } from '../virtual-view-placeholder.directive';
 import { SimpleHost } from './test-utils/host-components';
 import {
   emitIntersection,
+  emitResize,
   installObserverMocks,
 } from './test-utils/observer-mocks';
 import {
@@ -41,6 +52,46 @@ function setup(
 }
 
 const SYNC = { placeholderStrategy: 'sync', contentStrategy: 'sync' };
+
+@Component({
+  selector: 'rx-broken-host',
+  imports: [
+    RxVirtualViewObserver,
+    RxVirtualView,
+    RxVirtualViewContent,
+    RxVirtualViewPlaceholder,
+  ],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <div rxVirtualViewObserver [root]="null">
+      <div rxVirtualView class="widget">
+        <div *rxVirtualViewContent class="template">{{ fail() }}</div>
+        <div *rxVirtualViewPlaceholder class="placeholder">placeholder</div>
+      </div>
+    </div>
+  `,
+})
+class BrokenHost {
+  fail(): never {
+    throw new Error('broken content');
+  }
+}
+
+/** Counts the pending tasks that are held at the moment. */
+function trackHolds(): () => number {
+  const pendingTasks = TestBed.inject(PendingTasks);
+  const add = pendingTasks.add.bind(pendingTasks);
+  let held = 0;
+  vi.spyOn(pendingTasks, 'add').mockImplementation(() => {
+    const release = add();
+    held++;
+    return () => {
+      held--;
+      release();
+    };
+  });
+  return () => held;
+}
 
 const query = (fixture: ComponentFixture<unknown>, selector: string) =>
   fixture.nativeElement.querySelector(selector) as HTMLElement | null;
@@ -112,6 +163,64 @@ describe('RxVirtualView with provideChunkedHydration', () => {
 
     expect(query(fixture, '.placeholder')).not.toBeNull();
     expect(query(fixture, '.template')).toBeNull();
+  });
+
+  it('tracks the size of the content it claimed, without creating it again', () => {
+    const fixture = setup({ ...SYNC, keepLastKnownSize: true });
+    fixture.componentRef.setInput('keepLastKnownSize', true);
+    fixture.detectChanges();
+    const widget = query(fixture, '.widget')!;
+    const claimed = query(fixture, '.template');
+
+    emitIntersection(widget, true);
+    fixture.detectChanges();
+    expect(query(fixture, '.template')).toBe(claimed);
+
+    emitResize(widget, { inlineSize: 400, blockSize: 200 });
+    emitIntersection(widget, false);
+    fixture.detectChanges();
+
+    // The placeholder keeps the place the content took.
+    expect(query(fixture, '.placeholder')).not.toBeNull();
+    expect(widget.style.minWidth).toBe('400px');
+    expect(widget.style.minHeight).toBe('200px');
+  });
+
+  it.each([
+    ['in the browser', configureBrowser, [serverRendered]],
+    ['on the server', configureServer, []],
+  ] as const)(
+    'gives the task back when the content throws %s',
+    async (_, configure, platform) => {
+      const handleError = vi.fn();
+      configure({
+        host: BrokenHost,
+        config: { placeholderStrategy: 'normal', contentStrategy: 'normal' },
+        extraProviders: [
+          ...platform,
+          provideChunkedHydration(),
+          provideRxRenderStrategies({ primaryStrategy: 'normal' }),
+          { provide: ErrorHandler, useValue: { handleError } },
+        ],
+      });
+      const held = trackHolds();
+      const fixture = TestBed.createComponent(BrokenHost);
+      fixture.detectChanges();
+      expect(held()).toBe(1);
+
+      await flushed();
+
+      expect(handleError).toHaveBeenCalledWith(new Error('broken content'));
+      expect(held()).toBe(0);
+    },
+  );
+
+  it('gives the task back when the content strategy does not exist', () => {
+    const fixture = setup({ ...SYNC, contentStrategy: 'nope' });
+    const held = trackHolds();
+
+    expect(() => fixture.detectChanges()).toThrow();
+    expect(held()).toBe(0);
   });
 
   it('keeps the server unstable until the content is rendered', async () => {

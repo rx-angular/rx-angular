@@ -12,6 +12,7 @@ import {
 } from './test-utils/host-components';
 import {
   emitIntersection,
+  emitResize,
   installObserverMocks,
 } from './test-utils/observer-mocks';
 import { configureBrowser } from './test-utils/testbed';
@@ -231,6 +232,33 @@ describe('RxVirtualView SSR / hydration disabled state (R9)', () => {
       emitIntersection(view, false);
       fixture.detectChanges();
       expect(view.textContent.trim()).toBe('ze-placeholder');
+    });
+
+    it('tracks the size of the content it rendered while it was disabled', () => {
+      const enabled = signal(false);
+      configureBrowser({
+        host: SimpleHost,
+        config: {
+          enabled,
+          placeholderStrategy: 'sync',
+          contentStrategy: 'sync',
+          enableAfterHydration: true,
+        },
+      });
+      const fixture = TestBed.createComponent(SimpleHost);
+      fixture.componentRef.setInput('keepLastKnownSize', true);
+      fixture.detectChanges();
+      const view = fixture.debugElement.query(By.css('.widget')).nativeElement;
+
+      enabled.set(true);
+      fixture.detectChanges();
+      emitIntersection(view, true);
+      emitResize(view, { inlineSize: 400, blockSize: 200 });
+      emitIntersection(view, false);
+      fixture.detectChanges();
+
+      expect(view.textContent.trim()).toBe('ze-placeholder');
+      expect(view.style.minHeight).toBe('200px');
     });
   });
 
