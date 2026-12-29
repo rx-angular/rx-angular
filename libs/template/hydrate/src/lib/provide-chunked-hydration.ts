@@ -3,12 +3,12 @@ import {
   inject,
   makeEnvironmentProviders,
 } from '@angular/core';
-import { defer } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
-  RxChunkedHydration,
-} from './chunked-hydration';
+  type RxChunkedHydration,
+} from '@rx-angular/cdk/ssr';
+import { defer } from 'rxjs';
+import { finalize, tap } from 'rxjs/operators';
 import { RxHydrationWindow } from './hydration-window';
 
 /**
@@ -32,8 +32,8 @@ import { RxHydrationWindow } from './hydration-window';
  * is serialized with every queued view in it. A zoneless application would
  * send the page without them otherwise.
  *
- * It does nothing in an application that was not server-rendered, and once
- * the application was stable for the first time.
+ * It does nothing for a view that was not server-rendered. A directive inside
+ * of a `@defer (hydrate …)` block takes part when the block hydrates.
  *
  * @example
  * ```ts

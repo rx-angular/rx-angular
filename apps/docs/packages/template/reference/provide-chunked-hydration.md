@@ -90,10 +90,10 @@ deleting the server-rendered DOM in the meantime.
 | In the browser, in a view that is being hydrated                          | Keeps the application unstable while a render pass is queued.      |
 | A value that is there when the directive is created                       | Its views claim the server-rendered DOM.                           |
 | A value that arrives while something else keeps the application unstable  | Its views claim the server-rendered DOM.                           |
-| A value that arrives after the application was stable                     | Renders anew. Angular has deleted the server-rendered DOM by then. |
+| A value that arrives once the application is stable again                 | Renders anew. Angular has deleted the server-rendered DOM by then. |
 | No value                                                                  | Does not hold the application unstable.                            |
 | In a view the client created: a route reached by navigation, a new branch | Renders as without the provider.                                   |
-| After the application was stable for the first time                       | Renders as without the provider.                                   |
+| In a `@defer (hydrate …)` block, whenever its trigger fires               | Keeps the application unstable while a render pass is queued.      |
 | In an application that was not server-rendered                            | Renders as without the provider.                                   |
 
 A directive that is destroyed before its render pass ran lets the application
@@ -101,6 +101,26 @@ become stable again. So does a render pass that has nothing to render, as for
 an empty list, and one in which a view throws. The error is reported to the
 `ErrorHandler`, and the views that are queued behind it in the same list still
 render before the application is stable.
+
+### Inside of a `@defer` block
+
+Angular keeps the server-rendered DOM of a `@defer (hydrate …)` block until its
+trigger fires, also after the application was stable for the first time. Once
+the block has hydrated, Angular waits for the application to be stable again
+and deletes what was not claimed. A directive in the block takes part then, so
+the application is unstable for a moment each time such a block hydrates.
+
+The click that triggers `hydrate on interaction` is replayed as soon as the
+block itself has hydrated, which is before the views the directives have
+queued. Use the `native` strategy there, so the views hydrate with the block:
+
+```html
+@defer (hydrate on interaction) {
+<app-rail *rxFor="let rail of rails(); trackBy: 'id'; strategy: 'native'" [rail]="rail" />
+}
+```
+
+For `rxVirtualView` it is `[contentStrategy]="'native'"`.
 
 ### On the server
 

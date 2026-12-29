@@ -26,8 +26,8 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { RxListViewComputedContext } from '@rx-angular/cdk/template';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
 import {
   isObservable,
   Observable,

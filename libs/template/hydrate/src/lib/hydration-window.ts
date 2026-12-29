@@ -14,8 +14,9 @@ import { PLATFORM } from '@rx-angular/cdk/ssr';
  * is stable. A view that is created later is not part of it.
  *
  * In the browser, Angular deletes every server view that was not claimed the
- * first time the application is stable. Until then a view created late still
- * hydrates.
+ * first time the application is stable. It keeps `@defer (hydrate …)` blocks
+ * that have not hydrated yet, and does the same for each of them once it has:
+ * the window opens again for the views inside of the block.
  *
  * On both sides, holding a pending task is what keeps a template in the page.
  *
@@ -25,22 +26,9 @@ import { PLATFORM } from '@rx-angular/cdk/ssr';
 export class RxHydrationWindow {
   readonly #appRef = inject(ApplicationRef);
   readonly #pendingTasks = inject(PendingTasks);
-
   readonly #platform = inject(PLATFORM);
 
-  #open = this.#platform.isServer || this.#platform.isServerRendered;
-
-  constructor() {
-    // The server renders a page once. Only the browser has a time after.
-    if (this.#platform.isBrowser && this.#open) {
-      // The first directive creates this service, in the middle of a change
-      // detection pass. The others in that pass have to take their task
-      // before the stability of the application is asked for.
-      queueMicrotask(() =>
-        this.#appRef.whenStable().then(() => (this.#open = false)),
-      );
-    }
-  }
+  #open = this.#platform.isServer;
 
   /**
    * Whether the page is being rendered for a browser to hydrate. Every view
@@ -53,14 +41,18 @@ export class RxHydrationWindow {
    * Whether the view behind `anchor` has server DOM to claim. Has to be asked
    * while the directive on the anchor is created.
    *
-   * It has none on the server, in a client-rendered app, after the first time
-   * the app was stable, and in a view the client created (a route reached by
-   * navigation, a control-flow branch entered later).
+   * It has none on the server, in a client-rendered app, and in a view the
+   * client created (a route reached by navigation, a control-flow branch
+   * entered later).
    */
   canClaim(anchor: Node): boolean {
     // A view that is being hydrated sits in the document already. A view the
     // client creates is built detached and inserted afterwards.
-    return this.#platform.isBrowser && this.#open && anchor.isConnected;
+    if (!this.#platform.isServerRendered || !anchor.isConnected) {
+      return false;
+    }
+    this.#openUntilStable();
+    return true;
   }
 
   /**
@@ -70,5 +62,18 @@ export class RxHydrationWindow {
    */
   hold(): VoidFunction | null {
     return this.#open ? this.#pendingTasks.add() : null;
+  }
+
+  #openUntilStable(): void {
+    if (this.#open) {
+      return;
+    }
+    this.#open = true;
+    // This runs in the middle of a change detection pass. The directives in
+    // it have to take their task before the stability of the application is
+    // asked for.
+    queueMicrotask(() =>
+      this.#appRef.whenStable().then(() => (this.#open = false)),
+    );
   }
 }

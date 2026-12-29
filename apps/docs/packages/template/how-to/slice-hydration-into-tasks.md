@@ -130,6 +130,10 @@ Load the page with a full page load in a development build and check two things.
   hydrates.
 - **Don't expect `*rxVirtualFor` to hydrate.** It renders the items its
   viewport has room for, which the server cannot measure.
+- **Don't queue views in a block that hydrates on interaction.** Angular
+  replays the click that triggered `@defer (hydrate on interaction)` as soon as
+  the block has hydrated. A view that is still queued misses it. Use the
+  `native` strategy for the directives in such a block, so they hydrate with it.
 - **Mind `@defer` blocks on Angular before 22.1.8.** Earlier versions discard
   every unclaimed server view when a `@defer (hydrate …)` block finishes
   hydrating, queued views included. From 22.1.8 on, both work on the same

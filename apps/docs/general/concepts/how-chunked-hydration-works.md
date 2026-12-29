@@ -105,7 +105,11 @@ the browser builds is assembled off-document and inserted afterwards. The
 directive looks at its own anchor once, at creation, and knows.
 
 Once the application has been stable for the first time, the server-rendered
-DOM is gone and every later view renders the normal way.
+DOM is gone and every later view renders the normal way. The exception is a
+`@defer (hydrate …)` block. Angular keeps its DOM until the trigger fires, and
+applies the same two rules to the block then: what is not claimed by the time
+the application is stable again is deleted. The directives inside of the block
+hold their pending tasks for that round too.
 
 ## What it applies to
 

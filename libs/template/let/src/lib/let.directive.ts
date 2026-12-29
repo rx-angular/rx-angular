@@ -27,13 +27,13 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
+import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import {
   createTemplateManager,
   RxBaseTemplateNames,
   RxTemplateManager,
   RxViewContext,
 } from '@rx-angular/cdk/template';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
 import {
   defer,
   merge,

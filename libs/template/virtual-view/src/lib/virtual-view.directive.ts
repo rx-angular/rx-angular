@@ -23,8 +23,10 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '@rx-angular/template/hydrate';
+import {
+  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  PLATFORM,
+} from '@rx-angular/cdk/ssr';
 import { EMPTY, finalize, NEVER, Observable, of, ReplaySubject } from 'rxjs';
 import {
   catchError,

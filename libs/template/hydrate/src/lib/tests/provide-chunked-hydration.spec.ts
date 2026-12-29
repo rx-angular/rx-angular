@@ -8,7 +8,10 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
+import {
+  INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  PLATFORM,
+} from '@rx-angular/cdk/ssr';
 import {
   provideExperimentalRxForReconciliation,
   provideLegacyRxForReconciliation,
@@ -17,7 +20,6 @@ import {
 import { RxIf } from '@rx-angular/template/if';
 import { RxLet } from '@rx-angular/template/let';
 import { BehaviorSubject, firstValueFrom, Observable, Subject } from 'rxjs';
-import { INTERNAL_RX_CHUNKED_HYDRATION_TOKEN } from '../chunked-hydration';
 import { provideChunkedHydration } from '../provide-chunked-hydration';
 
 @Component({
@@ -291,7 +293,7 @@ describe('provideChunkedHydration', () => {
       expect(contents(fixture)).toEqual(['content']);
     });
 
-    it('does not hold it after the application was stable', async () => {
+    it('does not hold it for a view the client creates after the application was stable', async () => {
       setup();
       const first = TestBed.createComponent(LetHost);
       first.detectChanges();
@@ -299,13 +301,13 @@ describe('provideChunkedHydration', () => {
       await TestBed.inject(ApplicationRef).whenStable();
       await flushed();
 
-      // Angular has discarded the unclaimed server DOM by now.
       const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
-      const second = TestBed.createComponent(LetHost);
+      const second = TestBed.createComponent(BranchHost);
       second.detectChanges();
-      await firstValueFrom(second.componentInstance.rendered$);
+      await flushed();
 
       expect(hold).not.toHaveBeenCalled();
+      expect(contents(second)).toEqual(['content']);
     });
 
     it('does not hold it after the application was stable without a hold', async () => {
@@ -325,6 +327,71 @@ describe('provideChunkedHydration', () => {
 
       expect(hold).not.toHaveBeenCalled();
       expect(contents(fixture)).toEqual(['late']);
+    });
+  });
+
+  // What a `@defer (hydrate …)` block looks like when its trigger fires late:
+  // the anchors inside of it are in the document already.
+  describe('with server DOM that hydrates after the application was stable', () => {
+    async function stableApplication() {
+      setup();
+      const first = TestBed.createComponent(LetHost);
+      first.detectChanges();
+      await firstValueFrom(first.componentInstance.rendered$);
+      await TestBed.inject(ApplicationRef).whenStable();
+      await flushed();
+    }
+
+    it.each([
+      ['rxLet', LetHost],
+      ['rxIf', IfHost],
+      ['rxFor', ForHost],
+    ] as const)(
+      'holds the application until %s has rendered',
+      async (_, host) => {
+        await stableApplication();
+        const held = trackHolds();
+
+        const late = TestBed.createComponent<unknown>(host);
+        late.detectChanges();
+        expect(held()).toBe(1);
+        await flushed();
+
+        expect(held()).toBe(0);
+        expect(await getsStable(late)).toBe(true);
+      },
+    );
+
+    it('does so for every block', async () => {
+      await stableApplication();
+      const held = trackHolds();
+
+      for (let block = 0; block < 3; block++) {
+        const late = TestBed.createComponent(LetHost);
+        late.detectChanges();
+        expect(held()).toBe(1);
+        await flushed();
+        await TestBed.inject(ApplicationRef).whenStable();
+        await flushed();
+        expect(held()).toBe(0);
+      }
+    });
+
+    it('does not hold it for a value that arrives after the block', async () => {
+      await stableApplication();
+      const late = TestBed.createComponent(LetHost);
+      const value$ = new Subject<string>();
+      late.componentInstance.value$ = value$;
+      late.detectChanges();
+      await TestBed.inject(ApplicationRef).whenStable();
+      await flushed();
+
+      const held = trackHolds();
+      value$.next('late');
+      expect(held()).toBe(0);
+      await flushed();
+
+      expect(contents(late)).toEqual(['late']);
     });
   });
 
