@@ -31,13 +31,6 @@ export class RxHydrationWindow {
   #open = this.#platform.isServer;
 
   /**
-   * Whether the page is being rendered for a browser to hydrate. Every view
-   * that is created on the scheduler has to be awaited then: the page is
-   * serialized as soon as the application is stable.
-   */
-  readonly rendersOnServer = this.#platform.isServer;
-
-  /**
    * Whether the view behind `anchor` has server DOM to claim. Has to be asked
    * while the directive on the anchor is created.
    *

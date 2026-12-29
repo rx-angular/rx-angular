@@ -5,6 +5,7 @@ import {
 } from '@angular/core';
 import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
+  PLATFORM,
   type RxChunkedHydration,
 } from '@rx-angular/cdk/ssr';
 import { defer } from 'rxjs';
@@ -61,10 +62,11 @@ export function provideChunkedHydration(): EnvironmentProviders {
 }
 
 function chunkedHydration(): RxChunkedHydration {
+  const { isServer } = inject(PLATFORM);
   const hydrationWindow = inject(RxHydrationWindow);
 
   return (anchor) => {
-    if (!hydrationWindow.rendersOnServer && !hydrationWindow.canClaim(anchor)) {
+    if (!isServer && !hydrationWindow.canClaim(anchor)) {
       return null;
     }
     return {
