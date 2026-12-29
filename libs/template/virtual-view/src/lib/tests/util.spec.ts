@@ -1,18 +1,8 @@
-import { isPlatformBrowser, isPlatformServer } from '@angular/common';
-import { inject, InjectionToken, PLATFORM_ID, signal } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { fc, test } from '@fast-check/vitest';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import { effectOnceIf } from '../util';
-
-/**
- * Shape reported by the {@link PLATFORM} token factory in `util.ts`.
- */
-interface PlatformView {
-  isServer: boolean;
-  isBrowser: boolean;
-  isServerRenderer: boolean;
-}
 
 describe('util', () => {
   describe('PLATFORM token', () => {
@@ -21,9 +11,6 @@ describe('util', () => {
     });
 
     it('reports isBrowser=true and isServer=false under a browser platform id (Req 5.1)', () => {
-      // Default jsdom TestBed runs on the browser platform. Because PLATFORM is
-      // `providedIn: 'platform'`, injecting it here resolves the real factory
-      // against the browser platform id.
       TestBed.configureTestingModule({});
 
       const platform = TestBed.inject(PLATFORM);
@@ -33,33 +20,11 @@ describe('util', () => {
     });
 
     it('reports isServer=true and isBrowser=false under a server platform id (Req 5.2)', () => {
-      // The `PLATFORM` token is platform-scoped, so overriding PLATFORM_ID in the
-      // module injector alone cannot flip the already-created platform view.
-      // Re-register the token at the root injector using the SAME factory logic
-      // as `util.ts` (real `isPlatformServer`/`isPlatformBrowser`) so it reads the
-      // server PLATFORM_ID provided below.
-      const SERVER_PLATFORM = new InjectionToken<PlatformView>(
-        'SERVER_PLATFORM_TEST',
-      );
-
       TestBed.configureTestingModule({
-        providers: [
-          { provide: PLATFORM_ID, useValue: 'server' },
-          {
-            provide: SERVER_PLATFORM,
-            useFactory: (): PlatformView => {
-              const platformId = inject(PLATFORM_ID);
-              return {
-                isServer: isPlatformServer(platformId),
-                isBrowser: isPlatformBrowser(platformId),
-                isServerRenderer: false,
-              };
-            },
-          },
-        ],
+        providers: [{ provide: PLATFORM_ID, useValue: 'server' }],
       });
 
-      const platform = TestBed.inject(SERVER_PLATFORM);
+      const platform = TestBed.inject(PLATFORM);
 
       expect(platform.isServer).toBe(true);
       expect(platform.isBrowser).toBe(false);

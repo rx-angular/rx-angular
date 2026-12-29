@@ -64,10 +64,7 @@ export function configureBrowser(opts: HarnessOptions): void {
  * Configures a TestBed on the server platform.
  *
  * Identical to {@link configureBrowser} but additionally provides
- * `PLATFORM_ID: 'server'` and an explicit root override for the {@link PLATFORM}
- * token. Because `PLATFORM` is `providedIn: 'platform'`, overriding it at the
- * root guarantees the observer / resize-observer / directive all see the server
- * platform view regardless of injector scoping.
+ * `PLATFORM_ID: 'server'` and an explicit override for the {@link PLATFORM} token.
  */
 export function configureServer(opts: HarnessOptions): void {
   TestBed.resetTestingModule();
