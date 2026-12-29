@@ -6,7 +6,7 @@ import { type OperatorFunction } from 'rxjs';
  *
  * @internal
  */
-export interface RxHydrationBoundary {
+interface RxHydrationBoundary {
   /**
    * Keeps the application unstable until the returned function is called.
    *

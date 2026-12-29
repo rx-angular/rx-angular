@@ -8,5 +8,4 @@ export { PLATFORM } from './lib/platform';
 export {
   INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
   INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
-  type RxHydrationBoundary,
 } from './lib/scheduled-hydration';

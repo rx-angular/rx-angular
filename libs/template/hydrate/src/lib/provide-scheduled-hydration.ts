@@ -10,7 +10,6 @@ import {
   INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
   INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
   PLATFORM,
-  type RxHydrationBoundary,
 } from '@rx-angular/cdk/ssr';
 import { pipe } from 'rxjs';
 import { finalize, tap } from 'rxjs/operators';
@@ -73,7 +72,7 @@ function scheduledHydration() {
   let open = false;
 
   const hold = () => (open ? pendingTasks.add() : null);
-  const boundary: RxHydrationBoundary = {
+  const boundary: typeof INTERNAL_RX_NOOP_SCHEDULED_HYDRATION = {
     hold,
     holdWhile: (render) => {
       let release: VoidFunction | null = null;
