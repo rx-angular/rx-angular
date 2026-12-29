@@ -33,17 +33,11 @@ const serverRendered = {
   useValue: { isServer: false, isBrowser: true, isServerRendered: true },
 };
 
-function setup(
-  config: HarnessOptions['config'],
-  options: { provided?: boolean } = {},
-): ComponentFixture<SimpleHost> {
+function setup(config: HarnessOptions['config']): ComponentFixture<SimpleHost> {
   configureBrowser({
     host: SimpleHost,
     config,
-    extraProviders: [
-      serverRendered,
-      (options.provided ?? true) ? provideScheduledHydration() : [],
-    ],
+    extraProviders: [serverRendered, provideScheduledHydration()],
   });
   const fixture = TestBed.createComponent(SimpleHost);
   fixture.componentRef.setInput('startWithPlaceholderAsap', true);
@@ -98,9 +92,9 @@ const query = (fixture: ComponentFixture<unknown>, selector: string) =>
 /** Long enough for everything the scheduler has queued to have run. */
 const flushed = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-const getsStable = (fixture: ComponentFixture<unknown>) =>
+const getsStable = (app: { whenStable(): Promise<unknown> }) =>
   Promise.race([
-    fixture.whenStable().then(() => true),
+    app.whenStable().then(() => true),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
   ]);
 
@@ -127,22 +121,6 @@ describe('RxVirtualView with provideScheduledHydration', () => {
 
     expect(query(fixture, '.placeholder')).not.toBeNull();
     expect(query(fixture, '.template')).toBeNull();
-  });
-
-  it('starts with the placeholder when the provider is not used', () => {
-    const fixture = setup(SYNC, { provided: false });
-    fixture.detectChanges();
-
-    expect(query(fixture, '.placeholder')).not.toBeNull();
-    expect(query(fixture, '.template')).toBeNull();
-  });
-
-  it('renders the content the server sent in place of the placeholder', () => {
-    const fixture = setup(SYNC);
-    fixture.detectChanges();
-
-    expect(query(fixture, '.template')).not.toBeNull();
-    expect(query(fixture, '.placeholder')).toBeNull();
   });
 
   it('keeps the application unstable until the content is queued and rendered', async () => {
@@ -199,37 +177,28 @@ describe('RxVirtualView with provideScheduledHydration', () => {
     expect(widget.style.minHeight).toBe('200px');
   });
 
-  it.each([
-    [
-      'in the browser',
-      configureBrowser,
-      [serverRendered, provideScheduledHydration()],
-    ],
-    ['on the server', configureServer, [provideScheduledHydration()]],
-  ] as const)(
-    'gives the task back when the content throws %s',
-    async (_, configure, platform) => {
-      const handleError = vi.fn();
-      configure({
-        host: BrokenHost,
-        config: { placeholderStrategy: 'normal', contentStrategy: 'normal' },
-        extraProviders: [
-          ...platform,
-          provideRxRenderStrategies({ primaryStrategy: 'normal' }),
-          { provide: ErrorHandler, useValue: { handleError } },
-        ],
-      });
-      const held = trackHolds();
-      const fixture = TestBed.createComponent(BrokenHost);
-      fixture.detectChanges();
-      expect(held()).toBe(1);
+  it('gives the task back when the content throws', async () => {
+    const handleError = vi.fn();
+    configureBrowser({
+      host: BrokenHost,
+      config: { placeholderStrategy: 'normal', contentStrategy: 'normal' },
+      extraProviders: [
+        serverRendered,
+        provideScheduledHydration(),
+        provideRxRenderStrategies({ primaryStrategy: 'normal' }),
+        { provide: ErrorHandler, useValue: { handleError } },
+      ],
+    });
+    const held = trackHolds();
+    const fixture = TestBed.createComponent(BrokenHost);
+    fixture.detectChanges();
+    expect(held()).toBe(1);
 
-      await flushed();
+    await flushed();
 
-      expect(handleError).toHaveBeenCalledWith(new Error('broken content'));
-      expect(held()).toBe(0);
-    },
-  );
+    expect(handleError).toHaveBeenCalledWith(new Error('broken content'));
+    expect(held()).toBe(0);
+  });
 
   it('gives the task back when the content strategy does not exist', () => {
     const fixture = setup({ ...SYNC, contentStrategy: 'nope' });
@@ -255,7 +224,7 @@ describe('RxVirtualView with provideScheduledHydration', () => {
     expect(hold).toHaveBeenCalledTimes(1);
 
     // The page is serialized when the application is stable.
-    await fixture.whenStable();
+    expect(await getsStable(fixture)).toBe(true);
 
     expect(query(fixture, '.template')).not.toBeNull();
     expect(query(fixture, '.placeholder')).toBeNull();

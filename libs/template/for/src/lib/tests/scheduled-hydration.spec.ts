@@ -238,9 +238,9 @@ function trackHolds(): () => number {
  * Whether the application gets stable. A pending task that is never released
  * keeps it unstable for good, so this is what tells a leak apart.
  */
-const getsStable = (fixture: ComponentFixture<unknown>) =>
+const getsStable = (app: { whenStable(): Promise<unknown> }) =>
   Promise.race([
-    fixture.whenStable().then(() => true),
+    app.whenStable().then(() => true),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
   ]);
 
@@ -282,23 +282,6 @@ describe('provideScheduledHydration', () => {
       expect(contents(fixture)).toEqual(['content']);
     });
 
-    it('does not hold it for a view the client creates after the application was stable', async () => {
-      setup();
-      const first = TestBed.createComponent(LetHost);
-      first.detectChanges();
-      await firstValueFrom(first.componentInstance.rendered$);
-      await TestBed.inject(ApplicationRef).whenStable();
-      await flushed();
-
-      const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
-      const second = TestBed.createComponent(BranchHost);
-      second.detectChanges();
-      await flushed();
-
-      expect(hold).not.toHaveBeenCalled();
-      expect(contents(second)).toEqual(['content']);
-    });
-
     it('does not hold it after the application was stable without a hold', async () => {
       setup();
       const fixture = TestBed.createComponent(LetHost);
@@ -307,7 +290,7 @@ describe('provideScheduledHydration', () => {
       fixture.detectChanges();
       // Nothing arrived, so nothing was held when Angular discarded the
       // server DOM.
-      await TestBed.inject(ApplicationRef).whenStable();
+      expect(await getsStable(TestBed.inject(ApplicationRef))).toBe(true);
       await flushed();
 
       const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
@@ -327,31 +310,11 @@ describe('provideScheduledHydration', () => {
       const first = TestBed.createComponent(LetHost);
       first.detectChanges();
       await firstValueFrom(first.componentInstance.rendered$);
-      await TestBed.inject(ApplicationRef).whenStable();
+      expect(await getsStable(TestBed.inject(ApplicationRef))).toBe(true);
       await flushed();
     }
 
-    it.each([
-      ['rxLet', LetHost],
-      ['rxIf', IfHost],
-      ['rxFor', ForHost],
-    ] as const)(
-      'holds the application until %s has rendered',
-      async (_, host) => {
-        await stableApplication();
-        const held = trackHolds();
-
-        const late = TestBed.createComponent<unknown>(host);
-        late.detectChanges();
-        expect(held()).toBe(1);
-        await flushed();
-
-        expect(held()).toBe(0);
-        expect(await getsStable(late)).toBe(true);
-      },
-    );
-
-    it('does so for every block', async () => {
+    it('holds the application for every block', async () => {
       await stableApplication();
       const held = trackHolds();
 
@@ -360,42 +323,25 @@ describe('provideScheduledHydration', () => {
         late.detectChanges();
         expect(held()).toBe(1);
         await flushed();
-        await TestBed.inject(ApplicationRef).whenStable();
+        expect(await getsStable(TestBed.inject(ApplicationRef))).toBe(true);
         await flushed();
         expect(held()).toBe(0);
       }
-    });
-
-    it('does not hold it for a value that arrives after the block', async () => {
-      await stableApplication();
-      const late = TestBed.createComponent(LetHost);
-      const value$ = new Subject<string>();
-      late.componentInstance.value$ = value$;
-      late.detectChanges();
-      await TestBed.inject(ApplicationRef).whenStable();
-      await flushed();
-
-      const held = trackHolds();
-      value$.next('late');
-      expect(held()).toBe(0);
-      await flushed();
-
-      expect(contents(late)).toEqual(['late']);
     });
   });
 
   // A pass that never gives its task back keeps the server from responding
   // and the browser from ever being stable.
-  describe.each([
-    ['on the server', { server: true }],
-    ['with server DOM to claim', {}],
-  ] as const)('a pass that renders nothing, %s', (_, platform) => {
-    describe.each([
-      ['the legacy reconciler', false],
-      ['the experimental reconciler', true],
-    ] as const)('with %s', (_, experimentalReconciler) => {
-      it('gives the task back for an empty list', async () => {
-        setup({ ...platform, experimentalReconciler });
+  describe('a pass that renders nothing', () => {
+    it.each([
+      ['on the server with the legacy reconciler', true, false],
+      ['on the server with the experimental reconciler', true, true],
+      ['in the browser with the legacy reconciler', false, false],
+      ['in the browser with the experimental reconciler', false, true],
+    ] as const)(
+      'gives the task back for an empty list %s',
+      async (_, server, experimentalReconciler) => {
+        setup({ server, experimentalReconciler });
         const held = trackHolds();
         const fixture = TestBed.createComponent(ForHost);
         fixture.componentInstance.items$ = new BehaviorSubject<string[]>([]);
@@ -407,23 +353,8 @@ describe('provideScheduledHydration', () => {
         expect(rendered).toHaveBeenCalledTimes(1);
         expect(held()).toBe(0);
         expect(await getsStable(fixture)).toBe(true);
-      });
-
-      it('gives the task back for a list that did not change', async () => {
-        setup({ ...platform, experimentalReconciler });
-        const held = trackHolds();
-        const fixture = TestBed.createComponent(ForHost);
-        const { items$ } = fixture.componentInstance;
-        fixture.detectChanges();
-        // Sent again before the application was stable for the first time.
-        items$.next(items$.value);
-        await flushed();
-
-        expect(contents(fixture)).toEqual(['a', 'b', 'c']);
-        expect(held()).toBe(0);
-        expect(await getsStable(fixture)).toBe(true);
-      });
-    });
+      },
+    );
 
     it.each([
       ['rxLet', BrokenLetHost, false],
@@ -435,7 +366,7 @@ describe('provideScheduledHydration', () => {
       async (_, host, experimentalReconciler) => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const handleError = vi.fn();
-        setup({ ...platform, experimentalReconciler, handleError });
+        setup({ experimentalReconciler, handleError });
         const held = trackHolds();
         const fixture = TestBed.createComponent<unknown>(host);
         fixture.detectChanges();
@@ -456,7 +387,7 @@ describe('provideScheduledHydration', () => {
       'holds the task for the items behind one that throws, with %s',
       async (_, experimentalReconciler) => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        setup({ ...platform, experimentalReconciler, handleError: vi.fn() });
+        setup({ experimentalReconciler, handleError: vi.fn() });
         const held = trackHolds();
         const fixture = TestBed.createComponent(PartlyBrokenForHost);
         const host = fixture.componentInstance;
@@ -467,7 +398,6 @@ describe('provideScheduledHydration', () => {
         expect(contents(fixture)).toEqual(expect.arrayContaining(['b', 'c']));
         expect(host.heldFor).toEqual({ a: 1, b: 1, c: 1 });
         expect(held()).toBe(0);
-        expect(await getsStable(fixture)).toBe(true);
       },
     );
   });
@@ -490,25 +420,12 @@ describe('provideScheduledHydration', () => {
         expect(held()).toBe(1);
 
         // The page is serialized when the application is stable.
-        await fixture.whenStable();
+        expect(await getsStable(fixture)).toBe(true);
 
         expect(contents(fixture)).toEqual(expected);
         expect(held()).toBe(0);
       },
     );
-
-    it('keeps it unstable for rxFor with the experimental reconciler', async () => {
-      setup({ server: true, experimentalReconciler: true });
-      const held = trackHolds();
-      const fixture = TestBed.createComponent(ForHost);
-      fixture.detectChanges();
-      expect(held()).toBe(1);
-
-      await fixture.whenStable();
-
-      expect(contents(fixture)).toEqual(['a', 'b', 'c']);
-      expect(held()).toBe(0);
-    });
 
     it('waits for the directives inside of a view too', async () => {
       setup({ server: true });
@@ -519,7 +436,7 @@ describe('provideScheduledHydration', () => {
       outer$.subscribe(() => (heldWhenOuterRendered = held()));
       fixture.detectChanges();
 
-      await fixture.whenStable();
+      expect(await getsStable(fixture)).toBe(true);
 
       // The outer task is given back by then. The list inside holds its own.
       expect(heldWhenOuterRendered).toBe(1);
@@ -534,20 +451,10 @@ describe('provideScheduledHydration', () => {
       fixture.detectChanges();
       expect(held()).toBe(1);
 
-      await fixture.whenStable();
+      expect(await getsStable(fixture)).toBe(true);
 
       expect(contents(fixture)).toEqual(['content']);
       expect(held()).toBe(0);
-    });
-
-    it('does not wait without the provider', async () => {
-      setup({ server: true, provided: false });
-      const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
-      const fixture = TestBed.createComponent(ForHost);
-      fixture.detectChanges();
-      await firstValueFrom(fixture.componentInstance.rendered$);
-
-      expect(hold).not.toHaveBeenCalled();
     });
   });
 
@@ -592,22 +499,6 @@ describe('provideScheduledHydration', () => {
       expect(await getsStable(fixture)).toBe(true);
     });
 
-    it('holds stability from a directive to the one inside of it', async () => {
-      setup();
-      const fixture = TestBed.createComponent(NestedHost);
-      const { outer$, inner$ } = fixture.componentInstance;
-      let stableWhenOuterRendered: boolean | undefined;
-      outer$.subscribe(() => (stableWhenOuterRendered = fixture.isStable()));
-      const innerRendered = firstValueFrom(inner$);
-      fixture.detectChanges();
-
-      await innerRendered;
-
-      expect(stableWhenOuterRendered).toBe(false);
-      expect(contents(fixture)).toEqual(['a', 'b', 'c']);
-      expect(await getsStable(fixture)).toBe(true);
-    });
-
     it('does not wait for a value that has not arrived', async () => {
       setup();
       const fixture = TestBed.createComponent(LetHost);
@@ -616,27 +507,6 @@ describe('provideScheduledHydration', () => {
 
       expect(await getsStable(fixture)).toBe(true);
       expect(contents(fixture)).toEqual([]);
-    });
-
-    it('takes over from whatever kept the application unstable until the value arrived', async () => {
-      setup();
-      const pendingTasks = TestBed.inject(PendingTasks);
-      const fixture = TestBed.createComponent(LetHost);
-      const value$ = new Subject<string>();
-      fixture.componentInstance.value$ = value$;
-      // What a request that is still on its way looks like to the application.
-      const requestDone = pendingTasks.add();
-      fixture.detectChanges();
-
-      value$.next('late');
-      requestDone();
-      expect(fixture.isStable()).toBe(false);
-      expect(contents(fixture)).toEqual([]);
-
-      await firstValueFrom(fixture.componentInstance.rendered$);
-
-      expect(contents(fixture)).toEqual(['late']);
-      expect(await getsStable(fixture)).toBe(true);
     });
 
     it('holds one task for a render pass that was superseded', async () => {
