@@ -209,7 +209,7 @@ More demos:
 <Since version="22.1" />
 
 On a server-rendered page, every item claims the DOM the server rendered, as a task of its own on the directive's strategy, only with
-[`provideScheduledHydration`](./provide-scheduled-hydration.md) in the app config.
+[`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) in the app config.
 Without it the directive renders again what the server already rendered.
 
 A list is then hydrated item by item, and the scheduler yields to the browser

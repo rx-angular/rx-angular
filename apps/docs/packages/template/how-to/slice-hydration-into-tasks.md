@@ -40,7 +40,7 @@ directives have queued before it sends the page, the browser to claim them.
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/cdk/ssr';
 
 export const appConfig: ApplicationConfig = {
   providers: [provideClientHydration(withEventReplay()), provideScheduledHydration()],
@@ -145,7 +145,7 @@ Load the page with a full page load in a development build and check two things.
 
 ## See also
 
-- Reference: [`provideScheduledHydration`](../reference/provide-scheduled-hydration.md)
+- Reference: [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration)
 - How-to: [How to tune rendering with strategies](./tune-rendering-with-strategies.md)
 - Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)

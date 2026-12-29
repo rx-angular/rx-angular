@@ -173,7 +173,7 @@ cards. The page is stable about 8% later.
 ## Referenced by
 
 - [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks): the task-oriented guide.
-- [`provideScheduledHydration`](/docs/packages/template/reference/provide-scheduled-hydration): what the provider changes for each directive.
+- [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration): what the provider changes for each directive.
 - [How to use RxVirtualView with hydration (SSR)](/docs/packages/template/how-to/virtual-view-with-hydration): virtual views on a server-rendered page.
 
 ## See also

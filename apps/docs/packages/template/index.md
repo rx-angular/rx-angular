@@ -25,8 +25,9 @@ The directives give you two things native control flow does not:
   loading and error UI without hand-written boilerplate.
 
 On a server-rendered page the same scheduler can hydrate what the server sent.
-With `provideScheduledHydration()` the directives claim the server-rendered DOM
-one task at a time. See [How to slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
+With [`provideScheduledHydration()`](/docs/packages/cdk/reference/provide-scheduled-hydration)
+from `@rx-angular/cdk/ssr` the directives claim the server-rendered DOM one task
+at a time. See [How to slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
 
 ## When to use it
 
@@ -60,7 +61,6 @@ Each feature is a standalone directive or pipe imported from its own entry point
 | `@rx-angular/template/unpatch`           | `RxUnpatch`                          | Opt DOM events out of Zone.js patching (legacy, Zone.js only). |
 | `@rx-angular/template/virtual-scrolling` | `RxVirtualFor`, viewport, strategies | High-performance virtual scrolling.                            |
 | `@rx-angular/template/virtual-view`      | `RxVirtualView`                      | Viewport-based view virtualization (developer preview).        |
-| `@rx-angular/template/hydrate`           | `provideScheduledHydration`          | Hydration sliced into scheduled tasks (developer preview).     |
 
 Import the directives you need directly into a standalone component:
 
@@ -90,7 +90,7 @@ export class AnyComponent {}
   [slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
 - **Reference:** [`RxLet`](./reference/rx-let.md), [`RxFor`](./reference/rx-for.md),
   [`RxIf`](./reference/rx-if.md), [`RxVirtualFor`](./reference/rx-virtual-for.md),
-  and [`provideScheduledHydration`](./reference/provide-scheduled-hydration.md).
+  and [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration).
 - **Concept:** [Understanding change detection in Angular](/docs/concepts/change-detection).
   [The reactive context](/docs/concepts/reactive-context) and
   [concurrent scheduling](/docs/concepts/concurrent-scheduling) cover the two

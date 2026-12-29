@@ -1,8 +1,5 @@
 import { Routes } from '@angular/router';
-import {
-  INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
-  INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
-} from '@rx-angular/cdk/ssr';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { BasicHydrationDemoComponent } from './demos/basic-demo.component';
 import { DeferredContentDemoComponent } from './demos/deferred-content-demo.component';
 import { DisabledDemoComponent } from './demos/disabled-demo.component';
@@ -10,6 +7,7 @@ import { IfElseSwapDemoComponent } from './demos/if-else-swap-demo.component';
 import { LateHostDemoComponent } from './demos/late-host-demo.component';
 import { SwitchSwapDemoComponent } from './demos/switch-swap-demo.component';
 import { scheduledRoutes } from './scheduled/scheduled.routes';
+import { noopHydration } from './scheduled/unprovided-hydration';
 
 export const routes: Routes = [
   {
@@ -22,7 +20,7 @@ export const routes: Routes = [
     providers: [
       {
         provide: INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
-        useValue: () => INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
+        useValue: noopHydration,
       },
     ],
     children: [

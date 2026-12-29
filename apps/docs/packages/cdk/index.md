@@ -44,19 +44,19 @@ control flow (`@if`/`@for`/`@switch`).
 The CDK ships as a set of independently importable secondary entry points, so you pull
 in only what you use:
 
-| Entry point                           | What it provides                                                                                                                                                                  | Where it surfaces                         |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `@rx-angular/cdk/render-strategies`   | The render-strategy system, the `RxStrategyProvider` and `rxScheduleTask`: concurrent, priority-based scheduling of change detection and of any other work.                       | Template journey (rendering & scheduling) |
-| `@rx-angular/cdk/transformations`     | Pure, immutable array/object update helpers (`insert`, `remove`, `update`, `upsert`, `toDictionary`, `patch`, `setProp`, `deleteProp`, `slice`, `toggle`, …).                     | State journey (immutable updates)         |
-| `@rx-angular/cdk/coercing`            | Reactive-input coercion: turn Observables or static values into a single Observable input stream.                                                                                 | CDK reference / how-to                    |
-| `@rx-angular/cdk/notifications`       | `RxNotification`, `rxMaterialize`, and `toRx*Notification`: stream-level materialization of the reactive context (suspense / next / error / complete).                            | CDK reference                             |
-| `@rx-angular/cdk/ssr`                 | `HydrationTracker` / `provideHydrationTracker`: an app-wide "fully hydrated" signal for SSR apps.                                                                                 | CDK reference / how-to                    |
-| `@rx-angular/cdk/coalescing`          | The `coalesceWith` RxJS operator for coalescing work over a duration selector.                                                                                                    | Legacy · Zone.js shelf                    |
-| `@rx-angular/cdk/zone-configurations` | Zone.js flag configuration helpers.                                                                                                                                               | Legacy · Zone.js shelf                    |
-| `@rx-angular/cdk/zone-less/browser`   | Zone-unpatched browser APIs: `cancelAnimationFrame`, `clearInterval`, `clearTimeout`, `Promise`, `requestAnimationFrame`, `setInterval`, `setTimeout`, `unpatchAddEventListener`. | Zoneless & Zone.js concept                |
-| `@rx-angular/cdk/internals/core`      | Low-level internals, including `getZoneUnPatchedApi`.                                                                                                                             | Internals                                 |
-| `@rx-angular/cdk/internals/scheduler` | The concurrent scheduler powering the render strategies.                                                                                                                          | Internals                                 |
-| `@rx-angular/cdk/template`            | EmbeddedView management primitives underpinning the template directives.                                                                                                          | Internals                                 |
+| Entry point                           | What it provides                                                                                                                                                                    | Where it surfaces                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `@rx-angular/cdk/render-strategies`   | The render-strategy system, the `RxStrategyProvider` and `rxScheduleTask`: concurrent, priority-based scheduling of change detection and of any other work.                         | Template journey (rendering & scheduling) |
+| `@rx-angular/cdk/transformations`     | Pure, immutable array/object update helpers (`insert`, `remove`, `update`, `upsert`, `toDictionary`, `patch`, `setProp`, `deleteProp`, `slice`, `toggle`, …).                       | State journey (immutable updates)         |
+| `@rx-angular/cdk/coercing`            | Reactive-input coercion: turn Observables or static values into a single Observable input stream.                                                                                   | CDK reference / how-to                    |
+| `@rx-angular/cdk/notifications`       | `RxNotification`, `rxMaterialize`, and `toRx*Notification`: stream-level materialization of the reactive context (suspense / next / error / complete).                              | CDK reference                             |
+| `@rx-angular/cdk/ssr`                 | `HydrationTracker` / `provideHydrationTracker`: an app-wide "fully hydrated" signal for SSR apps. `provideScheduledHydration`: hydrates the template directives in scheduled tasks. | CDK reference / how-to                    |
+| `@rx-angular/cdk/coalescing`          | The `coalesceWith` RxJS operator for coalescing work over a duration selector.                                                                                                      | Legacy · Zone.js shelf                    |
+| `@rx-angular/cdk/zone-configurations` | Zone.js flag configuration helpers.                                                                                                                                                 | Legacy · Zone.js shelf                    |
+| `@rx-angular/cdk/zone-less/browser`   | Zone-unpatched browser APIs: `cancelAnimationFrame`, `clearInterval`, `clearTimeout`, `Promise`, `requestAnimationFrame`, `setInterval`, `setTimeout`, `unpatchAddEventListener`.   | Zoneless & Zone.js concept                |
+| `@rx-angular/cdk/internals/core`      | Low-level internals, including `getZoneUnPatchedApi`.                                                                                                                               | Internals                                 |
+| `@rx-angular/cdk/internals/scheduler` | The concurrent scheduler powering the render strategies.                                                                                                                            | Internals                                 |
+| `@rx-angular/cdk/template`            | EmbeddedView management primitives underpinning the template directives.                                                                                                            | Internals                                 |
 
 ## Demos
 
@@ -82,6 +82,9 @@ in only what you use:
 - **Track SSR hydration**:
   [`HydrationTracker` reference](./reference/hydration-tracker.md) ·
   [How to track app hydration](./how-to/track-app-hydration.md).
+- **Hydrate in scheduled tasks**:
+  [`provideScheduledHydration` reference](./reference/provide-scheduled-hydration.md) ·
+  [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks).
 - **Concept: [Understanding change detection in Angular](/docs/concepts/change-detection)**,
   the "why" behind render strategies and the scheduling the CDK provides.
 

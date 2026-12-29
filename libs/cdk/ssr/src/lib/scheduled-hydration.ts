@@ -6,7 +6,7 @@ import { type OperatorFunction } from 'rxjs';
  *
  * @internal
  */
-interface RxHydrationBoundary {
+export interface RxHydrationBoundary {
   /**
    * Keeps the application unstable until the returned function is called.
    *
@@ -32,7 +32,7 @@ export const INTERNAL_RX_NOOP_SCHEDULED_HYDRATION: RxHydrationBoundary = {
 
 /**
  * The implementation the template directives hydrate with. Does nothing by
- * default, `@rx-angular/template/hydrate` provides the one that hydrates.
+ * default, `provideScheduledHydration()` supplies the one that hydrates.
  *
  * Has to be called while the directive is created: it injects the element the
  * directive sits on.

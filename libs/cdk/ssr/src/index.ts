@@ -5,7 +5,5 @@ export {
 } from './lib/config';
 export { HydrationTracker } from './lib/hydration-tracker';
 export { PLATFORM } from './lib/platform';
-export {
-  INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
-  INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
-} from './lib/scheduled-hydration';
+export { provideScheduledHydration } from './lib/provide-scheduled-hydration';
+export { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from './lib/scheduled-hydration';

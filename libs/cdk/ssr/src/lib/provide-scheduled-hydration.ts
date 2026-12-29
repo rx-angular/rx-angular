@@ -6,13 +6,14 @@ import {
   makeEnvironmentProviders,
   PendingTasks,
 } from '@angular/core';
+import { pipe } from 'rxjs';
+import { finalize, tap } from 'rxjs/operators';
+import { PLATFORM } from './platform';
 import {
   INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
   INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
-  PLATFORM,
-} from '@rx-angular/cdk/ssr';
-import { pipe } from 'rxjs';
-import { finalize, tap } from 'rxjs/operators';
+  type RxHydrationBoundary,
+} from './scheduled-hydration';
 
 /**
  * @description
@@ -41,7 +42,7 @@ import { finalize, tap } from 'rxjs/operators';
  * ```ts
  * // app.config.ts
  * import { provideClientHydration } from '@angular/platform-browser';
- * import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+ * import { provideScheduledHydration } from '@rx-angular/cdk/ssr';
  *
  * export const appConfig: ApplicationConfig = {
  *   providers: [provideClientHydration(), provideScheduledHydration()],
@@ -72,7 +73,7 @@ function scheduledHydration() {
   let open = false;
 
   const hold = () => (open ? pendingTasks.add() : null);
-  const boundary: typeof INTERNAL_RX_NOOP_SCHEDULED_HYDRATION = {
+  const boundary: RxHydrationBoundary = {
     hold,
     holdWhile: (render) => {
       let release: VoidFunction | null = null;

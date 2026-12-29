@@ -13,8 +13,10 @@ import {
   provideRxRenderStrategies,
   RX_CONCURRENT_STRATEGIES,
 } from '@rx-angular/cdk/render-strategies';
-import { HydrationTracker } from '@rx-angular/cdk/ssr';
-import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+import {
+  HydrationTracker,
+  provideScheduledHydration,
+} from '@rx-angular/cdk/ssr';
 import { provideVirtualViewConfig } from '@rx-angular/template/virtual-view';
 import { switchMap, tap } from 'rxjs';
 import { routes } from './app.routes';

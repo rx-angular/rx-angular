@@ -5,7 +5,7 @@ A server-rendered app that shows how RxAngular's template directives hydrate.
 - The pages at the top level cover `rxVirtualView` on a server-rendered page and
   `HydrationTracker`. They run without `provideScheduledHydration()`.
 - The pages under `/scheduled` cover `provideScheduledHydration()` from
-  `@rx-angular/template/hydrate`, for `*rxLet`, `*rxIf`, `*rxFor` and
+  `@rx-angular/cdk/ssr`, for `*rxLet`, `*rxIf`, `*rxFor` and
   `rxVirtualView`. The rest of this page is about them.
 
 ## Scheduled hydration

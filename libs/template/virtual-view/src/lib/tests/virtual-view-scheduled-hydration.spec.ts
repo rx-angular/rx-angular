@@ -6,8 +6,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+import { PLATFORM, provideScheduledHydration } from '@rx-angular/cdk/ssr';
 import { RxVirtualView } from '../virtual-view.directive';
 import { RxVirtualViewContent } from '../virtual-view-content.directive';
 import { RxVirtualViewObserver } from '../virtual-view-observer.directive';

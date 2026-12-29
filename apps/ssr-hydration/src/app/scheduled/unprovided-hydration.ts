@@ -1,5 +1,12 @@
 import { InjectionToken } from '@angular/core';
-import { INTERNAL_RX_NOOP_SCHEDULED_HYDRATION } from '@rx-angular/cdk/ssr';
+import { Observable } from 'rxjs';
+
+/** What the directives do without `provideScheduledHydration()`. */
+export const noopHydration = () => ({
+  hold: () => null,
+  holdWhile: <T, R>(render: (values$: Observable<T>) => Observable<R>) =>
+    render,
+});
 
 /**
  * What the directives get on the pages that show an application without
@@ -8,5 +15,5 @@ import { INTERNAL_RX_NOOP_SCHEDULED_HYDRATION } from '@rx-angular/cdk/ssr';
  */
 export const UNPROVIDED_HYDRATION = new InjectionToken('unprovided-hydration', {
   providedIn: 'root',
-  factory: () => () => INTERNAL_RX_NOOP_SCHEDULED_HYDRATION,
+  factory: () => noopHydration,
 });

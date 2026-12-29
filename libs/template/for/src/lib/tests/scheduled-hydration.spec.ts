@@ -8,16 +8,13 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
-import {
-  provideExperimentalRxForReconciliation,
-  provideLegacyRxForReconciliation,
-  RxFor,
-} from '@rx-angular/template/for';
+import { PLATFORM, provideScheduledHydration } from '@rx-angular/cdk/ssr';
 import { RxIf } from '@rx-angular/template/if';
 import { RxLet } from '@rx-angular/template/let';
 import { BehaviorSubject, firstValueFrom, Observable, Subject } from 'rxjs';
-import { provideScheduledHydration } from '../provide-scheduled-hydration';
+import { RxFor } from '../for.directive';
+import { provideExperimentalRxForReconciliation } from '../provide-experimental-reconciler';
+import { provideLegacyRxForReconciliation } from '../provide-legacy-reconciler';
 
 @Component({
   selector: 'rx-let-host',

@@ -1,14 +1,14 @@
 ---
 title: 'provideScheduledHydration'
-package: template
+package: cdk
 sidebar_label: 'provideScheduledHydration'
-sidebar_position: 9
-tags: [template, api-reference]
+sidebar_position: 8
+tags: [cdk, api-reference]
 ---
 
 # provideScheduledHydration
 
-<Since version="22.1" />
+<Since version="22.2" />
 
 :::info Developer preview
 
@@ -16,8 +16,9 @@ This feature is under developer preview. It won't follow semver.
 
 :::
 
-`provideScheduledHydration()` lets the template directives hydrate what the
-server rendered. Each view they create claims its server-rendered DOM as a task
+`provideScheduledHydration()` lets the directives of
+[`@rx-angular/template`](/docs/packages/template) hydrate what the server
+rendered. Each view they create claims its server-rendered DOM as a task
 of its own on the render strategy of the directive.
 
 Without it, the directives render a server-rendered page again. They create
@@ -29,12 +30,12 @@ queued, so the page is sent with all of them.
 
 > **Why this matters:** see [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works).
 >
-> **Task:** see [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md).
+> **Task:** see [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks).
 
 ## Import
 
 ```typescript
-import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/cdk/ssr';
 ```
 
 ## Signature
@@ -53,7 +54,7 @@ claim them.
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
-import { provideScheduledHydration } from '@rx-angular/template/hydrate';
+import { provideScheduledHydration } from '@rx-angular/cdk/ssr';
 
 export const appConfig: ApplicationConfig = {
   providers: [provideClientHydration(withEventReplay()), provideScheduledHydration()],
@@ -148,8 +149,8 @@ as a hydration mismatch and the directive renders again.
 
 ## See also
 
-- How-to: [How to slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
-- How-to: [How to use RxVirtualView with hydration (SSR)](../how-to/virtual-view-with-hydration.md)
-- Reference: [Concurrent strategies](/docs/packages/cdk/reference/concurrent-strategies)
+- How-to: [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks)
+- How-to: [How to use RxVirtualView with hydration (SSR)](/docs/packages/template/how-to/virtual-view-with-hydration)
+- Reference: [Concurrent strategies](./concurrent-strategies.md)
 - Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
