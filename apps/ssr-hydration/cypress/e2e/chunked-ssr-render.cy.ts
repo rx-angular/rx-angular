@@ -13,7 +13,7 @@ import {
   QUERY,
   RAILS,
   SCHEDULED_PAGES,
-} from '../support/demo';
+} from '../support/chunked';
 
 const serverDocument = (path: string, query = QUERY) =>
   cy
@@ -21,7 +21,7 @@ const serverDocument = (path: string, query = QUERY) =>
     .its('body')
     .then((html: string) => new DOMParser().parseFromString(html, 'text/html'));
 
-describe('chunked hydration demo - server-rendered output', () => {
+describe('chunked hydration - server-rendered output', () => {
   for (const path of CATALOG_PAGES) {
     it(`renders the whole catalog of ${path} on the server`, () => {
       serverDocument(path).then((doc) => {
@@ -49,7 +49,7 @@ describe('chunked hydration demo - server-rendered output', () => {
   }
 
   it('annotates the page for hydration', () => {
-    serverDocument('/rx-for').then((doc) => {
+    serverDocument('/chunked/rx-for').then((doc) => {
       // What `provideClientHydration()` leaves for the browser to claim.
       expect(doc.querySelector('app-root')?.hasAttribute('ngh')).to.equal(true);
       expect(doc.querySelectorAll('app-rail[ngh]').length).to.equal(RAILS);
@@ -60,7 +60,7 @@ describe('chunked hydration demo - server-rendered output', () => {
   });
 
   it('annotates the buttons for event replay', () => {
-    serverDocument('/rx-for').then((doc) => {
+    serverDocument('/chunked/rx-for').then((doc) => {
       // `withEventReplay()` records clicks on these until the page is stable.
       expect(
         doc.querySelector('.shell__counter')?.getAttribute('jsaction'),
@@ -72,7 +72,7 @@ describe('chunked hydration demo - server-rendered output', () => {
   });
 
   it('renders the content of a virtual view and not its placeholder', () => {
-    serverDocument('/virtual-view').then((doc) => {
+    serverDocument('/chunked/virtual-view').then((doc) => {
       expect(doc.querySelectorAll('.virtual-rail app-rail').length).to.equal(
         RAILS,
       );
@@ -81,7 +81,7 @@ describe('chunked hydration demo - server-rendered output', () => {
   });
 
   it('renders nothing of the catalog on the home page', () => {
-    cy.request('/')
+    cy.request('/chunked')
       .its('body')
       .then((html: string) => {
         const doc = new DOMParser().parseFromString(html, 'text/html');

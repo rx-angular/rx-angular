@@ -1,15 +1,15 @@
 // Checks, in a real browser, that views created on the scheduler claim the DOM
 // the server rendered instead of rendering it again.
 //
-//   nx build rx-hydrate-demo --configuration=development
-//   node apps/rx-hydrate-demo/tools/verify.mjs
+//   nx build ssr-hydration --configuration=development
+//   node apps/ssr-hydration/tools/verify.mjs
 //
 // It needs a development build: Angular only counts hydrated nodes and
 // discarded server views in dev mode. A discarded view is silent otherwise.
 import { parseArgs, sleep, startChrome, startServer } from './harness.mjs';
 
 const args = parseArgs();
-const dist = args.dist ?? 'dist/apps/rx-hydrate-demo-dev';
+const dist = args.dist ?? 'dist/apps/ssr-hydration-dev';
 const RAILS = 12;
 const PRODUCTS = 6;
 const query = `rails=${RAILS}&products=${PRODUCTS}`;
@@ -19,13 +19,13 @@ const query = `rails=${RAILS}&products=${PRODUCTS}`;
 const LARGE_RAILS = 80;
 const largeQuery = `rails=${LARGE_RAILS}&products=30`;
 const SCHEDULED_PAGES = [
-  '/rx-for',
-  '/rx-for-experimental',
-  '/rx-let',
-  '/rx-if',
-  '/signals',
-  '/virtual-view',
-  '/unprovided',
+  '/chunked/rx-for',
+  '/chunked/rx-for-experimental',
+  '/chunked/rx-let',
+  '/chunked/rx-if',
+  '/chunked/signals',
+  '/chunked/virtual-view',
+  '/chunked/unprovided',
 ];
 
 // Runs before the page's own scripts: remembers which rails came from the
@@ -57,21 +57,30 @@ const READ = `(() => {
 const cases = [
   {
     name: 'baseline hydrates everything in the first pass',
-    path: `/baseline?${query}`,
+    path: `/chunked/baseline?${query}`,
     expect: { keptRails: RAILS, viewsRemoved: 0 },
   },
   {
     name: 'without the pending task the server DOM is deleted',
-    path: `/unheld?${query}`,
+    path: `/chunked/unheld?${query}`,
     expect: { keptRails: 0, viewsRemoved: RAILS },
   },
   ...[
-    ['rxFor hydrates every item', '/rx-for'],
-    ['rxFor with the experimental reconciler hydrates', '/rx-for-experimental'],
-    ['a rxFor inside of a rxLet hydrates', '/rx-let'],
-    ['rxIf hydrates', '/rx-if'],
-    ['rxLet and rxFor hydrate with signals as their source', '/signals'],
-    ['@defer blocks with hydrate triggers hydrate in a rxFor', '/defer'],
+    ['rxFor hydrates every item', '/chunked/rx-for'],
+    [
+      'rxFor with the experimental reconciler hydrates',
+      '/chunked/rx-for-experimental',
+    ],
+    ['a rxFor inside of a rxLet hydrates', '/chunked/rx-let'],
+    ['rxIf hydrates', '/chunked/rx-if'],
+    [
+      'rxLet and rxFor hydrate with signals as their source',
+      '/chunked/signals',
+    ],
+    [
+      '@defer blocks with hydrate triggers hydrate in a rxFor',
+      '/chunked/defer',
+    ],
   ].map(([name, path]) => ({
     name,
     path: `${path}?${query}`,
@@ -81,13 +90,21 @@ const cases = [
   // Not `local`: the server has no animation frame to render a list on.
   ...['immediate', 'userBlocking', 'low', 'idle', 'native'].map((strategy) => ({
     name: `rxFor hydrates with strategy "${strategy}"`,
-    path: `/rx-for?${query}&strategy=${strategy}`,
+    path: `/chunked/rx-for?${query}&strategy=${strategy}`,
     expect: { keptRails: RAILS, viewsRemoved: 0 },
     sameNodesAsBaseline: true,
   })),
+  ...['rxFor', 'rxLet', 'rxIf'].flatMap((directive) =>
+    ['late', 'mixed'].map((trigger) => ({
+      name: `${directive} hydrates in a @defer block, trigger "${trigger}"`,
+      path: `/chunked/in-defer?${query}&directive=${directive}&trigger=${trigger}`,
+      expect: { keptRails: RAILS, viewsRemoved: 0 },
+      sameNodesAsBaseline: true,
+    })),
+  ),
   {
     name: 'rxVirtualView claims its content before it virtualizes',
-    path: `/virtual-view?${query}`,
+    path: `/chunked/virtual-view?${query}`,
     expect: { viewsRemoved: 0 },
     sameNodesAsBaseline: true,
     // Rails that are out of view are replaced by their placeholder afterwards.
@@ -95,7 +112,7 @@ const cases = [
   },
   {
     name: 'without provideChunkedHydration() the directives lose their server DOM',
-    path: `/unprovided?${query}`,
+    path: `/chunked/unprovided?${query}`,
     expect: { keptRails: 0 },
     expectRemoved: true,
   },
@@ -172,7 +189,7 @@ try {
     if (testCase.expectRemoved && reading.viewsRemoved === 0) {
       errors.push('expected server views to be removed');
     }
-    if (testCase.path.startsWith('/baseline')) {
+    if (testCase.path.startsWith('/chunked/baseline')) {
       baselineNodes = reading.hydratedNodes;
     }
     if (testCase.sameNodesAsBaseline && reading.hydratedNodes < baselineNodes) {
@@ -263,7 +280,9 @@ async function eventReplay(page) {
     }),
   );
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/main*.js' }] });
-  await page.send('Page.navigate', { url: `${server.origin}/rx-for?${query}` });
+  await page.send('Page.navigate', {
+    url: `${server.origin}/chunked/rx-for?${query}`,
+  });
   await held;
   await page.waitFor(`document.querySelectorAll('.card__like').length > 0`);
 
@@ -314,9 +333,11 @@ async function eventReplay(page) {
 
 /** Navigates to a list in the browser, which has no server DOM to claim. */
 async function navigation(page) {
-  await page.send('Page.navigate', { url: `${server.origin}/` });
+  await page.send('Page.navigate', { url: `${server.origin}/chunked` });
   await page.waitFor('window.__rxHydrateProbe?.stableAt != null');
-  await page.evaluate(`document.querySelector('a[href="/rx-for"]').click()`);
+  await page.evaluate(
+    `document.querySelector('a[href="/chunked/rx-for"]').click()`,
+  );
   const rendered = `document.querySelectorAll('app-rail[data-live]').length`;
   await page.waitFor(`${rendered} === 30`, 5_000).catch(() => undefined);
   const rails = await page.evaluate(rendered);

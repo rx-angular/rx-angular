@@ -56,7 +56,7 @@ export class HydrationProbe {
 
     this.appRef.whenStable().then(() => {
       this.reading.stableAt = performance.now();
-      performance.mark('rx-hydrate-demo:stable');
+      performance.mark('ssr-hydration:stable');
       this.draw();
     });
 

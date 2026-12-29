@@ -12,13 +12,13 @@ export const LARGE_QUERY = `rails=${LARGE_RAILS}&products=30`;
 
 /** The pages whose rails are rendered on the scheduler. */
 export const SCHEDULED_PAGES = [
-  '/rx-for',
-  '/rx-for-experimental',
-  '/rx-let',
-  '/rx-if',
-  '/signals',
-  '/virtual-view',
-  '/unprovided',
+  '/chunked/rx-for',
+  '/chunked/rx-for-experimental',
+  '/chunked/rx-let',
+  '/chunked/rx-if',
+  '/chunked/signals',
+  '/chunked/virtual-view',
+  '/chunked/unprovided',
 ] as const;
 
 /** The size of the catalog a page has without a query. */
@@ -26,16 +26,17 @@ export const DEFAULT_RAILS = 30;
 
 /** Every page that renders the catalog. */
 export const CATALOG_PAGES = [
-  '/baseline',
-  '/defer',
-  '/unheld',
-  '/rx-for',
-  '/rx-for-experimental',
-  '/rx-let',
-  '/rx-if',
-  '/signals',
-  '/virtual-view',
-  '/unprovided',
+  '/chunked/baseline',
+  '/chunked/defer',
+  '/chunked/in-defer',
+  '/chunked/unheld',
+  '/chunked/rx-for',
+  '/chunked/rx-for-experimental',
+  '/chunked/rx-let',
+  '/chunked/rx-if',
+  '/chunked/signals',
+  '/chunked/virtual-view',
+  '/chunked/unprovided',
 ] as const;
 
 /**

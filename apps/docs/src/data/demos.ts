@@ -271,8 +271,8 @@ export const demos = {
   ),
   'chunked-hydration': example(
     'Chunked hydration example app',
-    'apps/rx-hydrate-demo',
-    'A server-rendered catalog that hydrates one task at a time with `provideChunkedHydration()`, next to control pages without it. Run it with `nx serve rx-hydrate-demo` and open a page with a full page load.',
+    'apps/ssr-hydration/src/app/chunked',
+    'A server-rendered catalog that hydrates one task at a time with `provideChunkedHydration()`, next to control pages without it. Run it with `nx serve ssr-hydration` and open a page under `/chunked` with a full page load.',
   ),
 
   // @rx-angular/state

@@ -1,8 +1,8 @@
 // Measures how long the main thread is blocked while the demo hydrates: in one
 // task, and with `provideChunkedHydration()`.
 //
-//   nx build rx-hydrate-demo
-//   node apps/rx-hydrate-demo/tools/measure.mjs
+//   nx build ssr-hydration
+//   node apps/ssr-hydration/tools/measure.mjs
 //
 // Options: --dist <build dir>  --runs 15  --cpu 6  --rails 80  --products 30
 //          --json <file to write the numbers to>
@@ -11,7 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { parseArgs, sleep, startChrome, startServer } from './harness.mjs';
 
 const args = parseArgs();
-const dist = args.dist ?? 'dist/apps/rx-hydrate-demo';
+const dist = args.dist ?? 'dist/apps/ssr-hydration';
 const runs = Number(args.runs ?? 15);
 const cpu = Number(args.cpu ?? 6);
 const rails = Number(args.rails ?? 80);
@@ -22,11 +22,14 @@ const query =
   `rails=${rails}&products=${products}` + (args.marker ? '' : '&marker=off');
 
 const variants = [
-  { name: 'baseline', path: `/baseline?${query}` },
-  { name: 'rxFor normal', path: `/rx-for?${query}&strategy=normal` },
-  { name: 'rxFor idle', path: `/rx-for?${query}&strategy=idle` },
-  { name: 'rxIf normal', path: `/rx-if?${query}&strategy=normal` },
-  { name: 'rxLet with rxFor', path: `/rx-let?${query}&strategy=normal` },
+  { name: 'baseline', path: `/chunked/baseline?${query}` },
+  { name: 'rxFor normal', path: `/chunked/rx-for?${query}&strategy=normal` },
+  { name: 'rxFor idle', path: `/chunked/rx-for?${query}&strategy=idle` },
+  { name: 'rxIf normal', path: `/chunked/rx-if?${query}&strategy=normal` },
+  {
+    name: 'rxLet with rxFor',
+    path: `/chunked/rx-let?${query}&strategy=normal`,
+  },
   // Not `/unprovided`: it renders the page again after the application is
   // stable, which is where this script stops looking.
 ];

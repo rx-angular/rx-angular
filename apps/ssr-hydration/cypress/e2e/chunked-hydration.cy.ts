@@ -1,9 +1,9 @@
 /**
  * `provideChunkedHydration()` in a real browser.
  *
- * The demo's app config has the provider. With it, `*rxLet`, `*rxIf`, `*rxFor`
+ * The `/chunked` pages have the provider. With it, `*rxLet`, `*rxIf`, `*rxFor`
  * and `rxVirtualView` claim the DOM the server rendered when their views are
- * created on the scheduler. `/unprovided` is the same page as `/rx-let` in an
+ * created on the scheduler. `/chunked/unprovided` is the same page as `/chunked/rx-let` in an
  * application without the provider.
  */
 import {
@@ -12,20 +12,23 @@ import {
   load,
   QUERY,
   RAILS,
-} from '../support/demo';
+} from '../support/chunked';
 
-describe('chunked hydration demo - provideChunkedHydration', () => {
+describe('chunked hydration - provideChunkedHydration', () => {
   it('hydrates a page without the directives in the first pass', () => {
-    load('/baseline').should((reading) => expectHydrated(reading));
+    load('/chunked/baseline').should((reading) => expectHydrated(reading));
   });
 
   for (const [directive, path] of [
-    ['rxFor', '/rx-for'],
-    ['rxFor with the experimental reconciler', '/rx-for-experimental'],
-    ['a rxFor inside of a rxLet', '/rx-let'],
-    ['rxIf', '/rx-if'],
-    ['rxLet and rxFor with signals as their source', '/signals'],
-    ['a rxFor with a `@defer (hydrate …)` block in every item', '/defer'],
+    ['rxFor', '/chunked/rx-for'],
+    ['rxFor with the experimental reconciler', '/chunked/rx-for-experimental'],
+    ['a rxFor inside of a rxLet', '/chunked/rx-let'],
+    ['rxIf', '/chunked/rx-if'],
+    ['rxLet and rxFor with signals as their source', '/chunked/signals'],
+    [
+      'a rxFor with a `@defer (hydrate …)` block in every item',
+      '/chunked/defer',
+    ],
   ]) {
     it(`claims the server-rendered DOM of ${directive}`, () => {
       load(path).should((reading) => expectHydrated(reading));
@@ -33,7 +36,7 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
   }
 
   it('is what keeps that DOM: without it the directives render again', () => {
-    load('/unprovided').should((reading) => {
+    load('/chunked/unprovided').should((reading) => {
       expect(reading.rails).to.equal(RAILS);
       expect(reading.keptRails).to.equal(0);
       if (reading.viewsRemoved !== null) {
@@ -43,7 +46,7 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
   });
 
   it('needs the pending task: a view created late without it is rendered again', () => {
-    load('/unheld').should((reading) => {
+    load('/chunked/unheld').should((reading) => {
       expect(reading.rails).to.equal(RAILS);
       expect(reading.keptRails).to.equal(0);
       if (reading.viewsRemoved !== null) {
@@ -62,8 +65,8 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
       'native',
     ]) {
       it(`hydrates every item of a rxFor with "${strategy}"`, () => {
-        load('/rx-for', `${QUERY}&strategy=${strategy}`).should((reading) =>
-          expectHydrated(reading),
+        load('/chunked/rx-for', `${QUERY}&strategy=${strategy}`).should(
+          (reading) => expectHydrated(reading),
         );
       });
     }
@@ -77,7 +80,7 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
           response.setDelay(1500);
         });
       });
-      cy.visit(`/rx-for?${QUERY}`);
+      cy.visit(`/chunked/rx-for?${QUERY}`);
       cy.get('.card__like').first().should('have.text', ' Like ').click();
       cy.get('.shell__counter').click();
 
@@ -86,7 +89,7 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
     });
 
     it('handles a click on an item that has hydrated', () => {
-      load('/rx-for');
+      load('/chunked/rx-for');
 
       cy.get('.card__like').eq(1).click();
 
@@ -97,9 +100,9 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
 
   describe('navigation', () => {
     it('renders a list reached by navigation', () => {
-      cy.visit('/');
+      cy.visit('/chunked');
       cy.appStable();
-      cy.get('.shell__nav a[href="/rx-for"]').click();
+      cy.get('.shell__nav a[href="/chunked/rx-for"]').click();
 
       cy.get('app-rail[data-live]').should('have.length', DEFAULT_RAILS);
     });
@@ -107,7 +110,7 @@ describe('chunked hydration demo - provideChunkedHydration', () => {
 
   describe('rxVirtualView', () => {
     beforeEach(() => {
-      cy.visitServerRendered(`/virtual-view?${QUERY}`);
+      cy.visitServerRendered(`/chunked/virtual-view?${QUERY}`);
     });
 
     it('claims its content before it virtualizes', () => {

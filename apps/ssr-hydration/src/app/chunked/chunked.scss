@@ -1,4 +1,4 @@
-:root {
+body:has(app-chunked) {
   color-scheme: light dark;
   --surface: light-dark(#f6f7f9, #14161a);
   --card: light-dark(#ffffff, #1e2127);
@@ -9,8 +9,7 @@
   --live: light-dark(#1f9d55, #4cc38a);
 }
 
-body {
-  margin: 0;
+body:has(app-chunked) {
   font-family:
     system-ui,
     -apple-system,
@@ -22,9 +21,6 @@ body {
 }
 
 .shell {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -84,12 +80,6 @@ body {
   }
 }
 
-.group {
-  margin-bottom: 24px;
-  padding-left: 12px;
-  border-left: 2px dashed var(--edge);
-}
-
 app-rail {
   display: block;
   margin-bottom: 24px;
@@ -118,8 +108,10 @@ app-rail {
   color: var(--muted);
 }
 
-.rail__title {
+app-rail .rail__title {
   margin: 0 0 12px;
+  padding: 0;
+  border: 0;
   font-size: 18px;
 }
 

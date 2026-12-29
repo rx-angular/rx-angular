@@ -26,7 +26,7 @@ function freePort() {
   });
 }
 
-/** Serves a build of the demo: `dist/apps/rx-hydrate-demo[-dev|-zone|…]`. */
+/** Serves a build of the demo: `dist/apps/ssr-hydration[-dev|-zone|…]`. */
 export async function startServer(distDir) {
   const entry = resolve(distDir, 'server/server.mjs');
   if (!existsSync(entry)) {
@@ -54,7 +54,7 @@ export async function startChrome() {
   if (!binary) {
     throw new Error('Chrome not found. Set CHROME_PATH.');
   }
-  const profile = mkdtempSync(join(tmpdir(), 'rx-hydrate-demo-'));
+  const profile = mkdtempSync(join(tmpdir(), 'ssr-hydration-'));
   const child = spawn(
     binary,
     [

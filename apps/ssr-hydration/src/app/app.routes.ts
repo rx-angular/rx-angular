@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { chunkedRoutes } from './chunked/chunked.routes';
 import { BasicHydrationDemoComponent } from './demos/basic-demo.component';
 import { DeferredContentDemoComponent } from './demos/deferred-content-demo.component';
 import { DisabledDemoComponent } from './demos/disabled-demo.component';
@@ -30,5 +31,9 @@ export const routes: Routes = [
   {
     path: 'late',
     component: LateHostDemoComponent,
+  },
+  {
+    path: 'chunked',
+    children: chunkedRoutes,
   },
 ];
