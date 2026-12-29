@@ -21,9 +21,6 @@ it ends. Sliced, each view hydrates as a task of its own on the
 [concurrent scheduler](/docs/concepts/concurrent-scheduling), which
 yields to the browser in between.
 
-`provideScheduledHydration()` makes `*rxLet`, `*rxIf`, `*rxFor` and
-`rxVirtualView` hydrate what the server rendered, each view as a task.
-
 The page looks the same throughout. The server-rendered DOM of a view stays
 where it is until the view's turn comes, and Angular then claims it instead of
 rendering it again.
@@ -46,9 +43,6 @@ export const appConfig: ApplicationConfig = {
   providers: [provideClientHydration(withEventReplay()), provideScheduledHydration()],
 };
 ```
-
-Without the provider the directives render a server-rendered page again, and a
-zoneless server sends a list before all of its items are rendered.
 
 ### 2. Let the directives hydrate
 
@@ -104,40 +98,21 @@ Load the page with a full page load in a development build and check two things.
 - **The long task is gone.** Record the page load in the Performance panel with
   CPU throttling. The single hydration task is replaced by a row of short ones.
 
-## What it costs
+## Things to watch out for
 
-- **Stability waits for the last view.** The directives keep the application
-  unstable until every queued view has hydrated. That is what stops
-  Angular from discarding the server-rendered DOM. Everything that waits for
-  stability waits with it.
-- **Event replay waits too.** Angular replays the clicks a visitor made before
-  hydration once the application is stable. A click on a view that has
-  hydrated already is still replayed only after the last one.
-- **Hydration takes a little longer overall.** The time between the tasks
-  belongs to the browser. Don't change how a view looks when it hydrates:
-  the browser would repaint between the tasks.
-- **A view is not split.** One very large view is still one long task. Nest
-  directives to split it.
-
-## Things to avoid
-
-- **Don't render what differs between server and browser.** A view whose
-  server-rendered DOM doesn't match is rendered again, as with any hydration
-  mismatch.
-- **Don't show a `suspense` template first.** When the server rendered the
-  value and the browser starts with the `suspense` template, the two don't
-  match and the template is rendered again. Have the value ready when the page
+- **Clicks are replayed after the last view.** The application is not stable
+  until every queued view has hydrated, and Angular's event replay waits for
+  that. See the [trade-offs](/docs/concepts/how-scheduled-hydration-works#trade-offs).
+- **Don't change how a view looks when it hydrates.** The browser would repaint
+  between the tasks.
+- **Don't show a `suspense` template first.** It is not the template the server
+  rendered, so the content is rendered again. Have the value ready when the page
   hydrates.
-- **Don't expect `*rxVirtualFor` to hydrate.** It renders the items its
-  viewport has room for, which the server cannot measure.
-- **Don't queue views in a block that hydrates on interaction.** Angular
-  replays the click that triggered `@defer (hydrate on interaction)` as soon as
-  the block has hydrated. A view that is still queued misses it. Use the
-  `native` strategy for the directives in such a block, so they hydrate with it.
+- **Use the `native` strategy in a block that hydrates on interaction.** See
+  [Inside of a `@defer` block](/docs/packages/cdk/reference/provide-scheduled-hydration#inside-of-a-defer-block).
 - **Mind `@defer` blocks on Angular before 22.1.8.** Earlier versions discard
   every unclaimed server view when a `@defer (hydrate …)` block finishes
-  hydrating, queued views included. From 22.1.8 on, both work on the same
-  page and a `@defer` block can live inside of a list item.
+  hydrating, queued views included.
 
 ## Demo
 

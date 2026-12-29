@@ -20,18 +20,7 @@ There are two ways to get there. Use one of them.
 ## With `provideScheduledHydration()`
 
 Add [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) to
-the config the server and the browser share and leave `enabled` alone:
-
-```typescript
-// app.config.ts
-import { ApplicationConfig } from '@angular/core';
-import { provideClientHydration } from '@angular/platform-browser';
-import { provideScheduledHydration } from '@rx-angular/cdk/ssr';
-
-export const appConfig: ApplicationConfig = {
-  providers: [provideClientHydration(), provideScheduledHydration()],
-};
-```
+the config the server and the browser share and leave `enabled` alone.
 
 A virtual view the server rendered then claims its content first, as a task on
 its `contentStrategy` and without showing the placeholder before it. The

@@ -85,17 +85,12 @@ From a value entering the directive until the render pass it causes has
 finished, the application is not stable. That is what keeps Angular from
 deleting the server-rendered DOM in the meantime.
 
-| Situation                                                                 | What the directive does                                            |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| On the server                                                             | Keeps the application unstable while a render pass is queued.      |
-| In the browser, in a view that is being hydrated                          | Keeps the application unstable while a render pass is queued.      |
-| A value that is there when the directive is created                       | Its views claim the server-rendered DOM.                           |
-| A value that arrives while something else keeps the application unstable  | Its views claim the server-rendered DOM.                           |
-| A value that arrives once the application is stable again                 | Renders anew. Angular has deleted the server-rendered DOM by then. |
-| No value                                                                  | Does not hold the application unstable.                            |
-| In a view the client created: a route reached by navigation, a new branch | Renders as without the provider.                                   |
-| In a `@defer (hydrate …)` block, whenever its trigger fires               | Keeps the application unstable while a render pass is queued.      |
-| In an application that was not server-rendered                            | Renders as without the provider.                                   |
+| Situation                                                           | What the directive does                                                                    |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| On the server                                                       | Holds the application unstable while a render pass is queued.                              |
+| In a view that is being hydrated, also inside of a `@defer`         | The same, and its views claim the server-rendered DOM.                                     |
+| No value yet                                                        | Does not hold. A value that arrives once the application is stable again is rendered anew. |
+| In a view the client created, such as a route reached by navigation | Renders as without the provider.                                                           |
 
 A directive that is destroyed before its render pass ran lets the application
 become stable again. So does a render pass that has nothing to render, as for
@@ -125,15 +120,10 @@ For `rxVirtualView` it is `[contentStrategy]="'native'"`.
 
 ### On the server
 
-Angular serializes the page the first time the application is stable. A
-zoneless application is stable while the scheduler still has views queued,
-because nothing tells Angular about them. The page is then sent with a part of
-a list, and the browser renders the rest. With the provider every directive
-holds the application unstable until its render pass has finished, in every
-view and not only in the first one.
-
-With zone.js the zone waits for the scheduler by itself, so the server sends
-the whole page with or without the provider.
+A zoneless application is stable while the scheduler still has views queued, so
+Angular would send the page with a part of a list. With the provider the page
+is sent once every view has rendered. With zone.js the zone waits for the
+scheduler by itself, with or without the provider.
 
 ## What has to match
 

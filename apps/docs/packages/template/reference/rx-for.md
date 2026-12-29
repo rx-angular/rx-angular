@@ -208,12 +208,10 @@ More demos:
 
 <Since version="22.1" />
 
-On a server-rendered page, every item claims the DOM the server rendered, as a task of its own on the directive's strategy, only with
-[`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) in the app config.
-Without it the directive renders again what the server already rendered.
-
-A list is then hydrated item by item, and the scheduler yields to the browser
-in between. This holds for the default and for the experimental reconciler.
+With [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) in the app config,
+every item of a server-rendered list claims its DOM as a task of its own,
+on the directive's strategy and with both reconcilers. Without it the directive
+renders again what the server already rendered.
 
 ## See also
 

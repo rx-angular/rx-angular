@@ -85,50 +85,18 @@ So the pending task does the same job on both sides. On the server it keeps
 the page from being serialized before the queue is empty. In the browser it
 keeps the server-rendered DOM from being deleted before the queue is empty.
 
-### Nested templates
-
-A section can contain further sections. When the outer view is created, the
-directives inside of it are created with it, see that there is server-rendered
-DOM for them too, and take a pending task of their own. The outer one gives its
-task back only after that. Stability is handed down level by level and never
-dropped in between.
-
 ### Which views take part
 
-A directive has to tell a view that is being hydrated from one the browser
-builds on its own, like a route reached by navigation. Only the first has DOM
-to claim, and only for the first is it worth holding stability.
-
-The difference shows when the directive is created. A view that is being
-hydrated is already in the document, because the server put it there. A view
-the browser builds is assembled off-document and inserted afterwards. The
-directive looks at its own anchor once, at creation, and knows.
+Only a view that is being hydrated has DOM to claim. A view the browser builds
+on its own, like a route reached by navigation, renders the normal way.
 
 Once the application has been stable for the first time, the server-rendered
-DOM is gone and every later view renders the normal way. The exception is a
-`@defer (hydrate …)` block. Angular keeps its DOM until the trigger fires, and
-applies the same two rules to the block then: what is not claimed by the time
-the application is stable again is deleted. The directives inside of the block
-hold their pending tasks for that round too.
+DOM is gone. The exception is a `@defer (hydrate …)` block. Angular keeps its
+DOM until the trigger fires, and applies the same two rules to the block then.
+The directives inside of the block hold their pending tasks for that round too.
 
-## What it applies to
-
-`provideScheduledHydration()` is for the templates that already render on the
-scheduler: `*rxLet`, `*rxIf`, `*rxFor` and `rxVirtualView`. They queue their
-views anyway. The provider adds the missing half, the pending task, so the
-server sends every view and the views created in the browser claim the
-server-rendered DOM. A `*rxFor` list hydrates one item per task without a
-change to the template.
-
-Everything else on the page hydrates in Angular's first pass, as before.
-
-### Why the provider is opt-in
-
-The directives are used in many applications that are never server-rendered.
-The hydration logic is of no use there, so the directives don't contain it.
-They ask Angular's dependency injection for it, and get a version that does
-nothing unless the application has called `provideScheduledHydration()`. An application that does
-not hydrate does not ship the code.
+Everything that is not rendered by one of the directives hydrates in Angular's
+first pass, as before.
 
 ## Compared with incremental hydration
 
