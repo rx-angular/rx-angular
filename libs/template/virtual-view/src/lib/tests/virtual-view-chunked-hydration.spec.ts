@@ -7,10 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRxRenderStrategies } from '@rx-angular/cdk/render-strategies';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
-import {
-  provideChunkedHydration,
-  provideServerChunkedHydration,
-} from '@rx-angular/template/hydrate';
+import { provideChunkedHydration } from '@rx-angular/template/hydrate';
 import { RxVirtualView } from '../virtual-view.directive';
 import { RxVirtualViewContent } from '../virtual-view-content.directive';
 import { RxVirtualViewObserver } from '../virtual-view-observer.directive';
@@ -119,6 +116,20 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     restoreObservers();
   });
 
+  it('starts with the placeholder in a client-rendered app', () => {
+    configureBrowser({
+      host: SimpleHost,
+      config: SYNC,
+      extraProviders: [provideChunkedHydration()],
+    });
+    const fixture = TestBed.createComponent(SimpleHost);
+    fixture.componentRef.setInput('startWithPlaceholderAsap', true);
+    fixture.detectChanges();
+
+    expect(query(fixture, '.placeholder')).not.toBeNull();
+    expect(query(fixture, '.template')).toBeNull();
+  });
+
   it('starts with the placeholder when the provider is not used', () => {
     const fixture = setup(SYNC, { provided: false });
     fixture.detectChanges();
@@ -195,7 +206,7 @@ describe('RxVirtualView with provideChunkedHydration', () => {
       configureBrowser,
       [serverRendered, provideChunkedHydration()],
     ],
-    ['on the server', configureServer, [provideServerChunkedHydration()]],
+    ['on the server', configureServer, [provideChunkedHydration()]],
   ] as const)(
     'gives the task back when the content throws %s',
     async (_, configure, platform) => {
@@ -233,7 +244,7 @@ describe('RxVirtualView with provideChunkedHydration', () => {
     configureServer({
       host: SimpleHost,
       config: { contentStrategy: 'normal' },
-      extraProviders: [provideServerChunkedHydration()],
+      extraProviders: [provideChunkedHydration()],
     });
     const hold = vi.spyOn(TestBed.inject(PendingTasks), 'add');
     const fixture = TestBed.createComponent(SimpleHost);

@@ -10,8 +10,10 @@ import {
   INTERNAL_RX_CHUNKED_HYDRATION_TOKEN,
   INTERNAL_RX_NO_HYDRATION,
   PLATFORM,
+  type RxHydrationBoundary,
 } from '@rx-angular/cdk/ssr';
-import { createBoundary } from './hydration-boundary';
+import { pipe } from 'rxjs';
+import { finalize, tap } from 'rxjs/operators';
 
 /**
  * @description
@@ -33,8 +35,8 @@ import { createBoundary } from './hydration-boundary';
  * It does nothing for a view that was not server-rendered. A directive inside
  * of a `@defer (hydrate …)` block takes part when the block hydrates.
  *
- * This is the browser's side. The server needs
- * `provideServerChunkedHydration()`.
+ * On the server, the directives keep the application unstable in the same way.
+ * Angular sends the page once every queued view is rendered.
  *
  * @example
  * ```ts
@@ -62,27 +64,41 @@ export function provideChunkedHydration(): EnvironmentProviders {
 }
 
 function chunkedHydration() {
-  const { isServerRendered } = inject(PLATFORM);
+  const { isBrowser, isServerRendered } = inject(PLATFORM);
   const appRef = inject(ApplicationRef);
   const pendingTasks = inject(PendingTasks);
-  // Angular deletes unclaimed server DOM when the application is stable, and
-  // again after each `@defer (hydrate …)` block that hydrates later.
-  let claimable = false;
-  const boundary = createBoundary(() =>
-    claimable ? pendingTasks.add() : null,
-  );
+  // Angular sends the page, or deletes unclaimed server DOM, when the
+  // application is stable. It deletes again after each `@defer (hydrate …)`
+  // block that hydrates later.
+  let open = false;
+
+  const hold = () => (open ? pendingTasks.add() : null);
+  const boundary: RxHydrationBoundary = {
+    hold,
+    holdWhile: (render) => {
+      let release: VoidFunction | null = null;
+      const start = () => {
+        release ??= hold();
+      };
+      const end = () => {
+        release?.();
+        release = null;
+      };
+      return pipe(tap(start), render, tap(end), finalize(end));
+    },
+  };
 
   return () => {
     const anchor: Node = inject(ElementRef).nativeElement;
-    // A view that hydrates is in the document already. A view the client
-    // creates is built detached and inserted afterwards.
-    if (!isServerRendered || !anchor.isConnected) {
+    // A view that hydrates is in the document already. A view the browser
+    // creates itself is built detached and inserted afterwards.
+    if (isBrowser && !(isServerRendered && anchor.isConnected)) {
       return INTERNAL_RX_NO_HYDRATION;
     }
-    if (!claimable) {
-      claimable = true;
+    if (!open) {
+      open = true;
       // The directives of this change detection pass take their task first.
-      queueMicrotask(() => appRef.whenStable().then(() => (claimable = false)));
+      queueMicrotask(() => appRef.whenStable().then(() => (open = false)));
     }
     return boundary;
   };

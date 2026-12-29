@@ -32,8 +32,7 @@ export const INTERNAL_RX_NO_HYDRATION: RxHydrationBoundary = {
 
 /**
  * The implementation the template directives hydrate with. Does nothing by
- * default. The config of the application and the config of the server each
- * provide their own from `@rx-angular/template/hydrate`.
+ * default, `@rx-angular/template/hydrate` provides the one that hydrates.
  *
  * Has to be called while the directive is created: it injects the element the
  * directive sits on.
