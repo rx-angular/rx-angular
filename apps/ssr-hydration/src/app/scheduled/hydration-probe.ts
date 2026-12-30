@@ -38,12 +38,6 @@ export class HydrationProbe {
     }
     window.__rxHydrateProbe = this.reading;
 
-    // `?marker=off` hides the green edge of hydrated rails. Painting it frame
-    // by frame is work the page would not have without the demo.
-    if (new URLSearchParams(location.search).get('marker') !== 'off') {
-      document.body.classList.add('show-live');
-    }
-
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         this.reading.longTasks.push({

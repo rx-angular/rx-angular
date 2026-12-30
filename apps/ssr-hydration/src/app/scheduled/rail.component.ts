@@ -28,8 +28,7 @@ export class RailComponent {
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     // Marks the rail once Angular owns its DOM. An attribute written straight
-    // to the element costs no change detection. Whether it shows is up to the
-    // stylesheet, see `HydrationProbe`.
+    // to the element costs no change detection.
     afterNextRender(() => host.setAttribute('data-live', ''));
   }
 }

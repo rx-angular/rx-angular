@@ -31,7 +31,7 @@ the browser claims them.
 
 `?rails=30&products=20` sets the size of the catalog on any page. A rail gets a
 green edge once Angular owns it, and the panel in the corner shows the long
-tasks of the page load. `?marker=off` hides the green edge.
+tasks of the page load.
 
 ## Run it
 
@@ -69,62 +69,3 @@ hydration are replayed, and that the page without the provider does lose its DOM
 
 A production build has no `ngDevMode` counters. There the specs rely on the
 rails being the elements the server sent, which they check in every build.
-
-## Measure it
-
-```bash
-yarn nx build ssr-hydration
-node apps/ssr-hydration/tools/measure.mjs
-
-yarn nx build ssr-hydration -c zone
-node apps/ssr-hydration/tools/measure.mjs --dist dist/apps/ssr-hydration-zone
-```
-
-`measure.mjs` loads each variant in headless Chrome with CPU throttling and
-reports the median over the runs. Options: `--runs`, `--cpu`, `--rails`,
-`--products`, `--marker`, `--json <file>`.
-
-- **Longest task** and **blocking time** (the part of every long task beyond
-  50 ms, summed) say how long the page could not respond to input.
-- **Stable after** is when the application was stable for the first time, which
-  is when hydration is over and Angular replays recorded events.
-
-### Results
-
-80 rails of 30 products (2400 cards), 6x CPU throttling, median of 15 runs,
-Chrome 159 on an Apple M4 Max.
-
-Zoneless:
-
-| Variant          | Long tasks | Longest task | Blocking time | Stable after |
-| ---------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline         | 2          | 352 ms       | 367 ms        | 1405 ms      |
-| rxFor normal     | 2          | 114 ms       | 112 ms        | 1519 ms      |
-| rxFor idle       | 2          | 115 ms       | 112 ms        | 1521 ms      |
-| rxIf normal      | 2          | 123 ms       | 139 ms        | 1562 ms      |
-| rxLet with rxFor | 2          | 115 ms       | 107 ms        | 1558 ms      |
-
-With zone.js:
-
-| Variant          | Long tasks | Longest task | Blocking time | Stable after |
-| ---------------- | ---------- | ------------ | ------------- | ------------ |
-| baseline         | 1          | 413 ms       | 363 ms        | 1476 ms      |
-| rxFor normal     | 1          | 150 ms       | 100 ms        | 1597 ms      |
-| rxFor idle       | 1          | 150 ms       | 100 ms        | 1609 ms      |
-| rxIf normal      | 1          | 177 ms       | 127 ms        | 1646 ms      |
-| rxLet with rxFor | 1          | 152 ms       | 102 ms        | 1619 ms      |
-
-How to read them:
-
-- In the baseline the rails hydrate as part of one long task. Sliced, no task
-  that hydrates rails is long enough to be reported, and the longest task is
-  about two thirds shorter.
-- The long tasks that remain are the same in every sliced variant: the
-  application's script and bootstrap, and the first pass over the page that
-  creates the directives. No rail is part of them.
-- Hydration ends about 8% later with `*rxFor` than in the baseline. The browser gets the
-  main thread between the tasks.
-- The measurements run with `?marker=off`. With the green edge on
-  (`--marker`), the browser repaints the page between the tasks and the sliced
-  page is stable later still. A page that changes how a section looks when it
-  hydrates pays the same price.

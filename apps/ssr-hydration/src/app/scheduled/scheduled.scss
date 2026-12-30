@@ -70,10 +70,8 @@ app-rail {
   border-left: 4px solid var(--edge);
 }
 
-// Shows which rails Angular owns already. The probe switches it off for
-// measurements: repainting the marker between slices costs more than the
-// hydration it is there to show.
-.show-live app-rail[data-live] {
+// Shows which rails Angular owns already.
+app-rail[data-live] {
   border-left-color: var(--live);
 }
 
