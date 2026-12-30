@@ -7,24 +7,32 @@ import {
 import {
   provideClientHydration,
   withEventReplay,
-  withNoIncrementalHydration,
 } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import {
   provideRxRenderStrategies,
   RX_CONCURRENT_STRATEGIES,
 } from '@rx-angular/cdk/render-strategies';
-import { HydrationTracker } from '@rx-angular/cdk/ssr';
+import {
+  HydrationTracker,
+  provideScheduledHydration,
+} from '@rx-angular/cdk/ssr';
 import { provideVirtualViewConfig } from '@rx-angular/template/virtual-view';
 import { switchMap, tap } from 'rxjs';
 import { routes } from './app.routes';
 
+/** Set by the build: the `zone` configurations run the app with zone.js. */
+declare const SSR_HYDRATION_ZONE: boolean;
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
-    provideClientHydration(withEventReplay(), withNoIncrementalHydration()),
+    provideClientHydration(withEventReplay()),
+    provideScheduledHydration(),
     provideBrowserGlobalErrorListeners(),
-    provideZoneChangeDetection({ eventCoalescing: true }),
+    SSR_HYDRATION_ZONE
+      ? provideZoneChangeDetection({ eventCoalescing: true })
+      : [],
 
     provideRxRenderStrategies(() => {
       const hydrationTracker = inject(HydrationTracker);

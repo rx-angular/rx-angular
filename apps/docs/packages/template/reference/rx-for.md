@@ -204,9 +204,20 @@ More demos:
 - Real application: [angular-movies](https://github.com/tastejs/angular-movies)
 - Design notes: [how we approached `rxFor` (#304)](https://github.com/rx-angular/rx-angular/issues/304)
 
+## Hydration
+
+<Since version="22.1" />
+
+With [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) in the app config,
+every item of a server-rendered list claims its DOM as a task of its own,
+on the directive's strategy and with both reconcilers. Without it the directive
+renders again what the server already rendered.
+
 ## See also
 
 - Concept: [Concurrent scheduling & the frame budget](/docs/concepts/concurrent-scheduling)
 - Concept: [Understanding change detection in Angular](/docs/concepts/change-detection)
 - How-to: [Tune rendering with strategies](../how-to/tune-rendering-with-strategies.md)
 - How-to: [Test scheduled rendering](../how-to/test-scheduled-rendering.md)
+- How-to: [Slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)

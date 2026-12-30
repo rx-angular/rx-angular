@@ -24,6 +24,11 @@ The directives give you two things native control flow does not:
   and _complete_ states of its bound source and exposes template slots for each:
   loading and error UI without hand-written boilerplate.
 
+On a server-rendered page the same scheduler can hydrate what the server sent.
+With [`provideScheduledHydration()`](/docs/packages/cdk/reference/provide-scheduled-hydration)
+from `@rx-angular/cdk/ssr` the directives claim the server-rendered DOM one task
+at a time. See [How to slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
+
 ## When to use it
 
 For the plain cases (naming a value, a simple toggle, a straightforward list),
@@ -80,10 +85,12 @@ export class AnyComponent {}
 
 - **How-to:** [Concurrent rendering](./how-to/concurrent-rendering.md),
   [tune rendering with strategies](./how-to/tune-rendering-with-strategies.md),
-  [virtual scroll recipes](./how-to/virtual-scroll-recipes.md), and
-  [rendering off-screen content lazily](./how-to/render-off-screen-content-lazily.md).
+  [virtual scroll recipes](./how-to/virtual-scroll-recipes.md),
+  [rendering off-screen content lazily](./how-to/render-off-screen-content-lazily.md), and
+  [slice hydration into tasks](./how-to/slice-hydration-into-tasks.md).
 - **Reference:** [`RxLet`](./reference/rx-let.md), [`RxFor`](./reference/rx-for.md),
-  [`RxIf`](./reference/rx-if.md), and [`RxVirtualFor`](./reference/rx-virtual-for.md).
+  [`RxIf`](./reference/rx-if.md), [`RxVirtualFor`](./reference/rx-virtual-for.md),
+  and [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration).
 - **Concept:** [Understanding change detection in Angular](/docs/concepts/change-detection).
   [The reactive context](/docs/concepts/reactive-context) and
   [concurrent scheduling](/docs/concepts/concurrent-scheduling) cover the two

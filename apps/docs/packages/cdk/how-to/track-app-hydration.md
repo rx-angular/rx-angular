@@ -112,3 +112,4 @@ More examples:
 ## See also
 
 - Reference: [`HydrationTracker`](../reference/hydration-tracker.md)
+- How-to: [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks)

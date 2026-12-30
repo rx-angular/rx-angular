@@ -255,6 +255,18 @@ export class AppComponent {
 }
 ```
 
+## Hydration
+
+<Since version="22.1" />
+
+With [`provideScheduledHydration`](/docs/packages/cdk/reference/provide-scheduled-hydration) in the app config,
+the template claims the DOM the server rendered, as a task on the
+directive's strategy. Without it the directive
+renders again what the server already rendered.
+
+The value has to be there when the page hydrates. A `suspense` template shown
+first is not the one the server rendered, and the content is rendered again.
+
 ## Demo
 
 <Demo id="rx-if" />
@@ -268,4 +280,6 @@ More demos:
 - Concept: [The reactive context](/docs/concepts/reactive-context)
 - How-to: [Tune rendering with strategies](../how-to/tune-rendering-with-strategies.md)
 - How-to: [Test scheduled rendering](../how-to/test-scheduled-rendering.md)
+- How-to: [Slice hydration into tasks](../how-to/slice-hydration-into-tasks.md)
+- Concept: [How scheduled hydration works](/docs/concepts/how-scheduled-hydration-works)
 - Real application: [angular-movies](https://github.com/tastejs/angular-movies)

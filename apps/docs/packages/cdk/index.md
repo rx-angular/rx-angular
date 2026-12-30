@@ -50,7 +50,7 @@ in only what you use:
 | `@rx-angular/cdk/transformations`     | Pure, immutable array/object update helpers (`insert`, `remove`, `update`, `upsert`, `toDictionary`, `patch`, `setProp`, `deleteProp`, `slice`, `toggle`, …).                     | State journey (immutable updates)         |
 | `@rx-angular/cdk/coercing`            | Reactive-input coercion: turn Observables or static values into a single Observable input stream.                                                                                 | CDK reference / how-to                    |
 | `@rx-angular/cdk/notifications`       | `RxNotification`, `rxMaterialize`, and `toRx*Notification`: stream-level materialization of the reactive context (suspense / next / error / complete).                            | CDK reference                             |
-| `@rx-angular/cdk/ssr`                 | `HydrationTracker` / `provideHydrationTracker`: an app-wide "fully hydrated" signal for SSR apps.                                                                                 | CDK reference / how-to                    |
+| `@rx-angular/cdk/ssr`                 | `HydrationTracker` / `provideHydrationTracker`: an app-wide "fully hydrated" signal. `provideScheduledHydration`: hydrates the template directives task by task.                  | CDK reference / how-to                    |
 | `@rx-angular/cdk/coalescing`          | The `coalesceWith` RxJS operator for coalescing work over a duration selector.                                                                                                    | Legacy · Zone.js shelf                    |
 | `@rx-angular/cdk/zone-configurations` | Zone.js flag configuration helpers.                                                                                                                                               | Legacy · Zone.js shelf                    |
 | `@rx-angular/cdk/zone-less/browser`   | Zone-unpatched browser APIs: `cancelAnimationFrame`, `clearInterval`, `clearTimeout`, `Promise`, `requestAnimationFrame`, `setInterval`, `setTimeout`, `unpatchAddEventListener`. | Zoneless & Zone.js concept                |
@@ -82,6 +82,9 @@ in only what you use:
 - **Track SSR hydration**:
   [`HydrationTracker` reference](./reference/hydration-tracker.md) ·
   [How to track app hydration](./how-to/track-app-hydration.md).
+- **Hydrate in scheduled tasks**:
+  [`provideScheduledHydration` reference](./reference/provide-scheduled-hydration.md) ·
+  [How to slice hydration into tasks](/docs/packages/template/how-to/slice-hydration-into-tasks).
 - **Concept: [Understanding change detection in Angular](/docs/concepts/change-detection)**,
   the "why" behind render strategies and the scheduling the CDK provides.
 

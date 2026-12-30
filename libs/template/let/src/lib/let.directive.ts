@@ -27,6 +27,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import {
   createTemplateManager,
   RxBaseTemplateNames,
@@ -109,6 +110,8 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   private ngZone = inject(NgZone);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
+  /** @internal */
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private errorHandler = inject(ErrorHandler);
 
@@ -545,8 +548,12 @@ export class RxLet<U> implements OnInit, OnDestroy, OnChanges {
   /** @internal */
   ngOnInit() {
     this.subscription.add(
-      this.templateManager
-        .render(merge(this.values$, this.templateNotification$))
+      merge(this.values$, this.templateNotification$)
+        .pipe(
+          this.hydration.holdWhile((values$) =>
+            this.templateManager.render(values$),
+          ),
+        )
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);

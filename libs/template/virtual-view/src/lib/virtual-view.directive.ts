@@ -23,8 +23,11 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
-import { PLATFORM } from '@rx-angular/cdk/ssr';
-import { EMPTY, finalize, NEVER, Observable, ReplaySubject } from 'rxjs';
+import {
+  INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN,
+  PLATFORM,
+} from '@rx-angular/cdk/ssr';
+import { EMPTY, finalize, NEVER, Observable, of, ReplaySubject } from 'rxjs';
 import {
   catchError,
   distinctUntilChanged,
@@ -101,6 +104,7 @@ export class RxVirtualView
   readonly #injector = inject(INJECTOR);
   readonly #renderer = inject(Renderer2);
   readonly #errorHandler = inject(ErrorHandler);
+  readonly #hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
 
   readonly #enabled = computed(() =>
     isSignal(this.#config.enabled)
@@ -255,13 +259,6 @@ export class RxVirtualView
   #contentIsShown = false;
 
   /**
-   * Whether the content currently shown was claimed from the server while the
-   * view was already enabled. That content never went through `showContent$`,
-   * so its size has to be observed once it is reported visible.
-   */
-  #measureShownContent = false;
-
-  /**
    * The `_RxVirtualViewContent` directive whose template is currently embedded
    * in the view container. Used to detect runtime content-template swaps (e.g.
    * an `@switch` / `@if` case change inside `rxVirtualView` that replaces the
@@ -335,28 +332,30 @@ export class RxVirtualView
   ngAfterContentInit() {
     const hasServerContent = this.#takeServerContentMarker();
 
-    if (this.#enabled()) {
-      if (!this.#content()) {
-        throw new Error(
-          'RxVirtualView expects you to provide a RxVirtualViewContent',
-        );
-      }
+    if (this.#enabled() && !this.#content()) {
+      throw new Error(
+        'RxVirtualView expects you to provide a RxVirtualViewContent',
+      );
+    }
+    // The server rendered the content. While it can still be claimed, that
+    // comes first: a placeholder in its place would make Angular discard it.
+    const releaseHydration = this.#enabled() ? this.#hydration.hold() : null;
+
+    if (releaseHydration) {
+      this.#hydrateContent(releaseHydration);
+    } else if (this.#enabled()) {
       if (hasServerContent) {
         // The host was server-rendered but is created after the view was
         // enabled (e.g. once a hydration tracker gave up waiting). Claim the
         // server DOM now: rendering a placeholder or scheduling the content
         // would leave the server DOM in the page without listeners.
         this.#renderContent(this.#content()!);
-        this.#measureShownContent = true;
       } else if (this.startWithPlaceholderAsap()) {
         this.renderPlaceholder();
       }
-    }
-
-    // when enabled:
-    // - register visibility listener
-    // - hide things that are not visible anymore
-    if (this.#enabled()) {
+      // when enabled:
+      // - register visibility listener
+      // - hide things that are not visible anymore
       this.#registerRenderingBasedOnVisibility();
     } else if (this.#config.enableAfterHydration) {
       // Disabled now (server / pre-hydration). Once the view becomes enabled
@@ -452,6 +451,44 @@ export class RxVirtualView
     return true;
   }
 
+  /**
+   * Claims the server-rendered content as a task of its own, on the content
+   * strategy, and turns to visibility-based rendering afterwards.
+   *
+   * The application is kept unstable until then, which is what keeps Angular
+   * from discarding the server-rendered DOM in the meantime.
+   * @private
+   */
+  #hydrateContent(release: VoidFunction) {
+    // Whatever goes wrong on the way, the application gets its stability
+    // back. A task that is never released keeps the server from responding.
+    try {
+      this.#schedule(() => {
+        const content = this.#content();
+        if (content && !this.#renderedContent) {
+          this.#renderContent(content);
+        }
+      }, this.contentStrategy())
+        .pipe(
+          catchError((error) => {
+            this.#errorHandler.handleError(error);
+            return of(null);
+          }),
+          finalize(release),
+          takeUntilDestroyed(this.#destroyRef),
+        )
+        .subscribe(() => {
+          if (this.#config.enableAfterHydration) {
+            this.#registerRenderingBasedOnVisibility();
+          }
+        });
+    } catch (error) {
+      // A content strategy that does not exist cannot be scheduled on.
+      release();
+      throw error;
+    }
+  }
+
   #registerRenderingBasedOnVisibility() {
     this.#observer
       ?.observeElementVisibility(this.#elementRef.nativeElement)
@@ -481,7 +518,7 @@ export class RxVirtualView
   #renderForVisibility$(visible: boolean): Observable<unknown> {
     if (visible) {
       if (this.#contentIsShown) {
-        return this.#measureShownContent ? this.#observeSize$() : NEVER;
+        return this.#observeSize$();
       }
       return this.showContent$().pipe(
         switchMap((view) => {
@@ -605,7 +642,6 @@ export class RxVirtualView
   private renderPlaceholder() {
     this.#placeholderVisible.set(true);
     this.#contentIsShown = false;
-    this.#measureShownContent = false;
 
     if (this.#platform.isServer) {
       this.#renderer.removeAttribute(

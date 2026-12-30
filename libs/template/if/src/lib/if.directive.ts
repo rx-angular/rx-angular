@@ -25,6 +25,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import {
   createTemplateManager,
   RxTemplateManager,
@@ -82,6 +83,8 @@ export class RxIf<T = unknown>
   private ngZone = inject(NgZone);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
+  /** @internal */
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private injector = inject(Injector);
   /** @internal */
@@ -519,8 +522,12 @@ export class RxIf<T = unknown>
         .subscribe((t) => this.triggerHandler.next(t)),
     );
     this.subscription.add(
-      this.templateManager
-        .render(this.templateNotifier.values$)
+      this.templateNotifier.values$
+        .pipe(
+          this.hydration.holdWhile((values$) =>
+            this.templateManager.render(values$),
+          ),
+        )
         .subscribe((n) => {
           this.rendered$.next(n);
           this._renderObserver?.next(n);

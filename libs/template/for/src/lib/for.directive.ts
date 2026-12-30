@@ -26,6 +26,7 @@ import {
   RxStrategyNames,
   RxStrategyProvider,
 } from '@rx-angular/cdk/render-strategies';
+import { INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN } from '@rx-angular/cdk/ssr';
 import { RxListViewComputedContext } from '@rx-angular/cdk/template';
 import {
   isObservable,
@@ -88,6 +89,8 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   private injector = inject(Injector);
   /** @internal */
   private viewContainerRef = inject(ViewContainerRef);
+  /** @internal */
+  private readonly hydration = inject(INTERNAL_RX_SCHEDULED_HYDRATION_TOKEN)();
   /** @internal */
   private strategyProvider = inject(RxStrategyProvider);
   /** @internal */
@@ -468,21 +471,27 @@ export class RxFor<T, U extends NgIterable<T> = NgIterable<T>>
   /** @internal */
   ngOnInit() {
     this._subscription.add(
-      this.reconciler({
-        values$: this.values$,
-        strategy$: this.strategy$,
-        viewContainerRef: this.viewContainerRef,
-        template: this.template,
-        strategyProvider: this.strategyProvider,
-        errorHandler: this.errorHandler,
-        cdRef: this.cdRef,
-        trackBy: this._trackBy,
-        trackByIsIndexIndependent: this._trackByIsIndexIndependent,
-        createViewContext: this.createViewContext.bind(this),
-        updateViewContext: this.updateViewContext.bind(this),
-        parent: !!this.renderParent,
-        patchZone: this.patchZone ? this.ngZone : undefined,
-      }).subscribe((values) => this._renderCallback?.next(values)),
+      this.values$
+        .pipe(
+          this.hydration.holdWhile((values$) =>
+            this.reconciler({
+              values$,
+              strategy$: this.strategy$,
+              viewContainerRef: this.viewContainerRef,
+              template: this.template,
+              strategyProvider: this.strategyProvider,
+              errorHandler: this.errorHandler,
+              cdRef: this.cdRef,
+              trackBy: this._trackBy,
+              trackByIsIndexIndependent: this._trackByIsIndexIndependent,
+              createViewContext: this.createViewContext.bind(this),
+              updateViewContext: this.updateViewContext.bind(this),
+              parent: !!this.renderParent,
+              patchZone: this.patchZone ? this.ngZone : undefined,
+            }),
+          ),
+        )
+        .subscribe((values) => this._renderCallback?.next(values)),
     );
   }
 

@@ -1,4 +1,9 @@
-import { PLATFORM_ID, Provider, Type } from '@angular/core';
+import {
+  EnvironmentProviders,
+  PLATFORM_ID,
+  Provider,
+  Type,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM } from '@rx-angular/cdk/ssr';
 import {
@@ -27,7 +32,7 @@ export interface HarnessOptions {
    */
   config?: VVConfig;
   /** Additional providers appended to the testing module. */
-  extraProviders?: Provider[];
+  extraProviders?: (Provider | EnvironmentProviders)[];
 }
 
 /**

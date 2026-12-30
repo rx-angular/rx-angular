@@ -13,7 +13,7 @@
       "options": {
         "outputPath": "dist/apps/ssr-hydration",
         "browser": "apps/ssr-hydration/src/main.ts",
-        "polyfills": ["zone.js"],
+        "polyfills": [],
         "tsConfig": "apps/ssr-hydration/tsconfig.app.json",
         "inlineStyleLanguage": "scss",
         "assets": [
@@ -27,7 +27,10 @@
         "ssr": {
           "entry": "apps/ssr-hydration/src/server.ts"
         },
-        "outputMode": "server"
+        "outputMode": "server",
+        "define": {
+          "SSR_HYDRATION_ZONE": "false"
+        }
       },
       "configurations": {
         "production": {
@@ -46,9 +49,40 @@
           "outputHashing": "all"
         },
         "development": {
+          "outputPath": "dist/apps/ssr-hydration-dev",
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true
+        },
+        "zone": {
+          "outputPath": "dist/apps/ssr-hydration-zone",
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "polyfills": ["zone.js"],
+          "define": {
+            "SSR_HYDRATION_ZONE": "true"
+          }
+        },
+        "zone-development": {
+          "outputPath": "dist/apps/ssr-hydration-zone-dev",
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "polyfills": ["zone.js"],
+          "define": {
+            "SSR_HYDRATION_ZONE": "true"
+          }
         }
       }
     },
@@ -62,6 +96,9 @@
         },
         "development": {
           "buildTarget": "ssr-hydration:build:development"
+        },
+        "zone": {
+          "buildTarget": "ssr-hydration:build:zone-development"
         }
       },
       "readyWhen": {
@@ -69,6 +106,40 @@
       },
       "options": {
         "port": 4203
+      }
+    },
+    "serve-zone": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx build ssr-hydration -c zone-development && node dist/apps/ssr-hydration-zone-dev/server/server.mjs",
+        "env": {
+          "PORT": "4204"
+        }
+      },
+      "readyWhen": {
+        "url": "http://localhost:4204/scheduled"
+      }
+    },
+    "e2e": {
+      "dependsOn": ["...", "e2e-zone"]
+    },
+    "e2e-zone": {
+      "cache": true,
+      "inputs": ["cypress", "^production"],
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        {
+          "target": "serve-zone",
+          "waitFor": "ready"
+        }
+      ],
+      "options": {
+        "cwd": "apps/ssr-hydration",
+        "env": {
+          "TS_NODE_COMPILER_OPTIONS": "{\"customConditions\":null}"
+        },
+        "command": "cypress run --config baseUrl=http://localhost:4204 --env webServerCommand=\"npx nx run ssr-hydration:serve-zone\""
       }
     },
     "extract-i18n": {
